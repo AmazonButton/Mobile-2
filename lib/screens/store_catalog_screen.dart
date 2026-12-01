@@ -96,211 +96,345 @@ class _StoreCatalogScreenState extends State<StoreCatalogScreen> {
     String paymentMethod = 'COD';
 
     try {
-      await showModalBottomSheet<void>(
+      await showDialog<void>(
         context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.white,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, setSheetState) {
             final entries = _cartQty.entries
                 .where((e) => e.value > 0 && _cartItems[e.key] != null)
                 .toList();
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                16,
-                20,
-                MediaQuery.of(ctx).viewInsets.bottom + 24,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
+            Widget fieldLabel(String text) => Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    text,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF334155),
+                    ),
+                  ),
+                );
+            InputDecoration fieldDeco(String hint) => InputDecoration(
+                  hintText: hint,
+                  hintStyle: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFF94A3B8),
+                  ),
+                  filled: true,
+                  fillColor: const Color(0xFFF8FAFC),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(
+                      color: Color(0xFF2563EB),
+                      width: 1.4,
+                    ),
+                  ),
+                );
+            Widget paymentTile({
+              required String value,
+              required String title,
+              required IconData icon,
+            }) {
+              final selected = paymentMethod == value;
+              return Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => setSheetState(() => paymentMethod = value),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? const Color(0xFFEFF6FF)
+                          : const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: selected
+                            ? const Color(0xFF2563EB)
+                            : const Color(0xFFE2E8F0),
+                        width: selected ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Expanded(
+                        Icon(
+                          icon,
+                          size: 16,
+                          color: selected
+                              ? const Color(0xFF2563EB)
+                              : const Color(0xFF64748B),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
                           child: Text(
-                            'Giỏ hàng & Đặt mua ngay',
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF0F172A),
+                              fontSize: 12.5,
+                              fontWeight: selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                              color: selected
+                                  ? const Color(0xFF1E40AF)
+                                  : const Color(0xFF334155),
                             ),
                           ),
                         ),
-                        IconButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          icon: const Icon(LucideIcons.x, size: 18),
-                        ),
                       ],
                     ),
-                    const Divider(height: 16),
-                    for (final entry in entries) ...[
-                      Builder(
-                        builder: (_) {
-                          final raw = _cartItems[entry.key]!;
-                          final title =
-                              (raw['productName'] ?? raw['name'] ?? 'Sản phẩm')
-                                  .toString();
-                          final price = _unitPrice(raw);
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 13.5,
-                                        ),
-                                      ),
-                                      Text(
-                                        _formatVnd(price),
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: Color(0xFF2563EB),
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                  ),
+                ),
+              );
+            }
+
+            return Dialog(
+              backgroundColor: Colors.white,
+              surfaceTintColor: Colors.transparent,
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 20,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 440,
+                  maxHeight: MediaQuery.sizeOf(ctx).height * 0.88,
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEFF6FF),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              LucideIcons.shoppingBag,
+                              size: 18,
+                              color: Color(0xFF2563EB),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          const Expanded(
+                            child: Text(
+                              'Giỏ hàng & Đặt mua ngay',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            icon: const Icon(LucideIcons.x, size: 18),
+                            style: IconButton.styleFrom(
+                              backgroundColor: const Color(0xFFF1F5F9),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 20),
+                      for (final entry in entries) ...[
+                        Builder(
+                          builder: (_) {
+                            final raw = _cartItems[entry.key]!;
+                            final title =
+                                (raw['productName'] ?? raw['name'] ?? 'Sản phẩm')
+                                    .toString();
+                            final price = _unitPrice(raw);
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: const Color(0xFFE2E8F0),
                                 ),
-                                IconButton(
-                                  onPressed: () {
-                                    _changeCartQty(entry.key, -1);
-                                    if (_cartQty.isEmpty) {
-                                      Navigator.pop(ctx);
-                                    } else {
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 13.5,
+                                            color: Color(0xFF0F172A),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          _formatVnd(price),
+                                          style: const TextStyle(
+                                            fontSize: 12.5,
+                                            color: Color(0xFF2563EB),
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: () {
+                                      _changeCartQty(entry.key, -1);
+                                      if (_cartQty.isEmpty) {
+                                        Navigator.pop(ctx);
+                                      } else {
+                                        setSheetState(() {});
+                                      }
+                                    },
+                                    icon: const Icon(
+                                      LucideIcons.minusCircle,
+                                      size: 18,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${entry.value}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: () {
+                                      _changeCartQty(entry.key, 1);
                                       setSheetState(() {});
-                                    }
-                                  },
-                                  icon: const Icon(
-                                    LucideIcons.minusCircle,
-                                    size: 18,
+                                    },
+                                    icon: const Icon(
+                                      LucideIcons.plusCircle,
+                                      size: 18,
+                                      color: Color(0xFF2563EB),
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  '${entry.value}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                IconButton(
-                                  onPressed: () {
-                                    _changeCartQty(entry.key, 1);
-                                    setSheetState(() {});
-                                  },
-                                  icon: const Icon(
-                                    LucideIcons.plusCircle,
-                                    size: 18,
-                                    color: Color(0xFF2563EB),
-                                  ),
-                                ),
-                              ],
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                      const SizedBox(height: 4),
+                      fieldLabel('Tên người nhận *'),
+                      TextField(
+                        controller: nameCtrl,
+                        decoration: fieldDeco('Nhập họ và tên người nhận'),
+                      ),
+                      const SizedBox(height: 12),
+                      fieldLabel('Số điện thoại nhận hàng *'),
+                      TextField(
+                        controller: phoneCtrl,
+                        keyboardType: TextInputType.phone,
+                        decoration: fieldDeco('Nhập số điện thoại liên hệ'),
+                      ),
+                      const SizedBox(height: 12),
+                      fieldLabel('Địa chỉ giao hàng *'),
+                      TextField(
+                        controller: addressCtrl,
+                        maxLines: 2,
+                        decoration: fieldDeco('Nhập địa chỉ giao hàng chi tiết'),
+                      ),
+                      const SizedBox(height: 12),
+                      fieldLabel('Ghi chú cho cửa hàng (tuỳ chọn)'),
+                      TextField(
+                        controller: noteCtrl,
+                        decoration: fieldDeco('VD: Giao giờ hành chính...'),
+                      ),
+                      const SizedBox(height: 14),
+                      const Text(
+                        'Phương thức thanh toán',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF334155),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          paymentTile(
+                            value: 'COD',
+                            title: 'Tiền mặt (COD)',
+                            icon: LucideIcons.banknote,
+                          ),
+                          const SizedBox(width: 8),
+                          paymentTile(
+                            value: 'PAYOS',
+                            title: 'PayOS QR',
+                            icon: LucideIcons.qrCode,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Tổng tạm tính',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF334155),
+                              ),
                             ),
-                          );
-                        },
-                      ),
-                    ],
-                    const Divider(height: 16),
-                    TextField(
-                      controller: nameCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Tên người nhận *',
-                        isDense: true,
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: phoneCtrl,
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(
-                        labelText: 'Số điện thoại nhận hàng *',
-                        isDense: true,
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: addressCtrl,
-                      maxLines: 2,
-                      decoration: const InputDecoration(
-                        labelText: 'Địa chỉ giao hàng *',
-                        isDense: true,
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: noteCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Ghi chú cho cửa hàng (tuỳ chọn)',
-                        isDense: true,
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Phương thức thanh toán',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ChoiceChip(
-                            label: const Text('Tiền mặt (COD)'),
-                            selected: paymentMethod == 'COD',
-                            onSelected: (_) =>
-                                setSheetState(() => paymentMethod = 'COD'),
-                          ),
+                            Text(
+                              _formatVnd(_totalCartAmount),
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFF2563EB),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: ChoiceChip(
-                            label: const Text('Chuyển khoản PayOS'),
-                            selected: paymentMethod == 'PAYOS',
-                            onSelected: (_) =>
-                                setSheetState(() => paymentMethod = 'PAYOS'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Tổng tạm tính',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        Text(
-                          _formatVnd(_totalCartAmount),
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            color: Color(0xFF2563EB),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    FilledButton.icon(
+                      ),
+                      const SizedBox(height: 14),
+                      FilledButton.icon(
                       onPressed: _checkingOut
                           ? null
                           : () async {
@@ -414,7 +548,8 @@ class _StoreCatalogScreenState extends State<StoreCatalogScreen> {
                   ],
                 ),
               ),
-            );
+            ),
+          );
           },
         ),
       );

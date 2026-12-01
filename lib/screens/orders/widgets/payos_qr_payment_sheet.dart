@@ -33,15 +33,25 @@ class PayosQrPaymentSheet extends StatefulWidget {
     VoidCallback? onPaymentSuccess,
   }) {
     HapticFeedback.lightImpact();
-    return showModalBottomSheet(
+    return showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      barrierDismissible: true,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 420,
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.88,
+          ),
+          child: PayosQrPaymentSheet(
+            order: order,
+            onPaymentSuccess: onPaymentSuccess,
+          ),
+        ),
       ),
-      builder: (ctx) =>
-          PayosQrPaymentSheet(order: order, onPaymentSuccess: onPaymentSuccess),
     );
   }
 
@@ -310,56 +320,65 @@ class _PayosQrPaymentSheetState extends State<PayosQrPaymentSheet>
 
   @override
   Widget build(BuildContext context) {
-    return ASheetScroll(
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Top Handle Indicator
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 16),
-              decoration: BoxDecoration(
-                color: SampleA.border,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-
           Row(
             children: [
-              IconButton(
-                tooltip: 'Quay lại',
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.arrow_back),
-              ),
-              const Expanded(
-                child: Text(
-                  'Thanh toán đơn hàng',
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Text(
+                  'PayOS',
                   style: TextStyle(
-                    fontFamily: SampleA.fontFamily,
-                    fontSize: 18,
+                    color: SampleA.primary,
                     fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
                   ),
                 ),
               ),
-              const Text(
-                'PayOS',
-                style: TextStyle(
-                  color: SampleA.primary,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 18,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Thanh toán đơn hàng',
+                      style: TextStyle(
+                        fontFamily: SampleA.fontFamily,
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    Text(
+                      widget.order.orderCode,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12.5,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Đóng',
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close, size: 18),
+                style: IconButton.styleFrom(
+                  backgroundColor: const Color(0xFFF1F5F9),
                 ),
               ),
             ],
           ),
-          Text(
-            widget.order.orderCode,
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-          ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           const Divider(height: 1, color: SampleA.border),
           const SizedBox(height: 16),
 

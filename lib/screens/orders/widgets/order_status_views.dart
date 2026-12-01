@@ -39,8 +39,8 @@ class OrderEmptyView extends StatelessWidget {
     physics: const AlwaysScrollableScrollPhysics(),
     padding: const EdgeInsets.fromLTRB(24, 56, 24, 32),
     children: [
-      const Center(child: ABuddy(size: 166)),
-      const SizedBox(height: 32),
+      const Center(child: ABuddy(size: 96, icon: LucideIcons.packageOpen)),
+      const SizedBox(height: 24),
       Text(
         isHistory ? 'Chưa có lịch sử đơn hàng' : 'Chưa có đơn đang xử lý',
         textAlign: TextAlign.center,

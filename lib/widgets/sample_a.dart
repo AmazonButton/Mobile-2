@@ -348,16 +348,44 @@ class AProductImage extends StatelessWidget {
 
 class ABuddy extends StatelessWidget {
   final double size;
-  const ABuddy({super.key, this.size = 120});
+  final IconData icon;
+  const ABuddy({
+    super.key,
+    this.size = 96,
+    this.icon = LucideIcons.inbox,
+  });
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Image.asset(
-      'assets/sample_a/buddy.png',
-      width: size,
-      height: size,
-      fit: BoxFit.contain,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final outer = size.clamp(72.0, 112.0);
+    final inner = outer * 0.68;
+    return ExcludeSemantics(
+      child: Container(
+        width: outer,
+        height: outer,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: const Color(0xFFF1F5F9),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        alignment: Alignment.center,
+        child: Container(
+          width: inner,
+          height: inner,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white,
+            border: Border.all(color: const Color(0xFFBAE6FD)),
+          ),
+          alignment: Alignment.center,
+          child: Icon(
+            icon,
+            size: inner * 0.48,
+            color: const Color(0xFF0E6BA8),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class SampleANavigation extends StatelessWidget {

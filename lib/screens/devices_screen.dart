@@ -355,8 +355,8 @@ class _DevicesScreenState extends State<DevicesScreen> {
                   )
                 else if (devices.isEmpty) ...[
                   const SizedBox(height: 32),
-                  const Center(child: ABuddy(size: 166)),
-                  const SizedBox(height: 28),
+                  const Center(child: ABuddy(size: 96, icon: LucideIcons.cpu)),
+                  const SizedBox(height: 22),
                   Text(
                     isStoreOwner
                         ? 'Chưa có nút bấm IoT nào tại đại lý'

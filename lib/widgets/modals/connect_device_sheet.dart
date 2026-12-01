@@ -34,6 +34,7 @@ class ConnectDeviceSheet extends StatefulWidget {
       showModalBottomSheet<bool>(
         context: context,
         isScrollControlled: true,
+        useSafeArea: true,
         backgroundColor: Colors.white,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -580,14 +581,14 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
               ),
               const SizedBox(height: 16),
 
-              // 3 Step Pills
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              // 3 Step Pills (single clean row)
+              Row(
                 children: [
-                  _buildStepPill(1, 'Nhận diện nút'),
-                  _buildStepPill(2, 'Xác nhận & cấu hình'),
-                  _buildStepPill(3, 'Đã lưu trên hệ thống'),
+                  Expanded(child: _buildStepPill(1, '1. Nhận diện')),
+                  const SizedBox(width: 6),
+                  Expanded(child: _buildStepPill(2, '2. Cấu hình')),
+                  const SizedBox(width: 6),
+                  Expanded(child: _buildStepPill(3, '3. Hoàn tất')),
                 ],
               ),
               const SizedBox(height: 18),
@@ -654,61 +655,87 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
 
               // ================= STEP 1: NHẬN DIỆN NÚT =================
               if (_step == 1) ...[
-                // Secondary button: Khôi phục / kiểm tra ghép nối đã gửi
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton(
-                    onPressed: _busy ? null : _restoreOrCheckPairing,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF1E293B),
-                      side: const BorderSide(color: Color(0xFFE2E8F0)),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    ),
-                    child: const Text(
-                      'Khôi phục / kiểm tra ghép nối đã gửi',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                    ),
+                // Card 1: Bluetooth (Primary)
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
-                ),
-                const SizedBox(height: 12),
-
-                // Primary CTA: Tìm & kết nối Bluetooth
-                SizedBox(
-                  height: 50,
-                  child: ElevatedButton.icon(
-                    onPressed: (_busy || _bleScanning) ? null : _startBluetoothConnect,
-                    icon: (_busy || _bleScanning)
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.2,
-                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Cách 1 · Kết nối trực tiếp qua Bluetooth',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Giữ nút vật lý 5 giây cho tới khi đèn xanh dương nhấp nháy.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 48,
+                        child: ElevatedButton.icon(
+                          onPressed: (_busy || _bleScanning) ? null : _startBluetoothConnect,
+                          icon: (_busy || _bleScanning)
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                  ),
+                                )
+                              : const Icon(LucideIcons.bluetooth, size: 18),
+                          label: Text(
+                            _bleScanning
+                                ? 'Đang quét sóng Bluetooth...'
+                                : _busy
+                                    ? 'Đang kết nối Bluetooth...'
+                                    : 'Tìm & kết nối Bluetooth',
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
                             ),
-                          )
-                        : const Icon(LucideIcons.bluetooth, size: 19),
-                    label: Text(
-                      _bleScanning
-                          ? 'Đang quét sóng Bluetooth...'
-                          : _busy
-                              ? 'Đang kết nối Bluetooth...'
-                              : 'Tìm & kết nối Bluetooth',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _brandBlue,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _brandBlue,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                      const SizedBox(height: 8),
+                      OutlinedButton(
+                        onPressed: _busy ? null : _restoreOrCheckPairing,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF334155),
+                          side: const BorderSide(color: Color(0xFFE2E8F0)),
+                          backgroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        ),
+                        child: const Text(
+                          'Khôi phục / kiểm tra ghép nối đã gửi',
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
 
@@ -800,16 +827,26 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                   }),
                 ],
 
-                const SizedBox(height: 18),
-                const Text(
-                  'Hoặc kiểm tra mã nút đã có',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF334155),
-                  ),
+                const SizedBox(height: 16),
+                Row(
+                  children: const [
+                    Expanded(child: Divider(color: Color(0xFFE2E8F0))),
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 10),
+                      child: Text(
+                        'HOẶC NHẬP MÃ NÚT',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF94A3B8),
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ),
+                    Expanded(child: Divider(color: Color(0xFFE2E8F0))),
+                  ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 14),
                 TextField(
                   key: widget.tour?.key(TourStep.code),
                   controller: _code,
@@ -836,23 +873,22 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 46,
                   child: OutlinedButton(
                     key: widget.tour?.key(TourStep.connect),
                     onPressed: _busy ? null : () => _verifyCodeOnServer(_code.text, viaBle: false),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: const Color(0xFF0F172A),
-                      side: const BorderSide(color: Color(0xFFE2E8F0)),
+                      side: const BorderSide(color: Color(0xFFCBD5E1)),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     ),
                     child: const Text(
                       'Kiểm tra nút trên hệ thống',
-                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),

@@ -1215,50 +1215,56 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                               const SizedBox(height: 16),
                               Container(
                                 width: double.infinity,
-                                padding: const EdgeInsets.all(12),
+                                padding: const EdgeInsets.all(14),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFF8FAFC),
                                   borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: const Color(0xFFE2E8F0),
+                                  ),
                                 ),
-                                child: Wrap(
-                                  alignment: WrapAlignment.spaceBetween,
-                                  spacing: 12,
-                                  runSpacing: 10,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Column(
+                                    Row(
                                       crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                          CrossAxisAlignment.baseline,
+                                      textBaseline: TextBaseline.alphabetic,
                                       children: [
-                                        const Text(
-                                          'Cước thuê hàng tháng',
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            color: Color(0xFF64748B),
+                                        Text(
+                                          CurrencyFormatter.format(price),
+                                          style: const TextStyle(
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF0E6BA8),
                                           ),
                                         ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          '${CurrencyFormatter.format(price)}/tháng',
-                                          style: const TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w800,
-                                            color: Color(0xFF2563EB),
+                                        const SizedBox(width: 4),
+                                        const Text(
+                                          '/ tháng',
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFF64748B),
                                           ),
                                         ),
                                       ],
                                     ),
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                    const Divider(
+                                      height: 16,
+                                      color: Color(0xFFE2E8F0),
+                                    ),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         const Text(
-                                          'Tiền cọc (hoàn lại 100%)',
+                                          'Tiền cọc thiết bị:',
                                           style: TextStyle(
-                                            fontSize: 11,
+                                            fontSize: 12,
                                             color: Color(0xFF64748B),
                                           ),
                                         ),
-                                        const SizedBox(height: 2),
                                         Text(
                                           deposit > 0
                                               ? CurrencyFormatter.format(
@@ -1266,7 +1272,7 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                                 )
                                               : 'Miễn cọc',
                                           style: const TextStyle(
-                                            fontSize: 14,
+                                            fontSize: 13.5,
                                             fontWeight: FontWeight.w700,
                                             color: Color(0xFF0F172A),
                                           ),

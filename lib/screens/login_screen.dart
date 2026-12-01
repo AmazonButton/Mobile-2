@@ -12,7 +12,6 @@ import '../services/services.dart';
 import '../utils/validators.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/auth_guide.dart';
-import '../widgets/phone_login_bottom_sheet.dart';
 import '../widgets/sample_a.dart';
 import 'dashboard_screen.dart';
 import 'forgot_info_screen.dart';
@@ -218,19 +217,11 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  void _navigateToSignUp({String phone = ''}) {
+  void _navigateToSignUp() {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => SignUpScreen(initialStep: 1, initialPhone: phone),
+        builder: (_) => const SignUpScreen(initialStep: 1),
       ),
-    );
-  }
-
-  void _openPhoneLoginSheet() {
-    PhoneLoginBottomSheet.show(
-      context,
-      onSuccess: _navigateToDashboard,
-      onRegister: (phone) => _navigateToSignUp(phone: phone),
     );
   }
 
@@ -593,6 +584,8 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   List<Widget> _methodChoices() => [
+    _action('Đăng nhập bằng email', () => _changeStep(1)),
+    const SizedBox(height: 12),
     TactilePress(
       scaleDown: 0.97,
       borderRadius: BorderRadius.circular(16),
@@ -608,31 +601,6 @@ class _LoginScreenState extends State<LoginScreen> {
           backgroundColor: Colors.white,
           foregroundColor: const Color(0xFF0F172A),
           side: const BorderSide(color: Color(0xFFE2E8F0)),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-        ),
-      ),
-    ),
-    const SizedBox(height: 12),
-    _action('Đăng nhập bằng email', () => _changeStep(1)),
-    const SizedBox(height: 12),
-    TactilePress(
-      scaleDown: 0.97,
-      borderRadius: BorderRadius.circular(16),
-      child: OutlinedButton.icon(
-        onPressed: _isLoading ? null : _openPhoneLoginSheet,
-        icon: const Icon(LucideIcons.phone, size: 18),
-        label: const Text(
-          'Đăng nhập bằng số điện thoại / OTP',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-        style: OutlinedButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: const Color(0xFF0E6BA8),
-          side: const BorderSide(color: Color(0xFFCBD5E1)),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
