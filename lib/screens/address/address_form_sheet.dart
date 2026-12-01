@@ -12,6 +12,7 @@ import '../../providers/user_provider.dart';
 import '../../services/address_api_service.dart';
 import '../../services/api_client.dart';
 import '../../services/goong_service.dart';
+import '../../utils/validators.dart';
 
 class AddressFormSheet extends StatefulWidget {
   final AddressModel? initialAddress;
@@ -218,7 +219,7 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
         longitude: point?.$2,
         id: widget.initialAddress?.id ?? '',
         recipientName: _nameController.text.trim(),
-        phone: _phoneController.text.trim(),
+        phone: PhoneValidator.normalize(_phoneController.text),
         addressDetail: _detailController.text.trim(),
         ward: _wardController.text.trim(),
         district: _districtController.text.trim(),
@@ -393,16 +394,7 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
                         hint: 'Số điện thoại nhận hàng (10 số)',
                         prefixIcon: LucideIcons.phone,
                         keyboardType: TextInputType.phone,
-                        validator: (v) {
-                          if (v == null || v.trim().isEmpty) {
-                            return 'Vui lòng nhập số điện thoại';
-                          }
-                          final clean = v.replaceAll(RegExp(r'\D'), '');
-                          if (clean.length < 9 || clean.length > 11) {
-                            return 'Số điện thoại không hợp lệ';
-                          }
-                          return null;
-                        },
+                        validator: (v) => PhoneValidator.validateContact(v),
                       ),
                       const SizedBox(height: 14),
 

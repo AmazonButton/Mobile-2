@@ -156,7 +156,7 @@ class _ForgotInfoScreenState extends State<ForgotInfoScreen> {
                 Text(
                   _sent
                       ? 'Nếu email tồn tại trong hệ thống, hướng dẫn và mã xác thực đã được gửi. Kiểm tra cả thư rác. Mã có hiệu lực 15 phút.'
-                      : 'Nhập email đã đăng ký để nhận mã đặt lại mật khẩu. Nếu đăng nhập bằng số điện thoại, hãy dùng đăng nhập OTP ở màn đăng nhập.',
+                      : 'Nhập email đã đăng ký để nhận mã xác thực 6 số đặt lại mật khẩu.',
                 ),
                 const SizedBox(height: 24),
                 TextFormField(

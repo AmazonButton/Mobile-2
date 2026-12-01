@@ -14,6 +14,7 @@ import '../services/api_client.dart';
 import '../services/orders_api_service.dart';
 import '../services/products_api_service.dart';
 import '../services/socket_service.dart';
+import '../utils/validators.dart';
 import '../widgets/sample_a.dart';
 import '../widgets/smart_order_tour.dart';
 import 'orders/widgets/payos_qr_payment_sheet.dart';
@@ -94,6 +95,7 @@ class _StoreCatalogScreenState extends State<StoreCatalogScreen> {
     );
     final noteCtrl = TextEditingController();
     String paymentMethod = 'COD';
+    String? checkoutError;
 
     try {
       await showDialog<void>(
@@ -434,6 +436,31 @@ class _StoreCatalogScreenState extends State<StoreCatalogScreen> {
                         ),
                       ),
                       const SizedBox(height: 14),
+                      if (checkoutError != null) ...[
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: const Color(0xFFFECACA),
+                            ),
+                          ),
+                          child: Text(
+                            checkoutError!,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFFB91C1C),
+                            ),
+                          ),
+                        ),
+                      ],
                       FilledButton.icon(
                       onPressed: _checkingOut
                           ? null
@@ -441,20 +468,31 @@ class _StoreCatalogScreenState extends State<StoreCatalogScreen> {
                               final cName = nameCtrl.text.trim();
                               final cPhone = phoneCtrl.text.trim();
                               final cAddr = addressCtrl.text.trim();
-                              if (cName.isEmpty ||
-                                  cPhone.isEmpty ||
-                                  cAddr.isEmpty) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    backgroundColor: Color(0xFFDC2626),
-                                    content: Text(
-                                      'Vui lòng nhập đầy đủ tên, SĐT và địa chỉ nhận hàng.',
-                                    ),
-                                  ),
-                                );
+                              if (cName.length < 2) {
+                                setSheetState(() {
+                                  checkoutError =
+                                      'Vui lòng nhập tên người nhận (tối thiểu 2 ký tự).';
+                                });
                                 return;
                               }
-                              setSheetState(() => _checkingOut = true);
+                              final phoneErr = PhoneValidator.validateContact(
+                                cPhone,
+                              );
+                              if (phoneErr != null) {
+                                setSheetState(() => checkoutError = phoneErr);
+                                return;
+                              }
+                              if (cAddr.isEmpty) {
+                                setSheetState(() {
+                                  checkoutError =
+                                      'Vui lòng nhập địa chỉ giao hàng chi tiết.';
+                                });
+                                return;
+                              }
+                              setSheetState(() {
+                                checkoutError = null;
+                                _checkingOut = true;
+                              });
                               setState(() => _checkingOut = true);
                               try {
                                 final orderItems = _cartQty.entries
@@ -471,7 +509,8 @@ class _StoreCatalogScreenState extends State<StoreCatalogScreen> {
                                   'storeId': int.tryParse(_storeId) ?? _storeId,
                                   'items': orderItems,
                                   'customerName': cName,
-                                  'customerPhone': cPhone,
+                                  'customerPhone':
+                                      PhoneValidator.normalize(cPhone),
                                   'deliveryAddress': cAddr,
                                   'paymentMethod': paymentMethod,
                                   if (noteCtrl.text.trim().isNotEmpty)
@@ -513,17 +552,19 @@ class _StoreCatalogScreenState extends State<StoreCatalogScreen> {
                                   );
                                 }
                               } catch (e) {
-                                if (!mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    backgroundColor: const Color(0xFFDC2626),
-                                    content: Text(
-                                      e is ApiException
-                                          ? e.message
-                                          : 'Đặt hàng thất bại. Vui lòng thử lại.',
+                                final errText = e is ApiException
+                                    ? e.message
+                                    : 'Đặt hàng thất bại. Vui lòng thử lại.';
+                                if (ctx.mounted) {
+                                  setSheetState(() => checkoutError = errText);
+                                } else if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      backgroundColor: const Color(0xFFDC2626),
+                                      content: Text(errText),
                                     ),
-                                  ),
-                                );
+                                  );
+                                }
                               } finally {
                                 if (mounted) {
                                   setState(() => _checkingOut = false);

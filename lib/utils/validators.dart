@@ -110,6 +110,24 @@ class PhoneValidator {
   PhoneValidator._();
 
   static final RegExp vietnamesePhoneRegex = RegExp(r'^0\d{9}$');
+  static final RegExp contactPhoneRegex = RegExp(r'^(0\d{9,10}|\+84\d{9,10})$');
+
+  /// Chuẩn hóa số điện thoại bằng cách bỏ khoảng trắng, gạch nối và dấu chấm.
+  static String normalize(String phone) =>
+      phone.trim().replaceAll(RegExp(r'[\s\-\.\(\)]'), '');
+
+  /// Xác thực số điện thoại liên hệ/nhận hàng (10-11 số 0... hoặc +84...).
+  static String? validateContact(String? phone, {bool required = true}) {
+    final raw = phone?.trim() ?? '';
+    if (raw.isEmpty) {
+      return required ? 'Vui lòng nhập số điện thoại' : null;
+    }
+    final cleaned = normalize(raw);
+    if (!contactPhoneRegex.hasMatch(cleaned)) {
+      return 'Số điện thoại không hợp lệ (VD: 0901234567 hoặc +84901234567)';
+    }
+    return null;
+  }
 
   /// Xác thực số điện thoại. Trả về thông báo lỗi hoặc null nếu hợp lệ.
   static String? validate(String? phone) {
@@ -172,5 +190,29 @@ class PasswordValidator {
 
   static bool isValid(String? password, {int minLength = 6}) {
     return password != null && password.length >= minLength;
+  }
+}
+
+/// Bộ kiểm tra URL HTTP/HTTPS cho cấu hình OTA & kết nối thiết bị
+class UrlValidator {
+  UrlValidator._();
+
+  static String? validateHttpUrl(
+    String? raw, {
+    String label = 'URL',
+    bool required = true,
+  }) {
+    final trimmed = raw?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return required ? 'Vui lòng nhập $label' : null;
+    }
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null ||
+        !uri.hasScheme ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.trim().isEmpty) {
+      return '$label phải bắt đầu bằng http:// hoặc https:// hợp lệ';
+    }
+    return null;
   }
 }

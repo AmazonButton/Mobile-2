@@ -161,4 +161,27 @@ void main() {
       expect(PhoneFormatter.formatSpaced('123'), equals('123'));
     });
   });
+
+  group('PhoneValidator.validateContact & normalize Tests', () {
+    test('normalizes separators and validates VN mobile, landline, and +84', () {
+      expect(PhoneValidator.normalize(' 090-123.4567 '), equals('0901234567'));
+      expect(PhoneValidator.validateContact('0901234567'), isNull);
+      expect(PhoneValidator.validateContact('02838221234'), isNull);
+      expect(PhoneValidator.validateContact('+84901234567'), isNull);
+      expect(PhoneValidator.validateContact('', required: false), isNull);
+      expect(PhoneValidator.validateContact('', required: true), isNotNull);
+      expect(PhoneValidator.validateContact('abc12345'), isNotNull);
+      expect(PhoneValidator.validateContact('123456789'), isNotNull);
+    });
+  });
+
+  group('UrlValidator Tests', () {
+    test('validates HTTP/HTTPS URLs cleanly', () {
+      expect(UrlValidator.validateHttpUrl('https://cdn.example.com/fw.bin'), isNull);
+      expect(UrlValidator.validateHttpUrl('http://192.168.1.50'), isNull);
+      expect(UrlValidator.validateHttpUrl(''), isNotNull);
+      expect(UrlValidator.validateHttpUrl('ftp://example.com/fw.bin'), isNotNull);
+      expect(UrlValidator.validateHttpUrl('192.168.1.50'), isNotNull);
+    });
+  });
 }

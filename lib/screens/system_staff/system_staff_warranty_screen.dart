@@ -122,6 +122,7 @@ class _SystemStaffWarrantyScreenState extends State<SystemStaffWarrantyScreen> {
   Future<void> _showCreateTicketDialog() async {
     final devCtrl = TextEditingController();
     final noteCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
     String group = 'GROUP_A';
     String fault = 'HARDWARE_FAULT';
     bool? ok;
@@ -134,39 +135,55 @@ class _SystemStaffWarrantyScreenState extends State<SystemStaffWarrantyScreen> {
           builder: (ctx, setLocal) => AlertDialog(
             title: const Text('Lập phiếu bảo hành', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
             content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(controller: devCtrl, decoration: const InputDecoration(labelText: 'Mã nút bấm * (VD: SOB-000003)')),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<String>(
-                    initialValue: group,
-                    decoration: const InputDecoration(labelText: 'Nhóm lỗi'),
-                    items: const [
-                      DropdownMenuItem(value: 'GROUP_A', child: Text('Nhóm A · Lỗi kỹ thuật (0%)')),
-                      DropdownMenuItem(value: 'GROUP_B', child: Text('Nhóm B · Mạng / Trẻ em')),
-                      DropdownMenuItem(value: 'GROUP_C', child: Text('Nhóm C · Vỡ vỏ nhẹ (30%)')),
-                      DropdownMenuItem(value: 'GROUP_D', child: Text('Nhóm D · Hỏng nặng/Mất (70-100%)')),
-                    ],
-                    onChanged: (v) => setLocal(() {
-                      group = v ?? 'GROUP_A';
-                      fault = group == 'GROUP_A'
-                          ? 'HARDWARE_FAULT'
-                          : group == 'GROUP_B'
-                              ? 'WIFI_CHANGED'
-                              : group == 'GROUP_C'
-                                  ? 'TIER_C_SHELL_CRACK_30%'
-                                  : 'WATER_DAMAGE';
-                    }),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(controller: noteCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Ghi chú ngoại quan')),
-                ],
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      controller: devCtrl,
+                      decoration: const InputDecoration(labelText: 'Mã nút bấm * (VD: SOB-000003)'),
+                      validator: (v) => v == null || v.trim().isEmpty
+                          ? 'Vui lòng nhập mã nút bấm'
+                          : null,
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      initialValue: group,
+                      decoration: const InputDecoration(labelText: 'Nhóm lỗi'),
+                      items: const [
+                        DropdownMenuItem(value: 'GROUP_A', child: Text('Nhóm A · Lỗi kỹ thuật (0%)')),
+                        DropdownMenuItem(value: 'GROUP_B', child: Text('Nhóm B · Mạng / Trẻ em')),
+                        DropdownMenuItem(value: 'GROUP_C', child: Text('Nhóm C · Vỡ vỏ nhẹ (30%)')),
+                        DropdownMenuItem(value: 'GROUP_D', child: Text('Nhóm D · Hỏng nặng/Mất (70-100%)')),
+                      ],
+                      onChanged: (v) => setLocal(() {
+                        group = v ?? 'GROUP_A';
+                        fault = group == 'GROUP_A'
+                            ? 'HARDWARE_FAULT'
+                            : group == 'GROUP_B'
+                                ? 'WIFI_CHANGED'
+                                : group == 'GROUP_C'
+                                    ? 'TIER_C_SHELL_CRACK_30%'
+                                    : 'WATER_DAMAGE';
+                      }),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(controller: noteCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Ghi chú ngoại quan')),
+                  ],
+                ),
               ),
             ),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Tạo phiếu')),
+              FilledButton(
+                onPressed: () {
+                  if (formKey.currentState?.validate() ?? false) {
+                    Navigator.pop(ctx, true);
+                  }
+                },
+                child: const Text('Tạo phiếu'),
+              ),
             ],
           ),
         ),

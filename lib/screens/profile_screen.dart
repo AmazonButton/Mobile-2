@@ -15,6 +15,7 @@ import '../providers/device_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/order_provider.dart';
 import '../services/services.dart';
+import '../utils/validators.dart';
 import 'address/address_list_screen.dart';
 import 'admin_hub_screen.dart';
 import 'login_screen.dart';
@@ -1129,7 +1130,7 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
     try {
       final value = _controller.text.trim();
       await widget.onSave(
-        widget.isPhone ? value.replaceAll(RegExp(r'\s+'), '') : value,
+        widget.isPhone ? PhoneValidator.normalize(value) : value,
       );
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
@@ -1179,14 +1180,10 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
                   labelText: widget.isPhone ? 'Số điện thoại' : 'Họ và tên',
                 ),
                 validator: (value) {
-                  final text = value?.trim() ?? '';
                   if (widget.isPhone) {
-                    return RegExp(
-                          r'^[0-9+]{8,15}$',
-                        ).hasMatch(text.replaceAll(RegExp(r'\s+'), ''))
-                        ? null
-                        : 'Số điện thoại không hợp lệ';
+                    return PhoneValidator.validateContact(value);
                   }
+                  final text = value?.trim() ?? '';
                   return text.isEmpty || text.length > 100
                       ? 'Họ tên phải từ 1 đến 100 ký tự'
                       : null;

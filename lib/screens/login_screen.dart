@@ -704,7 +704,7 @@ class _LoginScreenState extends State<LoginScreen> {
     TextButton(
       onPressed: _isLoading ? null : () => _navigateToSignUp(),
       child: const Text(
-        'Tạo tài khoản mới bằng số điện thoại',
+        'Tạo tài khoản mới bằng email',
         textAlign: TextAlign.center,
         style: TextStyle(fontWeight: FontWeight.w700),
       ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../services/api_client.dart';
 import '../../services/devices_api_service.dart';
+import '../../utils/validators.dart';
 
 class AdminOtaReleaseSheet extends StatefulWidget {
   const AdminOtaReleaseSheet({super.key});
@@ -59,20 +60,38 @@ class _AdminOtaReleaseSheetState extends State<AdminOtaReleaseSheet> {
   }
 
   Future<void> _publish() async {
-    if (_versionCtrl.text.trim().isEmpty || _urlCtrl.text.trim().isEmpty) {
+    final version = _versionCtrl.text.trim();
+    final binUrl = _urlCtrl.text.trim();
+    final targetDeviceId = _deviceIdCtrl.text.trim().toUpperCase();
+    if (version.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vui lòng nhập phiên bản và URL file .bin')),
+        const SnackBar(content: Text('Vui lòng nhập phiên bản firmware')),
+      );
+      return;
+    }
+    final urlErr = UrlValidator.validateHttpUrl(binUrl, label: 'URL file .bin');
+    if (urlErr != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(urlErr)),
+      );
+      return;
+    }
+    if (_scope == 'DEVICE' && targetDeviceId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Vui lòng nhập Device ID khi chọn đối tượng cụ thể'),
+        ),
       );
       return;
     }
     setState(() => _busy = true);
     try {
       await DevicesApiService().publishOtaRelease(
-        version: _versionCtrl.text,
-        binUrl: _urlCtrl.text,
-        notes: _notesCtrl.text,
+        version: version,
+        binUrl: binUrl,
+        notes: _notesCtrl.text.trim(),
         targetScope: _scope,
-        targetDeviceId: _deviceIdCtrl.text,
+        targetDeviceId: targetDeviceId,
       );
       _notesCtrl.clear();
       await _load();

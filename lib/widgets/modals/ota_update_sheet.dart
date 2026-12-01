@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../utils/validators.dart';
 
 class OtaUpdateSheet extends StatefulWidget {
   final String deviceId;
@@ -76,6 +77,27 @@ class _OtaUpdateSheetState extends State<OtaUpdateSheet> {
 
   Future<void> _submit() async {
     final base = _hostCtrl.text.trim().replaceAll(RegExp(r'/+$'), '');
+    final hostErr = UrlValidator.validateHttpUrl(
+      base,
+      label: 'Địa chỉ nút (mDNS / IP)',
+    );
+    if (hostErr != null) {
+      setState(() => _statusMsg = hostErr);
+      return;
+    }
+    if (!_useFile) {
+      final urlErr = UrlValidator.validateHttpUrl(
+        _urlCtrl.text,
+        label: 'URL file .bin',
+      );
+      if (urlErr != null) {
+        setState(() => _statusMsg = urlErr);
+        return;
+      }
+    } else if (_filePathCtrl.text.trim().isEmpty) {
+      setState(() => _statusMsg = 'Vui lòng nhập đường dẫn file .bin');
+      return;
+    }
     setState(() {
       _busy = true;
       _statusMsg = null;
@@ -84,7 +106,6 @@ class _OtaUpdateSheetState extends State<OtaUpdateSheet> {
     try {
       if (_useFile) {
         final path = _filePathCtrl.text.trim();
-        if (path.isEmpty) throw StateError('Vui lòng nhập đường dẫn file .bin');
         final req = http.MultipartRequest('POST', Uri.parse('$base/update'));
         req.files.add(await http.MultipartFile.fromPath('update', path));
         final streamed = await req.send().timeout(const Duration(seconds: 60));
@@ -93,7 +114,6 @@ class _OtaUpdateSheetState extends State<OtaUpdateSheet> {
         }
       } else {
         final url = _urlCtrl.text.trim();
-        if (url.isEmpty) throw StateError('Vui lòng nhập URL file .bin');
         final res = await http
             .post(
               Uri.parse('$base/update-url'),

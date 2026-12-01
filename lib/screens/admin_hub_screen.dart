@@ -202,9 +202,27 @@ class _AdminHubScreenState extends State<AdminHubScreen>
     }
   }
 
+  String? _requiredTextValidator(String? value, String message) =>
+      value == null || value.trim().isEmpty ? message : null;
+
+  String? _intRangeValidator(
+    String? value,
+    String label,
+    int min,
+    int max,
+  ) {
+    final parsed = int.tryParse(value?.trim() ?? '');
+    if (parsed == null) return '$label phải là số nguyên';
+    if (parsed < min || parsed > max) {
+      return '$label phải từ $min đến $max';
+    }
+    return null;
+  }
+
   Future<void> _showPackageFormDialog({Map<String, dynamic>? editing}) async {
     final isEdit = editing != null;
     final id = editing != null ? (editing['packageId'] ?? editing['id']).toString() : '';
+    final formKey = GlobalKey<FormState>();
     final codeCtrl = TextEditingController(text: (editing?['packageCode'] ?? '').toString());
     final nameCtrl = TextEditingController(text: (editing?['packageName'] ?? '').toString());
     final qtyCtrl = TextEditingController(text: (editing?['buttonQuantity'] ?? 1).toString());
@@ -216,31 +234,69 @@ class _AdminHubScreenState extends State<AdminHubScreen>
         builder: (ctx) => AlertDialog(
           title: Text(isEdit ? 'Sửa gói thuê nút' : 'Tạo gói thuê nút mới', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!isEdit)
-                  TextField(controller: codeCtrl, decoration: const InputDecoration(labelText: 'Mã gói (VD: PKG_1BTN) *')),
-                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Tên gói *')),
-                TextField(controller: qtyCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Số lượng nút')),
-                TextField(controller: priceCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Giá thuê/tháng (VNĐ)')),
-                TextField(controller: depCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Tiền cọc (VNĐ)')),
-              ],
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!isEdit)
+                    TextFormField(
+                      controller: codeCtrl,
+                      decoration: const InputDecoration(labelText: 'Mã gói (VD: PKG_1BTN) *'),
+                      validator: (v) {
+                        final s = v?.trim() ?? '';
+                        if (s.isEmpty) return 'Vui lòng nhập mã gói';
+                        if (s.contains(' ')) return 'Mã gói không được chứa khoảng trắng';
+                        return null;
+                      },
+                    ),
+                  TextFormField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: 'Tên gói *'),
+                    validator: (v) => _requiredTextValidator(v, 'Vui lòng nhập tên gói'),
+                  ),
+                  TextFormField(
+                    controller: qtyCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Số lượng nút'),
+                    validator: (v) => _intRangeValidator(v, 'Số lượng nút', 1, 1000),
+                  ),
+                  TextFormField(
+                    controller: priceCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Giá thuê/tháng (VNĐ)'),
+                    validator: (v) => _intRangeValidator(v, 'Giá thuê/tháng', 0, 1000000000),
+                  ),
+                  TextFormField(
+                    controller: depCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Tiền cọc (VNĐ)'),
+                    validator: (v) => _intRangeValidator(v, 'Tiền cọc', 0, 1000000000),
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Lưu')),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState?.validate() ?? false) {
+                  Navigator.pop(ctx, true);
+                }
+              },
+              child: const Text('Lưu'),
+            ),
           ],
         ),
       );
-      if (ok != true || nameCtrl.text.trim().isEmpty) return;
+      if (ok != true) return;
       final body = <String, dynamic>{
         if (!isEdit) 'packageCode': codeCtrl.text.trim(),
         'packageName': nameCtrl.text.trim(),
-        'buttonQuantity': int.tryParse(qtyCtrl.text.trim()) ?? 1,
-        'monthlyPrice': num.tryParse(priceCtrl.text.trim()) ?? 30000,
-        'depositFee': num.tryParse(depCtrl.text.trim()) ?? 0,
+        'buttonQuantity': int.parse(qtyCtrl.text.trim()),
+        'monthlyPrice': int.parse(priceCtrl.text.trim()),
+        'depositFee': int.parse(depCtrl.text.trim()),
       };
       if (isEdit) {
         await _api.updateRentalPackage(id, body);
@@ -264,6 +320,7 @@ class _AdminHubScreenState extends State<AdminHubScreen>
   Future<void> _showPlanFormDialog({Map<String, dynamic>? editing}) async {
     final isEdit = editing != null;
     final id = editing != null ? (editing['planId'] ?? editing['id']).toString() : '';
+    final formKey = GlobalKey<FormState>();
     final codeCtrl = TextEditingController(text: (editing?['planCode'] ?? '').toString());
     final nameCtrl = TextEditingController(text: (editing?['planName'] ?? '').toString());
     final priceCtrl = TextEditingController(text: (editing?['price'] ?? 60000).toString());
@@ -275,31 +332,69 @@ class _AdminHubScreenState extends State<AdminHubScreen>
         builder: (ctx) => AlertDialog(
           title: Text(isEdit ? 'Sửa gói cước gian hàng' : 'Tạo gói cước gian hàng', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!isEdit)
-                  TextField(controller: codeCtrl, decoration: const InputDecoration(labelText: 'Mã gói (VD: PRO_30D) *')),
-                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Tên gói *')),
-                TextField(controller: priceCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Giá cước (VNĐ)')),
-                TextField(controller: daysCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Số ngày hiệu lực')),
-                TextField(controller: maxProdCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Số sản phẩm tối đa')),
-              ],
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!isEdit)
+                    TextFormField(
+                      controller: codeCtrl,
+                      decoration: const InputDecoration(labelText: 'Mã gói (VD: PRO_30D) *'),
+                      validator: (v) {
+                        final s = v?.trim() ?? '';
+                        if (s.isEmpty) return 'Vui lòng nhập mã gói';
+                        if (s.contains(' ')) return 'Mã gói không được chứa khoảng trắng';
+                        return null;
+                      },
+                    ),
+                  TextFormField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: 'Tên gói *'),
+                    validator: (v) => _requiredTextValidator(v, 'Vui lòng nhập tên gói'),
+                  ),
+                  TextFormField(
+                    controller: priceCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Giá cước (VNĐ)'),
+                    validator: (v) => _intRangeValidator(v, 'Giá cước', 0, 1000000000),
+                  ),
+                  TextFormField(
+                    controller: daysCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Số ngày hiệu lực'),
+                    validator: (v) => _intRangeValidator(v, 'Số ngày hiệu lực', 1, 36500),
+                  ),
+                  TextFormField(
+                    controller: maxProdCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Số sản phẩm tối đa'),
+                    validator: (v) => _intRangeValidator(v, 'Số sản phẩm tối đa', 1, 100000),
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Lưu')),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState?.validate() ?? false) {
+                  Navigator.pop(ctx, true);
+                }
+              },
+              child: const Text('Lưu'),
+            ),
           ],
         ),
       );
-      if (ok != true || nameCtrl.text.trim().isEmpty) return;
+      if (ok != true) return;
       final body = <String, dynamic>{
         if (!isEdit) 'planCode': codeCtrl.text.trim(),
         'planName': nameCtrl.text.trim(),
-        'price': num.tryParse(priceCtrl.text.trim()) ?? 60000,
-        'durationDays': int.tryParse(daysCtrl.text.trim()) ?? 30,
-        'maxProducts': int.tryParse(maxProdCtrl.text.trim()) ?? 100,
+        'price': int.parse(priceCtrl.text.trim()),
+        'durationDays': int.parse(daysCtrl.text.trim()),
+        'maxProducts': int.parse(maxProdCtrl.text.trim()),
       };
       if (isEdit) {
         await _api.updatePlan(id, body);

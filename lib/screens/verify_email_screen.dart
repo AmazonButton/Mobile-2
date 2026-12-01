@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../services/api_client.dart';
 import '../services/auth_api_service.dart';
+import '../utils/validators.dart';
 
 /// Màn hình Xác minh địa chỉ email (POST /auth/verify-email & /auth/resend-verification).
 class VerifyEmailScreen extends StatefulWidget {
@@ -42,9 +43,10 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   }
 
   Future<void> _resend() async {
-    final email = _emailCtrl.text.trim();
-    if (email.isEmpty || !email.contains('@')) {
-      _snack('Vui lòng nhập địa chỉ email hợp lệ.', error: true);
+    final email = _emailCtrl.text.trim().toLowerCase();
+    final emailErr = EmailValidator.validate(email, allowUsername: false);
+    if (emailErr != null) {
+      _snack(emailErr, error: true);
       return;
     }
     setState(() => _sending = true);
@@ -62,10 +64,15 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   }
 
   Future<void> _verify() async {
-    final email = _emailCtrl.text.trim();
+    final email = _emailCtrl.text.trim().toLowerCase();
     final token = _tokenCtrl.text.trim();
-    if (email.isEmpty || token.isEmpty) {
-      _snack('Vui lòng nhập đầy đủ email và mã xác minh.', error: true);
+    final emailErr = EmailValidator.validate(email, allowUsername: false);
+    if (emailErr != null) {
+      _snack(emailErr, error: true);
+      return;
+    }
+    if (token.isEmpty) {
+      _snack('Vui lòng nhập mã xác minh.', error: true);
       return;
     }
     setState(() => _verifying = true);

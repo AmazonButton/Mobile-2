@@ -16,6 +16,7 @@ import '../services/api_client.dart';
 import '../services/stores_api_service.dart';
 import '../services/system_staff_api_service.dart';
 import '../services/user_profile_service.dart';
+import '../utils/validators.dart';
 import '../widgets/address_picker_sheet.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/modals/connect_device_sheet.dart';
@@ -267,20 +268,46 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     onPressed: saving
                         ? null
                         : () async {
+                            final name = nameCtrl.text.trim();
+                            final phoneRaw = phoneCtrl.text.trim();
+                            final address = addrCtrl.text.trim();
+                            if (name.length < 2) {
+                              setSheet(() {
+                                sheetError =
+                                    'Tên cửa hàng phải có ít nhất 2 ký tự.';
+                              });
+                              return;
+                            }
+                            final phoneErr = PhoneValidator.validateContact(
+                              phoneRaw,
+                            );
+                            if (phoneErr != null) {
+                              setSheet(() => sheetError = phoneErr);
+                              return;
+                            }
+                            if (address.isEmpty) {
+                              setSheet(() {
+                                sheetError = 'Vui lòng nhập địa chỉ cửa hàng.';
+                              });
+                              return;
+                            }
+                            final cleanPhone = PhoneValidator.normalize(
+                              phoneRaw,
+                            );
                             setSheet(() {
                               saving = true;
                               sheetError = null;
                             });
                             try {
                               final res = await StoresApiService().updateMyStore(
-                                name: nameCtrl.text,
-                                phone: phoneCtrl.text,
-                                address: addrCtrl.text,
+                                name: name,
+                                phone: cleanPhone,
+                                address: address,
                               );
                               userProv?.updateStoreInfo(
-                                name: res['name']?.toString() ?? nameCtrl.text,
+                                name: res['name']?.toString() ?? name,
                                 address:
-                                    res['address']?.toString() ?? addrCtrl.text,
+                                    res['address']?.toString() ?? address,
                               );
                               if (ctx.mounted) Navigator.pop(ctx, true);
                             } catch (e) {

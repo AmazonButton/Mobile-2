@@ -120,7 +120,9 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
       _usernameError = (username.isNotEmpty && !_usernameRegex.hasMatch(username))
           ? '3–30 ký tự (chữ cái, số, _ hoặc .)'
           : null;
-      _phoneError = phone.isNotEmpty ? PhoneValidator.validate(phone) : null;
+      _phoneError = phone.isNotEmpty
+          ? PhoneValidator.validateContact(phone, required: false)
+          : null;
       _passwordError = (password.isNotEmpty && !_passwordRegex.hasMatch(password))
           ? 'Tối thiểu 8 ký tự gồm chữ hoa, chữ thường, số và ký tự đặc biệt'
           : null;
@@ -140,7 +142,7 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
     return name.length >= 2 &&
         _emailRegex.hasMatch(email) &&
         _usernameRegex.hasMatch(username) &&
-        (phone.isEmpty || PhoneValidator.isValid(phone)) &&
+        PhoneValidator.validateContact(phone, required: false) == null &&
         _passwordRegex.hasMatch(password) &&
         confirm == password;
   }
@@ -155,7 +157,7 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
       username: _usernameCtrl.text.trim().toLowerCase(),
       email: _emailCtrl.text.trim().toLowerCase(),
       password: _passwordCtrl.text,
-      phone: phone.isNotEmpty ? phone : null,
+      phone: phone.isNotEmpty ? PhoneValidator.normalize(phone) : null,
     );
   }
 
