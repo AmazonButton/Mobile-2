@@ -40,9 +40,20 @@ class NotificationProvider extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
+  static const Set<String> _urgentPopupTypes = {
+    'LOW_BATTERY',
+    'DEVICE_FAULT_ALERT',
+    'RETURN_REQUEST_APPROVED',
+    'RETURN_DROPOFF_REQUIRED',
+    'RETURN_RECEIPT_CONFIRMED',
+    'DEPOSIT_REFUNDED',
+    'WARRANTY_TICKET_CREATED',
+    'WARRANTY_TICKET_UPDATED',
+  };
+
   void _queuePopupIfUrgent(NotificationItem item) {
     if (_shownPopupIds.contains(item.id)) return;
-    if (item.type != 'LOW_BATTERY' && item.type != 'DEVICE_FAULT_ALERT') return;
+    if (!_urgentPopupTypes.contains(item.type)) return;
     _shownPopupIds.add(item.id);
     _pendingPopup = item;
   }
@@ -186,6 +197,11 @@ class NotificationProvider extends ChangeNotifier {
         pageSize: pageSize,
       );
       final serverItems = res.items;
+      for (final item in serverItems) {
+        if (!item.isRead) {
+          _queuePopupIfUrgent(item);
+        }
+      }
       // Giữ lại các cảnh báo kho & sức khỏe nút bấm cục bộ chưa hết hiệu lực, ưu tiên nguồn server cho lịch sử đơn
       final localOnly = _notifications
           .where((n) => _localManagedTypes.contains(n.type))

@@ -107,6 +107,15 @@ class _SystemStaffReturnsScreenState extends State<SystemStaffReturnsScreen> {
                     'Phiếu: ${row['returnCode']} • HĐ: ${row['rentalCode'] ?? '#${row['rentalId']}'}',
                     style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                   ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Cửa hàng thu hồi: ${row['store']?['name'] ?? row['storeName'] ?? 'Kho hệ thống'}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF0E6BA8),
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     initialValue: condition,
