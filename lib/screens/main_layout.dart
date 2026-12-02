@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import '../models/notification_item.dart';
+import '../providers/notification_provider.dart';
 import '../providers/order_provider.dart';
 import '../providers/user_provider.dart';
 import '../widgets/app_motion.dart';
@@ -37,6 +39,7 @@ class _MainLayoutState extends State<MainLayout> {
   late int _currentIndex;
   late final SmartOrderTour _tour;
   String? _lastRoleKey;
+  bool _showingAlertPopup = false;
 
   @override
   void dispose() {
@@ -70,6 +73,68 @@ class _MainLayoutState extends State<MainLayout> {
     }
   }
 
+  Future<void> _showUrgentNotificationPopup(NotificationItem item) async {
+    final notifProv = context.read<NotificationProvider?>();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF3C7),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                LucideIcons.triangleAlert,
+                color: Color(0xFFD97706),
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                item.title,
+                style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          item.body,
+          style: const TextStyle(fontSize: 13.5, height: 1.45, color: Color(0xFF334155)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              notifProv?.markAsRead(item.id);
+              notifProv?.clearPendingPopup();
+              Navigator.of(ctx).pop();
+            },
+            child: const Text('Đã hiểu'),
+          ),
+          FilledButton(
+            onPressed: () {
+              notifProv?.markAsRead(item.id);
+              notifProv?.clearPendingPopup();
+              Navigator.of(ctx).pop();
+              final userProv = context.read<UserProvider?>();
+              if (userProv?.isStoreOwner == true) {
+                changeTab(2);
+              } else if (userProv?.isCustomer == true) {
+                changeTab(1);
+              }
+            },
+            child: const Text('Kiểm tra thiết bị'),
+          ),
+        ],
+      ),
+    );
+    notifProv?.clearPendingPopup();
+  }
+
   @override
   Widget build(BuildContext context) {
     final userProv = context.watch<UserProvider?>();
@@ -99,6 +164,19 @@ class _MainLayoutState extends State<MainLayout> {
     if (isAdmin || isStoreOwner || isSystemStaff) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _tour.dismiss();
+      });
+    }
+
+    final pendingPopup = context.watch<NotificationProvider?>()?.pendingPopup;
+    if (pendingPopup != null && !_showingAlertPopup) {
+      _showingAlertPopup = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) {
+          _showingAlertPopup = false;
+          return;
+        }
+        await _showUrgentNotificationPopup(pendingPopup);
+        _showingAlertPopup = false;
       });
     }
 

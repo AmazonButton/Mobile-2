@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../services/api_client.dart';
 import '../../services/system_staff_api_service.dart';
 import '../../widgets/sample_a.dart';
+import 'system_staff_returns_screen.dart';
 
 /// Màn hình Bảo hành kỹ thuật cho SYSTEM_STAFF:
 /// - Xem danh sách & chi tiết phiếu bảo hành (có ảnh chụp rentalId/khách/cửa hàng)
@@ -344,6 +345,16 @@ class _SystemStaffWarrantyScreenState extends State<SystemStaffWarrantyScreen> {
                       onPressed: _showCreateTicketDialog,
                       icon: const Icon(LucideIcons.plus, size: 15),
                       label: const Text('Lập phiếu'),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const SystemStaffReturnsScreen(),
+                        ),
+                      ),
+                      icon: const Icon(LucideIcons.rotateCcw, size: 15),
+                      label: const Text('Thu hồi nút'),
                     ),
                     const SizedBox(width: 8),
                     Expanded(

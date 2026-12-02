@@ -28,7 +28,24 @@ class NotificationProvider extends ChangeNotifier {
   final NotificationsApiService _apiService;
   List<NotificationItem> _notifications = [];
   final Set<String> _pushedDeviceHeadsUpIds = {};
+  final Set<String> _shownPopupIds = {};
+  NotificationItem? _pendingPopup;
   bool _isLoading = false;
+
+  NotificationItem? get pendingPopup => _pendingPopup;
+
+  void clearPendingPopup() {
+    if (_pendingPopup == null) return;
+    _pendingPopup = null;
+    if (!_disposed) notifyListeners();
+  }
+
+  void _queuePopupIfUrgent(NotificationItem item) {
+    if (_shownPopupIds.contains(item.id)) return;
+    if (item.type != 'LOW_BATTERY' && item.type != 'DEVICE_FAULT_ALERT') return;
+    _shownPopupIds.add(item.id);
+    _pendingPopup = item;
+  }
   Future<void>? _inFlightRefresh;
   StreamSubscription<SocketEvent>? _socketSub;
   StreamSubscription<void>? _sessionEndSub;
@@ -401,19 +418,18 @@ class NotificationProvider extends ChangeNotifier {
       activeDeviceAlertIds.add(id);
       final existingIdx = _notifications.indexWhere((n) => n.id == id);
       if (existingIdx == -1) {
-        _notifications.insert(
-          0,
-          NotificationItem(
-            id: id,
-            title: title,
-            body: body,
-            createdAt: checkTime,
-            type: type,
-            deviceId: deviceId,
-            isRead: false,
-          ),
+        final localItem = NotificationItem(
+          id: id,
+          title: title,
+          body: body,
+          createdAt: checkTime,
+          type: type,
+          deviceId: deviceId,
+          isRead: false,
         );
+        _notifications.insert(0, localItem);
         if (_pushedDeviceHeadsUpIds.add(id)) {
+          _queuePopupIfUrgent(localItem);
           unawaited(
             NotificationService().showDeviceHealthNotification(
               id: id,
@@ -558,6 +574,7 @@ class NotificationProvider extends ChangeNotifier {
       deviceId: deviceId,
       isRead: false,
     );
+    _queuePopupIfUrgent(item);
     await addNotification(item);
     unawaited(
       NotificationService().showDeviceHealthNotification(
