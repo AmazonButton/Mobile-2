@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -26,6 +28,20 @@ num _parseNum(dynamic value, {num fallback = 0}) {
 int _parseInt(dynamic value, {int fallback = 1}) {
   final parsed = _parseNum(value, fallback: fallback);
   return parsed.round();
+}
+
+String _formatVnDate(dynamic raw, {bool withTime = false}) {
+  DateTime? dt;
+  if (raw is DateTime) {
+    dt = raw.toLocal();
+  } else if (raw is String && raw.trim().isNotEmpty) {
+    dt = DateTime.tryParse(raw.trim())?.toLocal();
+  }
+  if (dt == null) return '—';
+  String two(int n) => n < 10 ? '0$n' : '$n';
+  final datePart = '${two(dt.day)}/${two(dt.month)}/${dt.year}';
+  if (!withTime) return datePart;
+  return '${two(dt.hour)}:${two(dt.minute)} · $datePart';
 }
 
 class CustomerButtonsScreen extends StatefulWidget {
@@ -213,6 +229,9 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
         ),
         builder: (ctx) {
           final buttons = detail['buttons'] is List ? detail['buttons'] as List : const [];
+          final rawStatus = (detail['status'] ?? contract.status).toString().toUpperCase();
+          final expiryRaw = detail['effectiveExpiresAt'] ?? detail['endDate'] ?? contract.displayExpiryDate;
+          final rentAmount = detail['totalRentAmount'] ?? detail['rentTotal'];
           return Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
             child: SingleChildScrollView(
@@ -235,14 +254,22 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                     ],
                   ),
                   const Divider(height: 16),
-                  Text('Trạng thái: ${detail['status'] ?? contract.status}'),
-                  if (detail['startDate'] != null)
-                    Text('Ngày bắt đầu: ${detail['startDate']}'),
-                  if (detail['endDate'] != null)
-                    Text('Ngày hết hạn: ${detail['endDate']}'),
-                  if (detail['monthlyFee'] != null)
-                    Text('Cước hàng tháng: ${CurrencyFormatter.format(_parseNum(detail['monthlyFee']))}'),
-                  Text('Tiền cọc: ${CurrencyFormatter.format(_parseNum(detail['depositAmount'], fallback: contract.depositAmount))}'),
+                  Text('Trạng thái: ${rawStatus == contract.status ? contract.statusLabel : rawStatus}'),
+                  const SizedBox(height: 4),
+                  if (detail['startDate'] != null || contract.startDate != null)
+                    Text('Ngày bắt đầu: ${_formatVnDate(detail['startDate'] ?? contract.startDate)}'),
+                  if (expiryRaw != null)
+                    Text('Hết hạn hiệu lực: ${_formatVnDate(expiryRaw, withTime: true)}'),
+                  if (detail['monthlyFee'] != null || contract.monthlyFee != null)
+                    Text(
+                      'Cước hàng tháng: ${CurrencyFormatter.format(_parseNum(detail['monthlyFee'] ?? contract.monthlyFee))}',
+                    ),
+                  if (rentAmount != null)
+                    Text('Tổng cước gói đã tính: ${CurrencyFormatter.format(_parseNum(rentAmount))}'),
+                  Text(
+                    'Tiền cọc hoàn 100%: ${CurrencyFormatter.format(_parseNum(detail['depositAmount'], fallback: contract.depositAmount))}',
+                    style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                  ),
                   if (buttons.isNotEmpty) ...[
                     const SizedBox(height: 10),
                     const Text('Thiết bị thuộc hợp đồng:', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -272,44 +299,94 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
   Future<void> _extendContract(CustomerButtonContract contract) async {
     if (_busy) return;
     int months = 1;
+    final baseExpiry = contract.displayExpiryDate ?? DateTime.now();
     final selected = await showDialog<int>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: Text(
-            'Gia hạn hợp đồng ${contract.code}',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Chọn số tháng muốn gia hạn thêm (1–24 tháng):'),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [1, 3, 6, 12].map((m) {
-                  return ChoiceChip(
-                    label: Text('$m tháng'),
-                    selected: months == m,
-                    onSelected: (_) => setLocal(() => months = m),
-                  );
-                }).toList(),
+        builder: (ctx, setLocal) {
+          final previewExpiry = DateTime(
+            baseExpiry.year,
+            baseExpiry.month + months,
+            baseExpiry.day,
+            baseExpiry.hour,
+            baseExpiry.minute,
+          );
+          final estimatedFee = contract.monthlyFee != null
+              ? contract.monthlyFee! * months
+              : null;
+          return AlertDialog(
+            title: Text(
+              'Gia hạn hợp đồng ${contract.code}',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Chọn số tháng muốn gia hạn thêm (1–24 tháng):'),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [1, 3, 6, 12].map((m) {
+                    return ChoiceChip(
+                      label: Text('$m tháng'),
+                      selected: months == m,
+                      onSelected: (_) => setLocal(() => months = m),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (contract.displayExpiryDate != null)
+                        Text(
+                          'Hạn cũ: ${_formatVnDate(contract.displayExpiryDate)}',
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                        ),
+                      Text(
+                        'Hạn mới dự kiến: ${_formatVnDate(previewExpiry)}',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      if (estimatedFee != null && estimatedFee > 0)
+                        Text(
+                          'Cước dự kiến: ${CurrencyFormatter.format(estimatedFee)}',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF2563EB),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Hủy'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, months),
+                child: const Text('Gia hạn ngay'),
               ),
             ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Hủy'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, months),
-              child: const Text('Gia hạn ngay'),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
     if (selected == null || !mounted) return;
@@ -344,6 +421,437 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
             backgroundColor: const Color(0xFFDC2626),
             content: Text(
               e is ApiException ? e.message : 'Không thể gia hạn hợp đồng. Vui lòng thử lại.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _confirmCancelRental(CustomerButtonContract contract) async {
+    if (_busy) return;
+    final reasonCtrl = TextEditingController();
+    final isPaidHandover = contract.status == 'PENDING_HANDOVER';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(
+          'Hủy hợp đồng ${contract.code}?',
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              isPaidHandover
+                  ? 'Hợp đồng chưa bàn giao nút vật lý. Khi hủy, hệ thống sẽ tự động tạo phiếu hoàn cọc 100% về tài khoản của bạn.'
+                  : 'Hợp đồng đang chờ thanh toán sẽ được hủy và giải phóng phiên thanh toán đang chờ.',
+              style: const TextStyle(fontSize: 13, color: Color(0xFF475569), height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: reasonCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                hintText: 'Lý do hủy (tuỳ chọn)...',
+                border: OutlineInputBorder(),
+                contentPadding: EdgeInsets.all(10),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Đóng'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+            child: const Text('Xác nhận hủy'),
+          ),
+        ],
+      ),
+    );
+    final reason = reasonCtrl.text.trim();
+    reasonCtrl.dispose();
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      await _service.cancelRental(contract.id, reason: reason);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF059669),
+          content: Text(
+            isPaidHandover
+                ? 'Đã hủy hợp đồng và lập phiếu hoàn cọc 100%!'
+                : 'Đã hủy hợp đồng ${contract.code}.',
+          ),
+        ),
+      );
+      await _reloadContractsOnly();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFFDC2626),
+            content: Text(
+              e is ApiException ? e.message : 'Không thể hủy hợp đồng. Vui lòng thử lại.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openCashVoucherSheet(CustomerButtonContract contract) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final rawStores = await _storesService.getStores();
+      final stores = rawStores
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .where((s) => (s['storeId'] ?? s['id']) != null)
+          .toList();
+      if (!mounted) return;
+      if (stores.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: Color(0xFFD97706),
+            content: Text('Hiện chưa có cửa hàng thu hộ khả dụng.'),
+          ),
+        );
+        return;
+      }
+
+      String selectedStoreId =
+          contract.collectingStoreId != null &&
+              stores.any(
+                (s) =>
+                    (s['storeId'] ?? s['id']).toString() ==
+                    contract.collectingStoreId,
+              )
+          ? contract.collectingStoreId!
+          : (stores.first['storeId'] ?? stores.first['id']).toString();
+      Map<String, dynamic>? voucherData;
+      bool issuing = false;
+      String? sheetError;
+
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setSheet) => Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              16,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 24,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(LucideIcons.qrCode, color: Color(0xFF059669), size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Nộp tiền mặt tại cửa hàng · ${contract.code}',
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(LucideIcons.x, size: 18),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 16),
+                  if (voucherData == null) ...[
+                    const Text(
+                      'Chọn cửa hàng bạn muốn đến nộp tiền mặt. Hệ thống sẽ tạo mã QR 1 lần cho thu ngân quét và kích hoạt hợp đồng.',
+                      style: TextStyle(fontSize: 13, color: Color(0xFF475569), height: 1.4),
+                    ),
+                    const SizedBox(height: 12),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 240),
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: stores.length,
+                        itemBuilder: (_, idx) {
+                          final st = stores[idx];
+                          final stId = (st['storeId'] ?? st['id']).toString();
+                          final stName = (st['name'] ?? 'Cửa hàng #$stId').toString();
+                          final stAddr = st['address']?.toString().trim() ?? '';
+                          final picked = stId == selectedStoreId;
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: InkWell(
+                              onTap: issuing
+                                  ? null
+                                  : () => setSheet(() {
+                                        selectedStoreId = stId;
+                                        sheetError = null;
+                                      }),
+                              borderRadius: BorderRadius.circular(12),
+                              child: Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: picked
+                                      ? const Color(0xFFECFDF5)
+                                      : const Color(0xFFF8FAFC),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: picked
+                                        ? const Color(0xFF10B981)
+                                        : const Color(0xFFE2E8F0),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      picked
+                                          ? LucideIcons.checkCircle2
+                                          : LucideIcons.circle,
+                                      size: 18,
+                                      color: picked
+                                          ? const Color(0xFF059669)
+                                          : const Color(0xFF94A3B8),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            stName,
+                                            style: const TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          if (stAddr.isNotEmpty)
+                                            Text(
+                                              stAddr,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 11.5,
+                                                color: Color(0xFF64748B),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    if (sheetError != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        sheetError!,
+                        style: const TextStyle(fontSize: 12.5, color: Color(0xFFDC2626)),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: issuing
+                          ? null
+                          : () async {
+                              setSheet(() {
+                                issuing = true;
+                                sheetError = null;
+                              });
+                              try {
+                                String? chargeId = contract.chargeId;
+                                if (chargeId == null || chargeId.isEmpty) {
+                                  try {
+                                    final detail = await _service.getRentalDetail(contract.id);
+                                    final rawPayments = detail['payments'];
+                                    chargeId =
+                                        (detail['chargeId'] ??
+                                                detail['initialChargeId'] ??
+                                                (rawPayments is List &&
+                                                        rawPayments.isNotEmpty &&
+                                                        rawPayments.first is Map
+                                                    ? rawPayments.first['chargeId']
+                                                    : null))
+                                            ?.toString()
+                                            .trim();
+                                  } catch (_) {}
+                                }
+                                if (chargeId == null || chargeId.isEmpty) {
+                                  try {
+                                    final payReq = await _service.createDepositPaymentRequest(contract.id);
+                                    chargeId =
+                                        (payReq['chargeId'] ?? payReq['billingChargeId'])
+                                            ?.toString()
+                                            .trim();
+                                  } catch (_) {}
+                                }
+                                final res = await _service.issueCashVoucher(
+                                  rentalId: contract.id,
+                                  chargeId: (chargeId != null && chargeId.isNotEmpty)
+                                      ? chargeId
+                                      : contract.id,
+                                  collectingStoreId: selectedStoreId,
+                                );
+                                if (!ctx.mounted) return;
+                                setSheet(() {
+                                  voucherData = res;
+                                  issuing = false;
+                                });
+                              } catch (e) {
+                                if (!ctx.mounted) return;
+                                setSheet(() {
+                                  issuing = false;
+                                  sheetError = e is ApiException
+                                      ? e.message
+                                      : 'Không thể tạo mã QR Cash Voucher. Vui lòng thử lại.';
+                                });
+                              }
+                            },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF059669),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                      ),
+                      icon: issuing
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(LucideIcons.qrCode, size: 17),
+                      label: Text(issuing ? 'Đang tạo mã...' : 'Tạo mã QR Cash Voucher'),
+                    ),
+                  ] else ...[
+                    Center(
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: QrImageView(
+                          data: jsonEncode({
+                            'rentalId': voucherData!['rentalId'] ?? contract.id,
+                            'chargeId': voucherData!['chargeId'] ?? contract.chargeId ?? contract.id,
+                            'voucherToken': voucherData!['voucherToken'],
+                          }),
+                          size: 190,
+                          backgroundColor: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Số tiền cần nộp: ${CurrencyFormatter.format(_parseNum(voucherData!['amount'], fallback: contract.depositAmount))}',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF059669),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Cửa hàng thu hộ: ${stores.firstWhere((s) => (s['storeId'] ?? s['id']).toString() == (voucherData!['collectingStoreId'] ?? selectedStoreId).toString(), orElse: () => {'name': '#$selectedStoreId'})['name']}',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Hết hạn lúc: ${_formatVnDate(voucherData!['expiresAt'], withTime: true)}',
+                      style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                    ),
+                    if (voucherData!['voucherToken'] != null) ...[
+                      const SizedBox(height: 10),
+                      InkWell(
+                        onTap: () {
+                          Clipboard.setData(
+                            ClipboardData(text: voucherData!['voucherToken'].toString()),
+                          );
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              behavior: SnackBarBehavior.floating,
+                              content: Text('Đã sao chép mã Voucher Token'),
+                            ),
+                          );
+                        },
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Token: ${voucherData!['voucherToken']}',
+                                  style: const TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              const Icon(LucideIcons.copy, size: 15, color: Color(0xFF2563EB)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    FilledButton(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        unawaited(_reloadContractsOnly());
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF2563EB),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                      ),
+                      child: const Text('Hoàn tất · Làm mới hợp đồng'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFFDC2626),
+            content: Text(
+              e is ApiException ? e.message : 'Không tải được danh sách cửa hàng thu hộ.',
             ),
           ),
         );
@@ -714,7 +1222,7 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                           runSpacing: 4,
                           children: [
                             Text(
-                              'Giá gói tham khảo ($months tháng)',
+                              'Cước thuê ($months tháng)',
                               style: const TextStyle(color: Color(0xFF475569)),
                             ),
                             Text(
@@ -751,14 +1259,14 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                           runSpacing: 4,
                           children: [
                             const Text(
-                              'Tiền cọc cần hoàn tất',
+                              'Tổng thanh toán ban đầu',
                               style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 fontSize: 15,
                               ),
                             ),
                             Text(
-                              CurrencyFormatter.format(deposit),
+                              CurrencyFormatter.format(totalRent + deposit),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w800,
                                 fontSize: 17,
@@ -1080,8 +1588,56 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                     parent: BouncingScrollPhysics(),
                   ),
                   padding: const EdgeInsets.all(16),
-                  itemCount: packages.length,
-                  itemBuilder: (context, index) {
+                  itemCount: packages.length + 1,
+                  itemBuilder: (context, rawIndex) {
+                    if (rawIndex == 0) {
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 14),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEFF6FF),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFDBEAFE)),
+                        ),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final cardW =
+                                ((constraints.maxWidth - 16) / 3).floorToDouble();
+                            return Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                SizedBox(
+                                  width: cardW,
+                                  child: _benefitMini(
+                                    LucideIcons.shieldCheck,
+                                    'Bảo hành đổi 1-1',
+                                    'Suốt thời gian thuê',
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: cardW,
+                                  child: _benefitMini(
+                                    LucideIcons.truck,
+                                    'Giao & cài miễn phí',
+                                    'Nhận nút tại nhà',
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: cardW,
+                                  child: _benefitMini(
+                                    LucideIcons.refreshCw,
+                                    'Hoàn cọc 100%',
+                                    'Chuyển khoản nhanh',
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      );
+                    }
+                    final index = rawIndex - 1;
                     final pkg = packages[index];
                     final name =
                         (pkg['packageName'] ??
@@ -1182,6 +1738,25 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                       ),
                                     ),
                                   ),
+                                  if (count == 2)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFEF3C7),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Text(
+                                        'Khuyên dùng',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFFB45309),
+                                        ),
+                                      ),
+                                    ),
                                 ],
                               ),
                               const SizedBox(height: 12),
@@ -1231,12 +1806,16 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                           CrossAxisAlignment.baseline,
                                       textBaseline: TextBaseline.alphabetic,
                                       children: [
-                                        Text(
-                                          CurrencyFormatter.format(price),
-                                          style: const TextStyle(
-                                            fontSize: 20,
-                                            fontWeight: FontWeight.w800,
-                                            color: Color(0xFF0E6BA8),
+                                        Flexible(
+                                          child: Text(
+                                            CurrencyFormatter.format(price),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 20,
+                                              fontWeight: FontWeight.w800,
+                                              color: Color(0xFF0E6BA8),
+                                            ),
                                           ),
                                         ),
                                         const SizedBox(width: 4),
@@ -1258,13 +1837,18 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                       mainAxisAlignment:
                                           MainAxisAlignment.spaceBetween,
                                       children: [
-                                        const Text(
-                                          'Tiền cọc thiết bị:',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: Color(0xFF64748B),
+                                        const Flexible(
+                                          child: Text(
+                                            'Tiền cọc thiết bị:',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: Color(0xFF64748B),
+                                            ),
                                           ),
                                         ),
+                                        const SizedBox(width: 8),
                                         Text(
                                           deposit > 0
                                               ? CurrencyFormatter.format(
@@ -1436,6 +2020,18 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                 ),
                               ),
                             ],
+                            if (contract.startDate != null ||
+                                contract.displayExpiryDate != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                'Hiệu lực: ${_formatVnDate(contract.startDate)} → ${_formatVnDate(contract.displayExpiryDate)}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: Color(0xFF475569),
+                                ),
+                              ),
+                            ],
                             for (final button in contract.buttons) ...[
                               const SizedBox(height: 12),
                               Builder(
@@ -1524,6 +2120,28 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                   elevation: 0,
                                 ),
                               ),
+                              const SizedBox(height: 8),
+                              OutlinedButton.icon(
+                                onPressed: _busy
+                                    ? null
+                                    : () => _openCashVoucherSheet(contract),
+                                icon: const Icon(
+                                  LucideIcons.qrCode,
+                                  size: 16,
+                                  color: Color(0xFF059669),
+                                ),
+                                label: const Text(
+                                  'Nộp tiền mặt tại cửa hàng (QR)',
+                                  style: TextStyle(color: Color(0xFF059669)),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  side: const BorderSide(color: Color(0xFFA7F3D0)),
+                                  minimumSize: const Size(double.infinity, 42),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                              ),
                             ],
                             if (contract.status == 'PENDING_HANDOVER' &&
                                 contract.buttons.isEmpty) ...[
@@ -1557,8 +2175,7 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                   icon: const Icon(LucideIcons.fileText, size: 15),
                                   label: const Text('Chi tiết'),
                                 ),
-                                if (contract.status == 'ACTIVE' ||
-                                    contract.status == 'EXPIRED')
+                                if (contract.canExtend)
                                   FilledButton.icon(
                                     onPressed: _busy
                                         ? null
@@ -1567,6 +2184,24 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                     label: const Text('Gia hạn thuê'),
                                     style: FilledButton.styleFrom(
                                       backgroundColor: const Color(0xFF2563EB),
+                                    ),
+                                  ),
+                                if (contract.canCancelBeforeHandover)
+                                  OutlinedButton.icon(
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _confirmCancelRental(contract),
+                                    icon: const Icon(
+                                      LucideIcons.xCircle,
+                                      size: 15,
+                                      color: Color(0xFFDC2626),
+                                    ),
+                                    label: const Text(
+                                      'Hủy hợp đồng',
+                                      style: TextStyle(color: Color(0xFFDC2626)),
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      side: const BorderSide(color: Color(0xFFFECACA)),
                                     ),
                                   ),
                               ],
@@ -1578,6 +2213,42 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                 ),
               );
             },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _benefitMini(IconData icon, String title, String subtitle) {
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 15, color: const Color(0xFF2563EB)),
+          const SizedBox(height: 5),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF0F172A),
+            ),
+          ),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 10,
+              color: Color(0xFF64748B),
+            ),
           ),
         ],
       ),

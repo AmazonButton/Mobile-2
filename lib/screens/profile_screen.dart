@@ -4,7 +4,9 @@ import '../widgets/user_avatar.dart';
 import 'customer_bank_accounts_screen.dart';
 import 'customer_buttons_screen.dart';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../widgets/smart_order_tour.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -41,7 +43,81 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   final UserProfileService _userService = UserProfileService();
+  final ImagePicker _imagePicker = ImagePicker();
   String? get _avatarUrl => _userProvider?.avatarUrl ?? _userService.avatarUrl;
+
+  Future<void> _pickAndUploadAvatar() async {
+    final userProv = context.read<UserProvider?>();
+    if (userProv == null || userProv.savingAvatar) return;
+    if (kIsWeb) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text('Tải ảnh lên hiện khả dụng trên ứng dụng Android/iOS.'),
+        ),
+      );
+      return;
+    }
+
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Đổi ảnh đại diện',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 10),
+              ListTile(
+                leading: const Icon(LucideIcons.image, color: Color(0xFF2563EB)),
+                title: const Text('Chọn từ thư viện ảnh'),
+                onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+              ),
+              ListTile(
+                leading: const Icon(LucideIcons.camera, color: Color(0xFF2563EB)),
+                title: const Text('Chụp ảnh mới'),
+                onTap: () => Navigator.pop(ctx, ImageSource.camera),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+      if (picked == null || !mounted) return;
+      await userProv.updateAvatar(File(picked.path));
+      if (!mounted) return;
+      _showFloatingToast('Cập nhật ảnh đại diện thành công');
+    } catch (e) {
+      if (!mounted) return;
+      final msg = e is ApiException
+          ? e.message
+          : 'Không thể cập nhật ảnh đại diện. Vui lòng thử lại.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFFDC2626),
+          content: Text(msg),
+        ),
+      );
+    }
+  }
 
   UserProvider? get _userProvider {
     try {
@@ -323,6 +399,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required String title,
     Color iconColor = const Color(0xFF2563EB),
     Color? titleColor,
+    Widget? badge,
     required VoidCallback onTap,
   }) {
     return TactilePress(
@@ -346,16 +423,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             const SizedBox(width: 13),
             Expanded(
-              child: Text(
-                title,
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.1,
-                  color: titleColor ?? const Color(0xFF1E293B),
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.1,
+                      color: titleColor ?? const Color(0xFF1E293B),
+                    ),
+                  ),
+                  if (badge != null) ...[
+                    const SizedBox(height: 4),
+                    badge,
+                  ],
+                ],
               ),
             ),
+            const SizedBox(width: 6),
             Icon(
               LucideIcons.chevronRight,
               size: 16,
@@ -428,11 +516,65 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 child: Row(
                   children: [
-                    UserAvatar(
-                      size: 58,
-                      initials: userInitials,
-                      file: _avatarFile,
-                      url: _avatarUrl,
+                    Tooltip(
+                      message: 'Đổi ảnh đại diện',
+                      child: InkWell(
+                        onTap: (userProv?.savingAvatar ?? false)
+                            ? null
+                            : _pickAndUploadAvatar,
+                        borderRadius: BorderRadius.circular(32),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            UserAvatar(
+                              size: 58,
+                              initials: userInitials,
+                              file: _avatarFile,
+                              url: _avatarUrl,
+                            ),
+                            if (userProv?.savingAvatar ?? false)
+                              Positioned.fill(
+                                child: Container(
+                                  decoration: const BoxDecoration(
+                                    color: Colors.black38,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Center(
+                                    child: SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            Positioned(
+                              right: -2,
+                              bottom: -2,
+                              child: Container(
+                                width: 22,
+                                height: 22,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF2563EB),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  LucideIcons.camera,
+                                  size: 11,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -538,12 +680,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     _menuRow(
                       icon: LucideIcons.mailCheck,
                       title: 'Xác minh email',
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => VerifyEmailScreen(initialEmail: userEmail),
+                      badge: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: (userProv?.emailVerified ?? false)
+                              ? const Color(0xFFECFDF5)
+                              : const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          (userProv?.emailVerified ?? false)
+                              ? 'Đã xác minh'
+                              : 'Chưa xác minh',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: (userProv?.emailVerified ?? false)
+                                ? const Color(0xFF047857)
+                                : const Color(0xFFB45309),
+                          ),
                         ),
                       ),
+                      onTap: () async {
+                        final userProvider = context.read<UserProvider?>();
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => VerifyEmailScreen(initialEmail: userEmail),
+                          ),
+                        );
+                        if (mounted) {
+                          await userProvider?.loadProfile(force: true);
+                        }
+                      },
                     ),
                     if (isCustomer) ...[
                       rowDivider,

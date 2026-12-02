@@ -354,6 +354,8 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
     final wifi = (_wifiChanged ? _wifiSsid : device?.wifiSsid ?? _wifiSsid).trim();
     final hasWifi = wifi.isNotEmpty;
     final offline = device?.isOffline ?? false;
+    final isPaired = hasWifi || (device?.isHardwarePaired ?? false);
+    final isReady = isPaired && !offline && (device?.canOrder ?? true);
 
     return PopScope(
       canPop: _page == _DevicePage.overview,
@@ -414,17 +416,23 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                       width: 7,
                       height: 7,
                       decoration: BoxDecoration(
-                        color: offline ? const Color(0xFF94A3B8) : const Color(0xFF10B981),
+                        color: isReady ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
                         shape: BoxShape.circle,
                       ),
                     ),
                     const SizedBox(width: 5),
                     Text(
-                      offline ? 'Chưa kết nối Wi-Fi' : 'Sẵn sàng 1 chạm',
+                      !isPaired
+                          ? 'Chưa ghép nối'
+                          : offline
+                              ? 'Chưa kết nối Wi-Fi'
+                              : isReady
+                                  ? 'Sẵn sàng 1 chạm'
+                                  : 'Tạm khóa đặt hàng',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: offline ? const Color(0xFF64748B) : const Color(0xFF059669),
+                        color: isReady ? const Color(0xFF059669) : const Color(0xFF64748B),
                       ),
                     ),
                   ],
@@ -480,6 +488,7 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                 child: SafeArea(
                   top: false,
                   child: Center(
+                    heightFactor: 1.0,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 520),
                       child: Padding(
@@ -492,7 +501,10 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Row(
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 2,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
                                     children: [
                                       const Text(
                                         'Tổng cộng',
@@ -502,7 +514,6 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                                           color: Color(0xFF64748B),
                                         ),
                                       ),
-                                      const SizedBox(width: 6),
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                                         decoration: BoxDecoration(
@@ -769,38 +780,45 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                           ],
                         ),
                         child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
-                            _GrabServiceIcon(
-                              icon: LucideIcons.zap,
-                              label: 'Đặt ngay',
-                              iconColor: const Color(0xFF2563EB),
-                              bgColor: const Color(0xFFEFF6FF),
-                              onTap: () {
-                                HapticFeedback.mediumImpact();
-                                showDeviceOrderSheet(context, device);
-                              },
+                            Expanded(
+                              child: _GrabServiceIcon(
+                                icon: LucideIcons.zap,
+                                label: 'Đặt ngay',
+                                iconColor: const Color(0xFF2563EB),
+                                bgColor: const Color(0xFFEFF6FF),
+                                onTap: () {
+                                  HapticFeedback.mediumImpact();
+                                  showDeviceOrderSheet(context, device);
+                                },
+                              ),
                             ),
-                            _GrabServiceIcon(
-                              icon: LucideIcons.shoppingBag,
-                              label: 'Đổi món',
-                              iconColor: const Color(0xFFEA580C),
-                              bgColor: const Color(0xFFFFF7ED),
-                              onTap: _handleChangeProduct,
+                            Expanded(
+                              child: _GrabServiceIcon(
+                                icon: LucideIcons.shoppingBag,
+                                label: 'Đổi món',
+                                iconColor: const Color(0xFFEA580C),
+                                bgColor: const Color(0xFFFFF7ED),
+                                onTap: _handleChangeProduct,
+                              ),
                             ),
-                            _GrabServiceIcon(
-                              icon: LucideIcons.store,
-                              label: 'Cửa hàng',
-                              iconColor: const Color(0xFF7C3AED),
-                              bgColor: const Color(0xFFF5F3FF),
-                              onTap: _handleChangeStore,
+                            Expanded(
+                              child: _GrabServiceIcon(
+                                icon: LucideIcons.store,
+                                label: 'Cửa hàng',
+                                iconColor: const Color(0xFF7C3AED),
+                                bgColor: const Color(0xFFF5F3FF),
+                                onTap: _handleChangeStore,
+                              ),
                             ),
-                            _GrabServiceIcon(
-                              icon: LucideIcons.wifi,
-                              label: 'Cài Wi-Fi',
-                              iconColor: const Color(0xFF059669),
-                              bgColor: const Color(0xFFECFDF5),
-                              onTap: () => _showPage(_DevicePage.connection),
+                            Expanded(
+                              child: _GrabServiceIcon(
+                                icon: LucideIcons.wifi,
+                                label: 'Cài Wi-Fi',
+                                iconColor: const Color(0xFF059669),
+                                bgColor: const Color(0xFFECFDF5),
+                                onTap: () => _showPage(_DevicePage.connection),
+                              ),
                             ),
                           ],
                         ),
@@ -830,14 +848,19 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Text(
-                                  'Sản phẩm gắn với nút',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF0F172A),
+                                const Expanded(
+                                  child: Text(
+                                    'Sản phẩm gắn với nút',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF0F172A),
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
@@ -1019,50 +1042,91 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                         child: IntrinsicHeight(
                           child: Row(
                             children: [
-                              // Pin
+                              // Pin (chỉ sáng và hiển thị % khi thiết bị đã ghép nối & online)
                               Expanded(
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 40,
-                                      height: 40,
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFDCFCE7),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: const Icon(
-                                        LucideIcons.batteryMedium,
-                                        color: Color(0xFF16A34A),
-                                        size: 20,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Text(
-                                            '$battery%',
-                                            style: const TextStyle(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w800,
-                                              color: Color(0xFF0F172A),
-                                            ),
+                                child: Builder(
+                                  builder: (context) {
+                                    final showBattery = isPaired && !offline;
+                                    final lowBattery = showBattery && battery <= 20;
+                                    final midBattery = showBattery && battery > 20 && battery <= 50;
+                                    final bgColor = !showBattery
+                                        ? const Color(0xFFF1F5F9)
+                                        : lowBattery
+                                            ? const Color(0xFFFEE2E2)
+                                            : midBattery
+                                                ? const Color(0xFFFEF3C7)
+                                                : const Color(0xFFDCFCE7);
+                                    final iconColor = !showBattery
+                                        ? const Color(0xFF94A3B8)
+                                        : lowBattery
+                                            ? const Color(0xFFDC2626)
+                                            : midBattery
+                                                ? const Color(0xFFD97706)
+                                                : const Color(0xFF16A34A);
+                                    final batteryText = showBattery ? '$battery%' : '--%';
+                                    final batterySub = !isPaired
+                                        ? 'Chưa ghép nối'
+                                        : offline
+                                            ? 'Chờ kết nối pin'
+                                            : lowBattery
+                                                ? 'Pin yếu, cần sạc'
+                                                : midBattery
+                                                    ? 'Pin trung bình'
+                                                    : 'Pin rất tốt';
+                                    return Row(
+                                      children: [
+                                        Container(
+                                          width: 40,
+                                          height: 40,
+                                          decoration: BoxDecoration(
+                                            color: bgColor,
+                                            borderRadius: BorderRadius.circular(12),
                                           ),
-                                          const SizedBox(height: 1),
-                                          const Text(
-                                            'Pin rất tốt',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w500,
-                                              color: Color(0xFF64748B),
-                                            ),
+                                          child: Icon(
+                                            lowBattery
+                                                ? LucideIcons.batteryWarning
+                                                : showBattery
+                                                    ? LucideIcons.batteryMedium
+                                                    : LucideIcons.battery,
+                                            color: iconColor,
+                                            size: 20,
                                           ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              Text(
+                                                batteryText,
+                                                style: TextStyle(
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: showBattery
+                                                      ? const Color(0xFF0F172A)
+                                                      : const Color(0xFF94A3B8),
+                                                ),
+                                              ),
+                                              const SizedBox(height: 1),
+                                              Text(
+                                                batterySub,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: lowBattery
+                                                      ? const Color(0xFFDC2626)
+                                                      : const Color(0xFF64748B),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  },
                                 ),
                               ),
 
@@ -1148,12 +1212,16 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                               children: [
                                 Icon(LucideIcons.shieldCheck, size: 18, color: Color(0xFF0284C7)),
                                 SizedBox(width: 8),
-                                Text(
-                                  'Cam kết dịch vụ Zero-Touch',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF0369A1),
+                                Expanded(
+                                  child: Text(
+                                    'Cam kết dịch vụ Zero-Touch',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF0369A1),
+                                    ),
                                   ),
                                 ),
                               ],

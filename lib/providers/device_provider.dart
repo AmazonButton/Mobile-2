@@ -1,14 +1,33 @@
 import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api_client.dart';
 import '../services/order_updates.dart';
 import '../services/socket_service.dart';
 import '../services/stock_service.dart';
-import 'package:flutter/material.dart';
 import '../models/button_product_model.dart';
 import '../models/device_model.dart';
 import '../services/devices_api_service.dart';
 
+class _DeviceLiveTelemetry {
+  final int? battery;
+  final int? wifiRssi;
+  final DateTime? lastSeenAt;
+  final bool? online;
+  final bool paired;
+
+  const _DeviceLiveTelemetry({
+    this.battery,
+    this.wifiRssi,
+    this.lastSeenAt,
+    this.online,
+    this.paired = true,
+  });
+}
+
 class DeviceProvider extends ChangeNotifier {
+  static const String _pairedIdsPrefKey = 'sob_paired_device_ids';
+
   final DevicesApiService _apiService;
 
   List<DeviceModel> _devices;
@@ -19,6 +38,8 @@ class DeviceProvider extends ChangeNotifier {
   StreamSubscription<void>? _sessionEndSub;
   Timer? _refreshDebounce;
   bool _disposed = false;
+  final Set<String> _pairedDeviceIds = {};
+  final Map<String, _DeviceLiveTelemetry> _liveTelemetry = {};
 
   DeviceProvider({
     DevicesApiService? apiService,
@@ -27,8 +48,105 @@ class DeviceProvider extends ChangeNotifier {
        _devices = initialDevices ?? [];
 
   List<DeviceModel> get devices => List.unmodifiable(_devices);
+  List<DeviceModel> get pairedDevices =>
+      List.unmodifiable(_devices.where((d) => d.isHardwarePaired));
+  List<DeviceModel> get unpairedDevices =>
+      List.unmodifiable(_devices.where((d) => !d.isHardwarePaired));
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
+
+  static String _normId(String id) => id.trim().toUpperCase();
+
+  /// Lưu ID thiết bị vừa pair BLE/Wi-Fi thật để UI duy trì trạng thái ghép nối
+  static Future<void> persistPairedDeviceId(String deviceId) async {
+    final normalized = _normId(deviceId);
+    if (normalized.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final existing = (prefs.getStringList(_pairedIdsPrefKey) ?? const <String>[])
+          .map(_normId)
+          .where((e) => e.isNotEmpty)
+          .toSet();
+      existing.add(normalized);
+      await prefs.setStringList(_pairedIdsPrefKey, existing.toList());
+    } catch (_) {}
+  }
+
+  static Future<void> forgetPairedDeviceId(String deviceId) async {
+    final normalized = _normId(deviceId);
+    if (normalized.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final existing = (prefs.getStringList(_pairedIdsPrefKey) ?? const <String>[])
+          .map(_normId)
+          .where((e) => e.isNotEmpty && e != normalized)
+          .toList();
+      await prefs.setStringList(_pairedIdsPrefKey, existing);
+    } catch (_) {}
+  }
+
+  Future<void> _loadPairedIds() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final list = prefs.getStringList(_pairedIdsPrefKey) ?? const <String>[];
+      _pairedDeviceIds
+        ..clear()
+        ..addAll(list.map(_normId).where((e) => e.isNotEmpty));
+    } catch (_) {}
+  }
+
+  DeviceModel _applyLocalTelemetry(DeviceModel device) {
+    final key = _normId(device.id);
+    final isLocalPaired = _pairedDeviceIds.contains(key);
+    final live = _liveTelemetry[key];
+    if (!isLocalPaired && live == null) return device;
+
+    final nextBattery = live?.battery ?? device.battery;
+    final nextReportedBattery = live?.battery ?? device.reportedBattery;
+    final nextStatus = live?.online == null
+        ? device.status
+        : (live!.online == false
+              ? DeviceStatus.offline
+              : (nextBattery <= 20
+                    ? DeviceStatus.warning
+                    : DeviceStatus.online));
+    return device.copyWith(
+      battery: nextBattery,
+      reportedBattery: nextReportedBattery,
+      status: nextStatus,
+      wifiRssi: live?.wifiRssi ?? device.wifiRssi,
+      lastSeenAt: live?.lastSeenAt ?? device.lastSeenAt,
+      paired: (device.paired ?? false) || isLocalPaired || (live?.paired ?? false),
+    );
+  }
+
+  /// Đánh dấu một nút vừa hoàn tất ghép nối BLE / Wi-Fi hoặc gửi telemetry sống.
+  Future<void> markDevicePaired(
+    String deviceId, {
+    int? battery,
+    int? wifiRssi,
+    DateTime? lastSeenAt,
+    bool online = true,
+  }) async {
+    final key = _normId(deviceId);
+    if (key.isEmpty) return;
+    _pairedDeviceIds.add(key);
+    final prev = _liveTelemetry[key];
+    _liveTelemetry[key] = _DeviceLiveTelemetry(
+      battery: battery ?? prev?.battery,
+      wifiRssi: wifiRssi ?? prev?.wifiRssi,
+      lastSeenAt: lastSeenAt ?? prev?.lastSeenAt ?? DateTime.now(),
+      online: online,
+      paired: true,
+    );
+    await persistPairedDeviceId(deviceId);
+
+    final index = _devices.indexWhere((d) => _normId(d.id) == key);
+    if (index != -1) {
+      _devices[index] = _applyLocalTelemetry(_devices[index]);
+      if (!_disposed) notifyListeners();
+    }
+  }
 
   DeviceModel? getDeviceById(String id) {
     try {
@@ -54,10 +172,11 @@ class DeviceProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
+      await _loadPairedIds();
       final fetched = await _apiService.getDevices(
         includeCustomerUsage: includeCustomerUsage,
       );
-      _devices = fetched;
+      _devices = fetched.map(_applyLocalTelemetry).toList();
       _errorMessage = null;
       // Refresh stock lazily in background for customer buttons with products so UI renders immediately
       if (includeCustomerUsage) {
@@ -92,8 +211,50 @@ class DeviceProvider extends ChangeNotifier {
     } else {
       await _apiService.deleteDevice(deviceId);
     }
+    final key = _normId(deviceId);
+    _pairedDeviceIds.remove(key);
+    _liveTelemetry.remove(key);
+    await forgetPairedDeviceId(deviceId);
     _devices.removeWhere((d) => d.id == deviceId);
     notifyListeners();
+  }
+
+  /// Dọn hàng loạt các nút test/nhiễu (từng nút gọi API unclaim/delete độc lập, báo kết quả tổng hợp)
+  Future<({int removed, int failed, String? lastError})> removeDevicesBatch(
+    Iterable<String> deviceIds, {
+    bool isCustomer = true,
+  }) async {
+    int removed = 0;
+    int failed = 0;
+    String? lastError;
+    final removedIds = <String>{};
+
+    for (final rawId in deviceIds.toSet()) {
+      final id = rawId.trim();
+      if (id.isEmpty) continue;
+      try {
+        if (isCustomer) {
+          await _apiService.unclaimDevice(id);
+        } else {
+          await _apiService.deleteDevice(id);
+        }
+        removed++;
+        removedIds.add(id);
+        final key = _normId(id);
+        _pairedDeviceIds.remove(key);
+        _liveTelemetry.remove(key);
+        await forgetPairedDeviceId(id);
+      } catch (e) {
+        failed++;
+        lastError = e.toString().replaceFirst('Exception: ', '');
+      }
+    }
+
+    if (removedIds.isNotEmpty) {
+      _devices.removeWhere((d) => removedIds.contains(d.id));
+      if (!_disposed) notifyListeners();
+    }
+    return (removed: removed, failed: failed, lastError: lastError);
   }
 
   /// Đổi cửa hàng và nhận lại cấu hình nút đã xóa sản phẩm cũ từ backend.
@@ -243,7 +404,45 @@ class DeviceProvider extends ChangeNotifier {
   void startLiveUpdates() {
     if (_deviceEventsSub != null) return;
     _sessionEndSub = OrderUpdates.sessionEnds.listen((_) => reset());
-    _deviceEventsSub = SocketService.instance.deviceEvents.listen((_) {
+    _deviceEventsSub = SocketService.instance.deviceEvents.listen((evt) {
+      final payload = evt.payload;
+      final rawId = (payload['deviceId'] ?? payload['id'])?.toString().trim();
+      if (rawId != null && rawId.isNotEmpty) {
+        const liveEvents = {
+          'DEVICE_HEARTBEAT',
+          'DEVICE_PROVISIONED',
+          'device:online',
+          'device:claimed',
+          'device:wifi_changed',
+          'device:configured',
+          'BUTTON_PRESSING',
+          'BUTTON_RELEASED',
+        };
+        final isOfflineEvt = evt.name == 'device:offline';
+        if (liveEvents.contains(evt.name) || isOfflineEvt) {
+          final rawBat = payload['batteryLevel'] ?? payload['battery'];
+          final bat = rawBat is int
+              ? rawBat
+              : int.tryParse(rawBat?.toString() ?? '');
+          final rawRssi =
+              payload['wifiRSSI'] ?? payload['wifiRssi'] ?? payload['rssi'];
+          final rssi = rawRssi is int
+              ? rawRssi
+              : int.tryParse(rawRssi?.toString() ?? '');
+          final seenRaw = payload['lastSeenAt'] ?? payload['timestamp'];
+          final seenAt = seenRaw is String ? DateTime.tryParse(seenRaw) : null;
+          unawaited(
+            markDevicePaired(
+              rawId,
+              battery: bat,
+              wifiRssi: rssi,
+              lastSeenAt: seenAt ?? DateTime.now(),
+              online: !isOfflineEvt,
+            ),
+          );
+        }
+      }
+
       _refreshDebounce?.cancel();
       _refreshDebounce = Timer(const Duration(milliseconds: 300), () {
         if (!_disposed && ApiClient().isAuthenticated) {
@@ -267,6 +466,7 @@ class DeviceProvider extends ChangeNotifier {
     _refreshDebounce?.cancel();
     _inFlightLoad = null;
     _devices = [];
+    _liveTelemetry.clear();
     _isLoading = false;
     _errorMessage = null;
     notifyListeners();

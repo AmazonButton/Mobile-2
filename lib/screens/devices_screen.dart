@@ -13,7 +13,6 @@ import '../services/api_client.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/sample_a.dart';
 import '../widgets/devices/device_card.dart';
-import '../widgets/devices/smart_button_card.dart';
 import '../widgets/modals/product_selection_sheet.dart';
 import '../widgets/modals/connect_device_sheet.dart';
 import 'device_detail_screen.dart';
@@ -31,6 +30,77 @@ class _DevicesScreenState extends State<DevicesScreen> {
   bool _connectOpen = false;
   final Map<String, String> _buttonStateMap = {};
   final Map<String, Timer> _orderResetTimers = {};
+  String _filter = 'ALL'; // ALL | PAIRED | UNPAIRED
+  bool _cleanupMode = false;
+  bool _cleaningBatch = false;
+  final Set<String> _selectedIds = {};
+
+  Future<void> _confirmBatchDelete(bool isCustomer) async {
+    if (_selectedIds.isEmpty || _cleaningBatch) return;
+    final count = _selectedIds.length;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(
+          isCustomer ? 'Gỡ $count nút đã chọn?' : 'Xóa $count nút đã chọn?',
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+        ),
+        content: Text(
+          isCustomer
+              ? 'Các nút test hoặc chưa ghép nối được chọn sẽ được gỡ khỏi tài khoản của bạn. Nút đang thuê có hiệu lực sẽ được giữ lại nếu chưa thu hồi.'
+              : 'Xác nhận xóa $count thiết bị đã chọn khỏi hệ thống?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Hủy', style: TextStyle(color: Color(0xFF64748B))),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            child: Text(isCustomer ? 'Gỡ $count nút' : 'Xóa $count nút'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    setState(() => _cleaningBatch = true);
+    try {
+      final result = await context.read<DeviceProvider>().removeDevicesBatch(
+        _selectedIds.toList(),
+        isCustomer: isCustomer,
+      );
+      if (!mounted) return;
+      setState(() {
+        _cleaningBatch = false;
+        _selectedIds.clear();
+        _cleanupMode = false;
+      });
+      final msg = result.failed > 0
+          ? 'Đã gỡ ${result.removed} nút. ${result.failed} nút không thể gỡ${result.lastError != null ? " (${result.lastError})" : ""}.'
+          : 'Đã dọn sạch ${result.removed} nút nhiễu khỏi danh sách!';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor:
+              result.failed > 0 ? const Color(0xFFD97706) : const Color(0xFF059669),
+          content: Text(msg),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _cleaningBatch = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: const Color(0xFFDC2626),
+            content: Text('Không thể gỡ hàng loạt: $e'),
+          ),
+        );
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -248,13 +318,13 @@ class _DevicesScreenState extends State<DevicesScreen> {
                       ),
                       const SizedBox(width: 10),
                       _statBox(
-                        '${devices.where((d) => d.isOnline).length}',
-                        'Trực tuyến',
+                        '${devices.where((d) => d.isHardwarePaired && d.isOnline).length}',
+                        'Đã ghép nối',
                         const Color(0xFF059669),
                       ),
                       const SizedBox(width: 10),
                       _statBox(
-                        '${devices.where((d) => d.battery <= 20).length}',
+                        '${devices.where((d) => d.isHardwarePaired && d.battery <= 20).length}',
                         'Pin yếu',
                         const Color(0xFFD97706),
                       ),
@@ -378,105 +448,341 @@ class _DevicesScreenState extends State<DevicesScreen> {
                   ),
                   const SizedBox(height: 24),
                 ] else ...[
-                  if (isCustomer) ...[
-                    const Text(
-                      'Đặt nhanh 1 chạm',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF0F172A),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final singleColumn =
-                            constraints.maxWidth < 300 ||
-                            MediaQuery.textScalerOf(context).scale(14) > 21;
-                        final cardWidth = singleColumn
-                            ? constraints.maxWidth
-                            : (constraints.maxWidth - 12) / 2;
-                        return Wrap(
-                          spacing: 12,
-                          runSpacing: 12,
-                          children: devices
-                              .map(
-                                (device) => SizedBox(
-                                  width: cardWidth,
-                                  child: SmartButtonCard(
-                                    id: device.id,
-                                    name: device.name,
-                                    room: device.room,
-                                    product: device.product,
-                                    price: device.price,
-                                    battery: device.battery,
-                                    imageUrl: device.imageUrl,
-                                    storeName: device.storeName,
-                                    badgeText: device.badgeText,
-                                    state: _buttonStateMap[device.id] ?? 'idle',
-                                    onOrder: () => _handleOneTouchOrder(device),
-                                    onSettings: () => _detail(device),
+                  Builder(
+                    builder: (context) {
+                      final sorted = [...devices]
+                        ..sort((a, b) {
+                          final aScore = a.isPairedAndOnline
+                              ? 2
+                              : (a.isHardwarePaired ? 1 : 0);
+                          final bScore = b.isPairedAndOnline
+                              ? 2
+                              : (b.isHardwarePaired ? 1 : 0);
+                          return bScore.compareTo(aScore);
+                        });
+                      final pairedList = sorted
+                          .where((d) => d.isHardwarePaired)
+                          .toList();
+                      final unpairedList = sorted
+                          .where((d) => !d.isHardwarePaired)
+                          .toList();
+                      final filtered = switch (_filter) {
+                        'PAIRED' => pairedList,
+                        'UNPAIRED' => unpairedList,
+                        _ => sorted,
+                      };
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (isCustomer) ...[
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                _filterChip(
+                                  'ALL',
+                                  'Tất cả (${sorted.length})',
+                                  _filter == 'ALL',
+                                ),
+                                _filterChip(
+                                  'PAIRED',
+                                  'Đã ghép nối (${pairedList.length})',
+                                  _filter == 'PAIRED',
+                                  activeColor: const Color(0xFF059669),
+                                ),
+                                _filterChip(
+                                  'UNPAIRED',
+                                  'Chưa ghép nối (${unpairedList.length})',
+                                  _filter == 'UNPAIRED',
+                                  activeColor: const Color(0xFF64748B),
+                                ),
+                                if (sorted.length > 1 || unpairedList.isNotEmpty)
+                                  InkWell(
+                                    onTap: () {
+                                      setState(() {
+                                        _cleanupMode = !_cleanupMode;
+                                        if (_cleanupMode && _selectedIds.isEmpty) {
+                                          _selectedIds.addAll(
+                                            unpairedList.map((d) => d.id),
+                                          );
+                                        } else if (!_cleanupMode) {
+                                          _selectedIds.clear();
+                                        }
+                                      });
+                                    },
+                                    borderRadius: BorderRadius.circular(20),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 7,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: _cleanupMode
+                                            ? const Color(0xFFFEF2F2)
+                                            : Colors.white,
+                                        borderRadius: BorderRadius.circular(20),
+                                        border: Border.all(
+                                          color: _cleanupMode
+                                              ? const Color(0xFFEF4444)
+                                              : const Color(0xFFE2E8F0),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            _cleanupMode
+                                                ? LucideIcons.x
+                                                : LucideIcons.trash2,
+                                            size: 13,
+                                            color: _cleanupMode
+                                                ? const Color(0xFFDC2626)
+                                                : const Color(0xFF64748B),
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            _cleanupMode
+                                                ? 'Đóng dọn dẹp'
+                                                : 'Dọn nút nhiễu',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: _cleanupMode
+                                                  ? const Color(0xFFDC2626)
+                                                  : const Color(0xFF475569),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            if (_cleanupMode) ...[
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                margin: const EdgeInsets.only(bottom: 12),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFEF2F2),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: const Color(0xFFFECACA),
                                   ),
                                 ),
-                              )
-                              .toList(),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 22),
-                    const Text(
-                      'Chi tiết & cấu hình nút',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF0F172A),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  for (int idx = 0; idx < devices.length; idx++)
-                    StaggeredReveal(
-                      index: idx < 5 ? idx : 4,
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: DeviceCard(
-                          id: devices[idx].id,
-                          name: devices[idx].name,
-                          room: devices[idx].room,
-                          storeName: devices[idx].storeName,
-                          product: devices[idx].product,
-                          price: devices[idx].price,
-                          batteryLevel: devices[idx].battery,
-                          imageUrl: devices[idx].imageUrl,
-                          badgeText: devices[idx].badgeText,
-                          signal: devices[idx].signal,
-                          isOnline: devices[idx].isOnline,
-                          onTap: () => _detail(devices[idx]),
-                          onSettings: () => _detail(devices[idx]),
-                          onDelete: isCustomer
-                              ? () => _confirmDelete(devices[idx])
-                              : null,
-                          onSelectProduct: isCustomer
-                              ? () => ProductSelectionSheet.show(
-                                    context: context,
-                                    buttonName: devices[idx].name,
-                                    currentProductName: devices[idx].product,
-                                    deviceId: devices[idx].id,
-                                    onSave: (product, quantity) => context
-                                        .read<DeviceProvider>()
-                                        .updateDeviceProduct(
-                                          devices[idx].id,
-                                          product,
-                                          quantity: quantity,
+                                child: Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      'Đã chọn ${_selectedIds.length} nút',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF991B1B),
+                                      ),
+                                    ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (unpairedList.isNotEmpty)
+                                          TextButton(
+                                            onPressed: _cleaningBatch
+                                                ? null
+                                                : () => setState(() {
+                                                    _selectedIds
+                                                      ..clear()
+                                                      ..addAll(
+                                                        unpairedList.map((d) => d.id),
+                                                      );
+                                                  }),
+                                            child: const Text(
+                                              'Chọn chưa pair',
+                                              style: TextStyle(fontSize: 12),
+                                            ),
+                                          ),
+                                        const SizedBox(width: 4),
+                                        FilledButton.icon(
+                                          onPressed: (_selectedIds.isEmpty || _cleaningBatch)
+                                              ? null
+                                              : () => _confirmBatchDelete(isCustomer),
+                                          style: FilledButton.styleFrom(
+                                            backgroundColor: const Color(0xFFDC2626),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 8,
+                                            ),
+                                            minimumSize: const Size(0, 34),
+                                          ),
+                                          icon: _cleaningBatch
+                                              ? const SizedBox(
+                                                  width: 13,
+                                                  height: 13,
+                                                  child: CircularProgressIndicator(
+                                                    strokeWidth: 2,
+                                                    color: Colors.white,
+                                                  ),
+                                                )
+                                              : const Icon(LucideIcons.trash2, size: 14),
+                                          label: Text(
+                                            _cleaningBatch
+                                                ? 'Đang gỡ...'
+                                                : 'Gỡ (${_selectedIds.length})',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
                                         ),
-                                  )
-                              : null,
-                        ),
-                      ),
-                    ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
+                          if (filtered.isEmpty)
+                            Container(
+                              padding: const EdgeInsets.all(20),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                              ),
+                              child: Column(
+                                children: [
+                                  const Icon(
+                                    LucideIcons.bluetoothSearching,
+                                    size: 28,
+                                    color: Color(0xFF94A3B8),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    _filter == 'PAIRED'
+                                        ? 'Chưa có nút nào ghép nối thành công'
+                                        : 'Không có nút chưa ghép nối nào',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF0F172A),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  const Text(
+                                    'Chỉ các nút đã ghép nối Bluetooth/Wi-Fi mới sáng xanh và hiển thị phần trăm pin thực tế.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  TextButton(
+                                    onPressed: () => setState(() => _filter = 'ALL'),
+                                    child: const Text('Xem tất cả nút'),
+                                  ),
+                                ],
+                              ),
+                            )
+                          else
+                            for (int idx = 0; idx < filtered.length; idx++)
+                              StaggeredReveal(
+                                index: idx < 5 ? idx : 4,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: DeviceCard(
+                                    id: filtered[idx].id,
+                                    name: filtered[idx].name,
+                                    room: filtered[idx].room,
+                                    storeName: filtered[idx].storeName,
+                                    product: filtered[idx].product,
+                                    price: filtered[idx].price,
+                                    batteryLevel: filtered[idx].battery,
+                                    imageUrl: filtered[idx].imageUrl,
+                                    badgeText: filtered[idx].badgeText,
+                                    signal: filtered[idx].signal,
+                                    isOnline: filtered[idx].isOnline,
+                                    isPaired: filtered[idx].isHardwarePaired,
+                                    canOrder: filtered[idx].orderRestriction == null,
+                                    showOrderButton: isCustomer,
+                                    state: _buttonStateMap[filtered[idx].id] ?? 'idle',
+                                    selectionMode: _cleanupMode,
+                                    selected: _selectedIds.contains(filtered[idx].id),
+                                    onToggleSelect: () {
+                                      setState(() {
+                                        if (!_selectedIds.add(filtered[idx].id)) {
+                                          _selectedIds.remove(filtered[idx].id);
+                                        }
+                                      });
+                                    },
+                                    onOrder: isCustomer
+                                        ? () => _handleOneTouchOrder(filtered[idx])
+                                        : null,
+                                    onTap: () => _detail(filtered[idx]),
+                                    onSettings: () => _detail(filtered[idx]),
+                                    onDelete: isCustomer
+                                        ? () => _confirmDelete(filtered[idx])
+                                        : null,
+                                    onSelectProduct: isCustomer
+                                        ? () => ProductSelectionSheet.show(
+                                              context: context,
+                                              buttonName: filtered[idx].name,
+                                              currentProductName:
+                                                  filtered[idx].product,
+                                              deviceId: filtered[idx].id,
+                                              onSave: (product, quantity) => context
+                                                  .read<DeviceProvider>()
+                                                  .updateDeviceProduct(
+                                                    filtered[idx].id,
+                                                    product,
+                                                    quantity: quantity,
+                                                  ),
+                                            )
+                                        : null,
+                                  ),
+                                ),
+                              ),
+                        ],
+                      );
+                    },
+                  ),
                 ],
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _filterChip(
+    String value,
+    String label,
+    bool active, {
+    Color activeColor = const Color(0xFF2563EB),
+  }) {
+    return InkWell(
+      onTap: () => setState(() => _filter = value),
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: active ? activeColor.withValues(alpha: 0.1) : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: active ? activeColor : const Color(0xFFE2E8F0),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: active ? activeColor : const Color(0xFF475569),
           ),
         ),
       ),

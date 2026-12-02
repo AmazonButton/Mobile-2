@@ -413,6 +413,10 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
       bleDevice: _connectedBleDevice,
       onConnected: (newSsid) {
         if (!mounted) return;
+        unawaited(
+          context.read<DeviceProvider?>()?.markDevicePaired(id) ??
+              DeviceProvider.persistPairedDeviceId(id),
+        );
         setState(() {
           _wifiConfigured = true;
           _configuredSsid = newSsid;
@@ -467,6 +471,19 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
       try {
         await DevicesApiService().getDeviceModelById(id);
       } catch (_) {}
+
+      if (_viaBle || _wifiConfigured) {
+        if (mounted) {
+          final dp = context.read<DeviceProvider?>();
+          if (dp != null) {
+            await dp.markDevicePaired(id);
+          } else {
+            await DeviceProvider.persistPairedDeviceId(id);
+          }
+        } else {
+          await DeviceProvider.persistPairedDeviceId(id);
+        }
+      }
 
       if (!mounted) return;
       setState(() {

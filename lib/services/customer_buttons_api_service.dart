@@ -105,4 +105,40 @@ class CustomerButtonsApiService {
     final data = response['data'] ?? response;
     return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
   }
+
+  /// Hủy hợp đồng trước khi bàn giao (POST /rentals/:id/cancel)
+  Future<Map<String, dynamic>> cancelRental(
+    String contractId, {
+    String? reason,
+  }) async {
+    final trimmedReason = reason?.trim();
+    final response = await _client.post(
+      '/rentals/${Uri.encodeComponent(contractId)}/cancel',
+      body: (trimmedReason != null && trimmedReason.isNotEmpty)
+          ? {'reason': trimmedReason}
+          : const <String, dynamic>{},
+    );
+    final data = response['data'] ?? response;
+    return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+  }
+
+  /// Tạo phiếu nộp tiền mặt QR Cash Voucher tại cửa hàng (POST /rentals/:rentalId/cash-vouchers)
+  Future<Map<String, dynamic>> issueCashVoucher({
+    required String rentalId,
+    required String chargeId,
+    required String collectingStoreId,
+  }) async {
+    final response = await _client.post(
+      '/rentals/${Uri.encodeComponent(rentalId)}/cash-vouchers',
+      body: {
+        'chargeId': chargeId.trim(),
+        'collectingStoreId': collectingStoreId.trim(),
+      },
+    );
+    final data = response['data'] ?? response;
+    if (data is! Map) {
+      throw const FormatException('Không thể tạo phiếu nộp tiền mặt QR');
+    }
+    return Map<String, dynamic>.from(data);
+  }
 }

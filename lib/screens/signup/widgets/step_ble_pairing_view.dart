@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../../providers/device_provider.dart';
 import '../../../services/api_client.dart';
 import '../../../services/ble_pairing_bridge.dart';
 import '../../../services/devices_api_service.dart';
@@ -268,6 +269,10 @@ class StepBlePairingViewState extends State<StepBlePairingView> {
           final session = await ProvisioningApiService().createSession();
           sessionId = (session['sessionId'] ?? session['id'])?.toString();
         } catch (_) {}
+      }
+
+      if (hasSelected && resolvedDeviceId.trim().isNotEmpty) {
+        unawaited(DeviceProvider.persistPairedDeviceId(resolvedDeviceId));
       }
 
       if (!mounted) return;

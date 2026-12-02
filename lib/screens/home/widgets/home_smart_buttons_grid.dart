@@ -134,10 +134,16 @@ class HomeSmartButtonsGrid extends StatelessWidget {
               final width = singleColumn
                   ? constraints.maxWidth
                   : (constraints.maxWidth - 12) / 2;
+              final sorted = [...devices]
+                ..sort((a, b) {
+                  final aScore = a.isPairedAndOnline ? 2 : (a.isHardwarePaired ? 1 : 0);
+                  final bScore = b.isPairedAndOnline ? 2 : (b.isHardwarePaired ? 1 : 0);
+                  return bScore.compareTo(aScore);
+                });
               return Wrap(
                 spacing: 12,
                 runSpacing: 12,
-                children: devices
+                children: sorted
                     .take(2)
                     .map(
                       (device) => SizedBox(
@@ -152,6 +158,9 @@ class HomeSmartButtonsGrid extends StatelessWidget {
                           imageUrl: device.imageUrl,
                           storeName: device.storeName,
                           badgeText: device.badgeText,
+                          isOnline: device.isOnline,
+                          isPaired: device.isHardwarePaired,
+                          canOrder: device.orderRestriction == null,
                           state: buttonStateMap[device.id] ?? 'idle',
                           onOrder: () => onDeviceOrder(device),
                           onSettings: () => onDeviceSettings(device),

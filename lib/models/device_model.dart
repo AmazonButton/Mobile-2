@@ -25,6 +25,11 @@ class DeviceModel {
   final String? rentalStatus;
   final String? ipAddress;
   final String? firmwareVersion;
+  final int? reportedBattery;
+  final bool? paired;
+  final DateTime? lastSeenAt;
+  final int? wifiRssi;
+  final String? macAddress;
 
   String? get orderRestriction {
     if (inventoryState == 'RETURN_IN_TRANSIT') {
@@ -63,10 +68,25 @@ class DeviceModel {
     this.rentalStatus,
     this.ipAddress,
     this.firmwareVersion,
+    this.reportedBattery,
+    this.paired,
+    this.lastSeenAt,
+    this.wifiRssi,
+    this.macAddress,
   });
 
   /// Backward-compatible alias for room
   String get location => room;
+
+  bool get hasWifiConfig => wifiSsid.trim().isNotEmpty;
+  bool get hasNetworkLink =>
+      hasWifiConfig ||
+      (ipAddress?.trim().isNotEmpty ?? false) ||
+      (macAddress?.trim().isNotEmpty ?? false);
+  bool get isHardwarePaired =>
+      paired ?? (hasWifiConfig || (ipAddress?.trim().isNotEmpty ?? false) || lastSeenAt != null);
+  bool get isPairedAndOnline =>
+      isHardwarePaired && isOnline && orderRestriction == null;
 
   bool get isOffline => status == DeviceStatus.offline;
   bool get isOnline => status != DeviceStatus.offline;
@@ -115,6 +135,11 @@ class DeviceModel {
     String? rentalStatus,
     String? ipAddress,
     String? firmwareVersion,
+    int? reportedBattery,
+    bool? paired,
+    DateTime? lastSeenAt,
+    int? wifiRssi,
+    String? macAddress,
   }) {
     return DeviceModel(
       productId: productId ?? this.productId,
@@ -138,6 +163,11 @@ class DeviceModel {
       rentalStatus: rentalStatus ?? this.rentalStatus,
       ipAddress: ipAddress ?? this.ipAddress,
       firmwareVersion: firmwareVersion ?? this.firmwareVersion,
+      reportedBattery: reportedBattery ?? this.reportedBattery,
+      paired: paired ?? this.paired,
+      lastSeenAt: lastSeenAt ?? this.lastSeenAt,
+      wifiRssi: wifiRssi ?? this.wifiRssi,
+      macAddress: macAddress ?? this.macAddress,
     );
   }
 
@@ -170,13 +200,27 @@ class DeviceModel {
 
   factory DeviceModel.fromJson(Map<String, dynamic> json) {
     final rawStatus = (json['status'] ?? 'ACTIVE').toString().toUpperCase();
+    final hasRawBattery =
+        json['batteryLevel'] != null || json['battery'] != null;
     final rawBattery = json['batteryLevel'] ?? json['battery'] ?? 100;
     final int batteryInt = rawBattery is int
         ? rawBattery
         : (int.tryParse(rawBattery.toString()) ?? 100);
+    final int? reportedBattery = hasRawBattery ? batteryInt : null;
 
+    const offlineStatuses = {
+      'OFFLINE',
+      'DISABLED',
+      'INACTIVE',
+      'UNASSIGNED',
+      'PENDING',
+      'LOCKED',
+      'RETIRED',
+      'SUSPENDED',
+      'RETURNED',
+    };
     DeviceStatus status = DeviceStatus.online;
-    if (rawStatus == 'OFFLINE' || rawStatus == 'DISABLED') {
+    if (offlineStatuses.contains(rawStatus) || json['isOnline'] == false) {
       status = DeviceStatus.offline;
     } else if (batteryInt <= 20) {
       status = DeviceStatus.warning;
@@ -272,6 +316,22 @@ class DeviceModel {
         _imageOf(json) ??
         json['productImageUrl']?.toString();
 
+    final rawLastSeen = json['lastSeenAt'] ?? json['lastHeartbeatAt'];
+    final DateTime? lastSeenAt = rawLastSeen is String
+        ? DateTime.tryParse(rawLastSeen)
+        : null;
+    final rawRssi = json['wifiRSSI'] ?? json['wifiRssi'] ?? json['rssi'];
+    final int? wifiRssi = rawRssi is int
+        ? rawRssi
+        : int.tryParse(rawRssi?.toString() ?? '');
+    final ipAddress = json['ipAddress']?.toString().trim();
+    final macAddress = (json['macAddress'] ?? json['mac'])?.toString().trim();
+    final explicitPaired = json['isBlePaired'] == true || json['isPaired'] == true;
+    final hasLinkEvidence =
+        wifi.trim().isNotEmpty ||
+        (ipAddress != null && ipAddress.isNotEmpty) ||
+        lastSeenAt != null;
+
     return DeviceModel(
       canOrder: json['canOrder'] is bool ? json['canOrder'] as bool : null,
       inventoryState: json['inventoryState']?.toString(),
@@ -300,8 +360,13 @@ class DeviceModel {
           json['storeId']?.toString() ?? json['store']?['storeId']?.toString(),
       storeName:
           json['store']?['name']?.toString() ?? json['storeName']?.toString(),
-      ipAddress: json['ipAddress']?.toString(),
+      ipAddress: (ipAddress != null && ipAddress.isNotEmpty) ? ipAddress : null,
       firmwareVersion: json['firmwareVersion']?.toString(),
+      reportedBattery: reportedBattery,
+      paired: explicitPaired || hasLinkEvidence,
+      lastSeenAt: lastSeenAt,
+      wifiRssi: wifiRssi,
+      macAddress: (macAddress != null && macAddress.isNotEmpty) ? macAddress : null,
     );
   }
 

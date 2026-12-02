@@ -9,8 +9,8 @@ class DeviceCard extends StatelessWidget {
   final String id, name, room, product, price, badgeText, signal, state;
   final int batteryLevel;
   final String? imageUrl, storeName;
-  final bool isOnline, showOrderButton;
-  final VoidCallback? onTap, onSettings, onOrder, onSelectProduct, onDelete;
+  final bool isOnline, isPaired, canOrder, showOrderButton, selectionMode, selected;
+  final VoidCallback? onTap, onSettings, onOrder, onSelectProduct, onDelete, onToggleSelect;
 
   const DeviceCard({
     super.key,
@@ -25,13 +25,18 @@ class DeviceCard extends StatelessWidget {
     this.badgeText = '20L',
     this.signal = 'Rất tốt',
     this.isOnline = true,
+    this.isPaired = true,
+    this.canOrder = true,
     this.onTap,
     this.onSettings,
     this.onOrder,
     this.onSelectProduct,
     this.onDelete,
+    this.onToggleSelect,
     this.state = 'idle',
     this.showOrderButton = false,
+    this.selectionMode = false,
+    this.selected = false,
   });
 
   @override
@@ -39,15 +44,24 @@ class DeviceCard extends StatelessWidget {
     final unassigned = product == 'Chưa gán sản phẩm' || product.trim().isEmpty;
     final battery = batteryLevel.clamp(0, 100);
     final isLowBattery = battery <= 20;
+    final showLiveTelemetry = isOnline && isPaired;
+    final ordering = state == 'ordering';
+    final ordered = state == 'ordered';
+    final cardTap = selectionMode ? (onToggleSelect ?? onTap) : onTap;
 
     return TactilePress(
       scaleDown: 0.985,
       borderRadius: BorderRadius.circular(18),
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: selected ? const Color(0xFFFEF2F2) : Colors.white,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(
+            color: selected
+                ? const Color(0xFFEF4444)
+                : const Color(0xFFE2E8F0),
+            width: selected ? 1.5 : 1,
+          ),
           boxShadow: AppMotion.cardShadow,
         ),
       child: Material(
@@ -55,12 +69,22 @@ class DeviceCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: onTap,
+          onTap: cardTap,
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
+                if (selectionMode) ...[
+                  Icon(
+                    selected ? LucideIcons.checkCircle2 : LucideIcons.circle,
+                    size: 20,
+                    color: selected
+                        ? const Color(0xFFEF4444)
+                        : const Color(0xFF94A3B8),
+                  ),
+                  const SizedBox(width: 10),
+                ],
                 // ── LOGO THUMBNAIL NHỎ GỌN (52x52) ──
                 Container(
                   width: 52,
@@ -137,7 +161,9 @@ class DeviceCard extends StatelessWidget {
                             height: 6,
                             margin: const EdgeInsets.only(left: 4),
                             decoration: BoxDecoration(
-                              color: isOnline ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+                              color: showLiveTelemetry
+                                  ? const Color(0xFF10B981)
+                                  : const Color(0xFF94A3B8),
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -210,17 +236,37 @@ class DeviceCard extends StatelessWidget {
                         Row(
                           children: [
                             Icon(
-                              isLowBattery ? LucideIcons.batteryLow : LucideIcons.batteryMedium,
+                              !showLiveTelemetry
+                                  ? (isPaired
+                                      ? LucideIcons.wifiOff
+                                      : LucideIcons.bluetoothOff)
+                                  : isLowBattery
+                                      ? LucideIcons.batteryLow
+                                      : LucideIcons.batteryMedium,
                               size: 13,
-                              color: isLowBattery ? const Color(0xFFEF4444) : const Color(0xFF16A34A),
+                              color: !showLiveTelemetry
+                                  ? const Color(0xFF94A3B8)
+                                  : isLowBattery
+                                      ? const Color(0xFFEF4444)
+                                      : const Color(0xFF16A34A),
                             ),
                             const SizedBox(width: 4),
-                            Text(
-                              'Pin $battery%',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: isLowBattery ? const Color(0xFFEF4444) : const Color(0xFF059669),
+                            Expanded(
+                              child: Text(
+                                !showLiveTelemetry
+                                    ? (isPaired ? 'Ngoại tuyến' : 'Chưa ghép nối')
+                                    : 'Pin $battery% · $price',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: !showLiveTelemetry
+                                      ? const Color(0xFF94A3B8)
+                                      : isLowBattery
+                                          ? const Color(0xFFEF4444)
+                                          : const Color(0xFF059669),
+                                ),
                               ),
                             ),
                           ],
@@ -232,49 +278,123 @@ class DeviceCard extends StatelessWidget {
 
                 const SizedBox(width: 6),
 
-                // ── NÚT XÓA BỚT DATA NÚT RỖNG / THÙNG RÁC ──
-                if (onDelete != null)
+                if (!selectionMode &&
+                    showOrderButton &&
+                    onOrder != null &&
+                    showLiveTelemetry &&
+                    canOrder &&
+                    !unassigned) ...[
                   InkWell(
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      onDelete?.call();
-                    },
+                    onTap: ordering
+                        ? null
+                        : () {
+                            HapticFeedback.mediumImpact();
+                            onOrder?.call();
+                          },
                     borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      margin: const EdgeInsets.only(right: 4),
+                    child: AnimatedContainer(
+                      duration: AppMotion.fastDuration,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFEF2F2),
+                        color: ordered
+                            ? const Color(0xFF059669)
+                            : const Color(0xFF0E6BA8),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Center(
-                        child: Icon(
-                          LucideIcons.trash2,
-                          size: 15,
-                          color: Color(0xFFEF4444),
+                      child: ordering
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  Colors.white,
+                                ),
+                              ),
+                            )
+                          : Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  ordered
+                                      ? LucideIcons.check
+                                      : LucideIcons.zap,
+                                  size: 13,
+                                  color: Colors.white,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  ordered ? 'Đã đặt' : 'Đặt nhanh',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+
+                // ── NÚT XÓA BỚT DATA NÚT RỖNG / THÙNG RÁC ──
+                if (!selectionMode && onDelete != null)
+                  Tooltip(
+                    message: 'Gỡ $name',
+                    child: InkWell(
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        onDelete?.call();
+                      },
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        margin: const EdgeInsets.only(right: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Center(
+                          child: Icon(
+                            LucideIcons.trash2,
+                            size: 15,
+                            color: Color(0xFFEF4444),
+                          ),
                         ),
                       ),
                     ),
                   ),
 
                 // Mũi tên xem chi tiết
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: const Center(
-                    child: Icon(
-                      LucideIcons.chevronRight,
-                      size: 16,
-                      color: Color(0xFF2563EB),
+                if (!selectionMode)
+                  Tooltip(
+                    message: 'Cài đặt $name',
+                    child: InkWell(
+                      onTap: onSettings ?? onTap,
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: const Center(
+                          child: Icon(
+                            LucideIcons.chevronRight,
+                            size: 16,
+                            color: Color(0xFF2563EB),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),

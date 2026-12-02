@@ -19,6 +19,13 @@ class CustomerButtonContract {
   final String? packageName;
   final int? monthsRented;
   final int? buttonQuantity;
+  final DateTime? startDate;
+  final DateTime? endDate;
+  final DateTime? effectiveExpiresAt;
+  final num? monthlyFee;
+  final String? chargeId;
+  final String? collectingStoreId;
+  final String? deliveryAddress;
   final Set<String> pendingReturnButtonIds;
 
   const CustomerButtonContract({
@@ -31,6 +38,13 @@ class CustomerButtonContract {
     this.packageName,
     this.monthsRented,
     this.buttonQuantity,
+    this.startDate,
+    this.endDate,
+    this.effectiveExpiresAt,
+    this.monthlyFee,
+    this.chargeId,
+    this.collectingStoreId,
+    this.deliveryAddress,
     this.pendingReturnButtonIds = const {},
   });
 
@@ -93,6 +107,30 @@ class CustomerButtonContract {
         ?.toString()
         .trim();
 
+    DateTime? parseDate(dynamic value) =>
+        value is String && value.trim().isNotEmpty
+            ? DateTime.tryParse(value.trim())
+            : null;
+
+    final rawPayments = json['payments'];
+    String? extractedChargeId =
+        (json['chargeId'] ?? json['initialChargeId'])?.toString().trim();
+    if ((extractedChargeId == null || extractedChargeId.isEmpty) &&
+        rawPayments is List &&
+        rawPayments.isNotEmpty &&
+        rawPayments.first is Map) {
+      extractedChargeId = rawPayments.first['chargeId']?.toString().trim();
+    }
+    final storeMap = json['store'] is Map ? json['store'] as Map : null;
+    final extractedStoreId =
+        (json['collectingStoreId'] ??
+                json['custodyStoreId'] ??
+                storeMap?['storeId'] ??
+                storeMap?['id'])
+            ?.toString()
+            .trim();
+    final extractedAddress = json['deliveryAddress']?.toString().trim();
+
     return CustomerButtonContract(
       id: id,
       code: (json['rentalCode']?.toString().trim().isNotEmpty == true)
@@ -107,6 +145,23 @@ class CustomerButtonContract {
       buttonQuantity: _parseContractInt(
         json['buttonQuantity'] ?? pkg?['buttonQuantity'],
       ),
+      startDate: parseDate(json['startDate']),
+      endDate: parseDate(json['endDate']),
+      effectiveExpiresAt: parseDate(json['effectiveExpiresAt']),
+      monthlyFee: _parseContractNum(
+        json['monthlyFee'] ?? json['monthlyPrice'] ?? pkg?['monthlyPrice'],
+      ),
+      chargeId: (extractedChargeId != null && extractedChargeId.isNotEmpty)
+          ? extractedChargeId
+          : null,
+      collectingStoreId:
+          (extractedStoreId != null && extractedStoreId.isNotEmpty)
+              ? extractedStoreId
+              : null,
+      deliveryAddress:
+          (extractedAddress != null && extractedAddress.isNotEmpty)
+              ? extractedAddress
+              : null,
       pendingReturnButtonIds: pendingReturns,
     );
   }
@@ -125,6 +180,13 @@ class CustomerButtonContract {
   };
 
   bool get canRequestReturn => {'ACTIVE', 'EXPIRED'}.contains(status);
+  bool get canCancelBeforeHandover =>
+      status == 'PENDING_PAYMENT' || status == 'PENDING_HANDOVER';
+  bool get canExtend =>
+      status == 'ACTIVE' ||
+      status == 'EXPIRED' ||
+      status == 'PENDING_HANDOVER';
+  DateTime? get displayExpiryDate => effectiveExpiresAt ?? endDate;
 }
 
 class CustomerContractButton {

@@ -17,9 +17,11 @@ class UserProvider extends ChangeNotifier {
   String? _storeName;
   String? _storeAddress;
   bool _savingAvatar = false;
+  bool _emailVerified = false;
   int _avatarRevision = 0;
   int _sessionRevision = 0;
   bool get savingAvatar => _savingAvatar;
+  bool get emailVerified => _emailVerified;
   String? get avatarUrl => _localProfile.avatarUrl;
   String get role => _role;
   String? get storeId => _storeId;
@@ -102,10 +104,18 @@ class UserProvider extends ChangeNotifier {
     }
   }
 
+  static bool _parseEmailVerified(Map<String, dynamic> map) {
+    return map['emailVerified'] == true ||
+        map['isEmailVerified'] == true ||
+        (map['emailVerifiedAt'] != null &&
+            map['emailVerifiedAt'].toString().trim().isNotEmpty);
+  }
+
   /// Đồng bộ ngay role & storeId từ payload đăng nhập (không bị nháy giao diện role cũ)
   void applyLoginUser(Map<String, dynamic> user) {
     _sessionRevision++;
     accountId = (user['id'] ?? user['userId'])?.toString();
+    _emailVerified = _parseEmailVerified(user);
     final rawRole = user['role']?.toString().trim().toUpperCase();
     if (rawRole != null && rawRole.isNotEmpty) {
       _role = rawRole;
@@ -165,6 +175,7 @@ class UserProvider extends ChangeNotifier {
       if (session != _sessionRevision) return;
       if (me.isNotEmpty) {
         accountId = (me['id'] ?? me['userId'])?.toString();
+        _emailVerified = _parseEmailVerified(me);
         final rawRole = me['role']?.toString().trim().toUpperCase();
         if (rawRole != null && rawRole.isNotEmpty) {
           _role = rawRole;
@@ -347,6 +358,7 @@ class UserProvider extends ChangeNotifier {
     _sessionRevision++;
     accountId = null;
     _role = 'CUSTOMER';
+    _emailVerified = false;
     _storeId = null;
     _storeName = null;
     _storeAddress = null;
