@@ -47,11 +47,16 @@ class GoogleLoginService {
       return account.authentication.idToken;
     } on GoogleSignInException catch (error) {
       if (error.code == GoogleSignInExceptionCode.canceled) return null;
-      throw ApiException(
-        message:
-            'Không thể đăng nhập Google. Vui lòng thử lại hoặc dùng email/số điện thoại.',
-        statusCode: 0,
-      );
+      final detail = switch (error.code) {
+        GoogleSignInExceptionCode.clientConfigurationError ||
+        GoogleSignInExceptionCode.providerConfigurationError =>
+          'Đăng nhập Google chưa được cấu hình OAuth (thiếu Web Client ID / SHA-1 trên Firebase). Vui lòng dùng email hoặc số điện thoại OTP.',
+        GoogleSignInExceptionCode.uiUnavailable =>
+          'Thiết bị hiện không mở được giao diện đăng nhập Google. Vui lòng thử lại hoặc dùng email/số điện thoại.',
+        _ =>
+          'Không thể đăng nhập Google (${error.code.name}). Vui lòng thử lại hoặc dùng email/số điện thoại.',
+      };
+      throw ApiException(message: detail, statusCode: 0);
     } on PlatformException {
       throw ApiException(
         message: 'Đăng nhập Google chưa sẵn sàng trên thiết bị này.',

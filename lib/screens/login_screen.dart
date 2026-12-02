@@ -13,6 +13,7 @@ import '../services/services.dart';
 import '../utils/validators.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/auth_guide.dart';
+import '../widgets/phone_login_bottom_sheet.dart';
 import '../widgets/sample_a.dart';
 import 'dashboard_screen.dart';
 import 'forgot_info_screen.dart';
@@ -233,11 +234,19 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  void _navigateToSignUp() {
+  void _navigateToSignUp({String phone = ''}) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => const SignUpScreen(initialStep: 1),
+        builder: (_) => SignUpScreen(initialStep: 1, initialPhone: phone),
       ),
+    );
+  }
+
+  void _openPhoneLoginSheet() {
+    PhoneLoginBottomSheet.show(
+      context,
+      onSuccess: _navigateToDashboard,
+      onRegister: (phone) => _navigateToSignUp(phone: phone),
     );
   }
 
@@ -638,6 +647,30 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    ),
+    const SizedBox(height: 12),
+    TactilePress(
+      scaleDown: 0.97,
+      borderRadius: BorderRadius.circular(16),
+      child: OutlinedButton.icon(
+        key: const ValueKey('phoneOtpLogin'),
+        onPressed: _isLoading ? null : _openPhoneLoginSheet,
+        icon: const Icon(LucideIcons.phone, size: 18),
+        label: const Text(
+          'Đăng nhập bằng số điện thoại / OTP',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        style: OutlinedButton.styleFrom(
+          backgroundColor: Colors.white,
+          foregroundColor: const Color(0xFF0E6BA8),
+          side: const BorderSide(color: Color(0xFFCBD5E1)),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
         ),
       ),
     ),
