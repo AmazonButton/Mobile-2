@@ -6,31 +6,43 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../models/device_model.dart';
 import '../../providers/device_provider.dart';
 import '../../services/api_client.dart';
 import '../../services/ble_pairing_bridge.dart';
 import '../../services/devices_api_service.dart';
 import '../sample_a.dart';
 import '../smart_order_tour.dart';
+import 'product_selection_sheet.dart';
 import 'wifi_provisioning_sheet.dart';
 
 class ConnectDeviceSheet extends StatefulWidget {
-  const ConnectDeviceSheet({super.key, this.tour});
+  const ConnectDeviceSheet({super.key, this.tour, this.initialDeviceId});
   final SmartOrderTour? tour;
+  final String? initialDeviceId;
 
   static Future<bool?> showAndRefresh(
     BuildContext context, {
     SmartOrderTour? tour,
+    String? initialDeviceId,
   }) async {
     final provider = context.read<DeviceProvider?>();
-    final saved = await show(context, tour: tour);
+    final saved = await show(
+      context,
+      tour: tour,
+      initialDeviceId: initialDeviceId,
+    );
     if (saved == true && context.mounted) {
       await provider?.refreshDevices();
     }
     return saved;
   }
 
-  static Future<bool?> show(BuildContext context, {SmartOrderTour? tour}) =>
+  static Future<bool?> show(
+    BuildContext context, {
+    SmartOrderTour? tour,
+    String? initialDeviceId,
+  }) =>
       showModalBottomSheet<bool>(
         context: context,
         isScrollControlled: true,
@@ -39,7 +51,10 @@ class ConnectDeviceSheet extends StatefulWidget {
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
-        builder: (_) => ConnectDeviceSheet(tour: tour),
+        builder: (_) => ConnectDeviceSheet(
+          tour: tour,
+          initialDeviceId: initialDeviceId,
+        ),
       );
 
   @override
@@ -48,7 +63,7 @@ class ConnectDeviceSheet extends StatefulWidget {
 
 class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
   static const _draftKey = 'sob_last_pairing_device_code';
-  static const _brandBlue = Color(0xFF287DA8);
+  static const _brandBlue = Color(0xFF0E6BA8);
 
   final _code = TextEditingController();
   final _pairToken = TextEditingController();
@@ -65,16 +80,58 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
   bool _wifiConfigured = false;
   String? _configuredSsid;
   Map<String, dynamic>? _lookupData;
+  DeviceModel? _claimedDevice;
   BluetoothDevice? _connectedBleDevice;
 
   // Danh sách thiết bị BLE thật phát hiện trên Android/iOS
   final List<Map<String, dynamic>> _nativeBleDevices = [];
   StreamSubscription<List<ScanResult>>? _bleScanSub;
 
+  String? get _storeNameDisplay {
+    final fromModel = _claimedDevice?.storeName?.trim();
+    if (fromModel != null && fromModel.isNotEmpty) return fromModel;
+    final store = _lookupData?['store'];
+    final fromLookup = (store is Map
+            ? (store['storeName'] ?? store['name'])
+            : _lookupData?['storeName'])
+        ?.toString()
+        .trim();
+    return (fromLookup != null && fromLookup.isNotEmpty) ? fromLookup : null;
+  }
+
+  String? get _storeIdDisplay {
+    final fromModel = _claimedDevice?.storeId?.trim();
+    if (fromModel != null && fromModel.isNotEmpty) return fromModel;
+    final store = _lookupData?['store'];
+    final fromLookup = (store is Map
+            ? store['storeId']
+            : _lookupData?['storeId'])
+        ?.toString()
+        .trim();
+    return (fromLookup != null && fromLookup.isNotEmpty) ? fromLookup : null;
+  }
+
+  bool get _hasAssignedStoreProduct {
+    final pid = _claimedDevice?.productId?.trim();
+    final pname = _claimedDevice?.product.trim() ?? '';
+    return pid != null &&
+        pid.isNotEmpty &&
+        pname.isNotEmpty &&
+        pname != 'Chưa gán sản phẩm';
+  }
+
   @override
   void initState() {
     super.initState();
-    _loadDraftCode();
+    final prefilled = widget.initialDeviceId?.trim();
+    if (prefilled != null && prefilled.isNotEmpty) {
+      _code.text = prefilled;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _verifyCodeOnServer(prefilled, viaBle: false);
+      });
+    } else {
+      _loadDraftCode();
+    }
   }
 
   Future<void> _loadDraftCode() async {
@@ -321,6 +378,58 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
     }
   }
 
+  Future<Map<String, dynamic>?> _hydrateStoreContext(
+    String deviceId, {
+    Map<String, dynamic>? rawDevice,
+  }) async {
+    try {
+      final raw = rawDevice ?? await DevicesApiService().getDeviceById(deviceId);
+      final model = DeviceModel.fromJson(raw);
+      if (mounted) {
+        setState(() {
+          _claimedDevice = model;
+          _lookupData = <String, dynamic>{...?_lookupData, ...raw};
+        });
+      } else {
+        _claimedDevice = model;
+        _lookupData = <String, dynamic>{...?_lookupData, ...raw};
+      }
+      return raw;
+    } catch (_) {
+      return rawDevice;
+    }
+  }
+
+  /// Bước 3 phụ: Chọn sản phẩm thuộc đúng cửa hàng Store A đang giữ/kích hoạt nút
+  Future<void> _pickProductForBoundStore() async {
+    final id = _identifiedDeviceId ?? _code.text.trim();
+    if (id.isEmpty || _busy) return;
+    final dp = context.read<DeviceProvider?>();
+    await ProductSelectionSheet.show(
+      context: context,
+      buttonName: _claimedDevice?.name ?? id,
+      currentProductName: _claimedDevice?.product ?? '',
+      deviceId: id,
+      onSave: (product, quantity) async {
+        if (dp != null && dp.getDeviceById(id) != null) {
+          await dp.updateDeviceProduct(id, product, quantity: quantity);
+        } else {
+          final updatedRaw = await DevicesApiService().updateCustomerConfig(
+            id,
+            productId: product.id,
+            quantity: quantity,
+          );
+          final model = DeviceModel.fromJson(updatedRaw);
+          if (dp != null) {
+            await dp.markDevicePaired(id, device: model);
+          }
+        }
+        await _hydrateStoreContext(id);
+      },
+    );
+    await _hydrateStoreContext(id);
+  }
+
   /// Bước 1C: Đối chiếu mã nút với Backend (POST /devices/lookup-code)
   Future<void> _verifyCodeOnServer(String rawCode, {bool viaBle = false}) async {
     final code = rawCode.trim();
@@ -336,6 +445,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
     setState(() {
       _busy = true;
       _error = null;
+      _claimedDevice = null;
     });
 
     try {
@@ -367,19 +477,29 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
       final verifiedId = lookup['deviceId']?.toString().trim().isNotEmpty == true
           ? lookup['deviceId'].toString().trim()
           : code;
+      final claimedOnServer = lookup['isClaimed'] == true;
+      Map<String, dynamic>? detail;
+      if (claimedOnServer) {
+        try {
+          detail = await DevicesApiService().getDeviceById(verifiedId);
+        } catch (_) {}
+      }
 
       if (!mounted) return;
       widget.tour?.setBusy(false);
       setState(() {
         _busy = false;
         _identifiedDeviceId = verifiedId;
-        _isClaimed = lookup['isClaimed'] == true;
+        _isClaimed = claimedOnServer;
         _viaBle = viaBle;
-        _lookupData = lookup;
+        _lookupData = detail != null ? <String, dynamic>{...lookup, ...detail} : lookup;
+        if (detail != null) {
+          _claimedDevice = DeviceModel.fromJson(detail);
+        }
         _step = 2;
         _notice = viaBle
             ? 'Đã đọc mã thật $verifiedId qua Bluetooth và đối chiếu thành công trên hệ thống.'
-            : 'Đã tìm thấy nút $verifiedId trên hệ thống. Xác nhận cấu hình để hoàn tất.';
+            : 'Đã tìm thấy nút $verifiedId trên hệ thống. Xác nhận ghép nối để đồng bộ dữ liệu cửa hàng.';
       });
       if (viaBle && !_wifiConfigured) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -426,7 +546,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
     );
   }
 
-  /// Bước 2B: Xác nhận & lưu nút lên hệ thống → Bước 3
+  /// Bước 2B: Xác nhận ghép nối, tự động đồng bộ data cửa hàng Store A & lưu nút → Bước 3
   Future<void> _confirmAndSaveDevice() async {
     final id = _identifiedDeviceId ?? _code.text.trim();
     if (id.isEmpty || _busy) return;
@@ -437,10 +557,11 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
     });
 
     try {
+      Map<String, dynamic>? claimedRaw;
       if (!_isClaimed) {
         if (_viaBle) {
           try {
-            await DevicesApiService().bleClaim(id, bleConnected: true);
+            claimedRaw = await DevicesApiService().bleClaim(id, bleConnected: true);
           } catch (e) {
             debugPrint('[ConnectDeviceSheet] bleClaim note: $e');
             final payload = <String, dynamic>{'code': id};
@@ -448,7 +569,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
               payload['pairingCode'] = _pairToken.text.trim();
             }
             try {
-              await DevicesApiService().configureByCode(payload);
+              claimedRaw = await DevicesApiService().configureByCode(payload);
             } catch (err2) {
               debugPrint('[ConnectDeviceSheet] configureByCode fallback note: $err2');
               if (!_wifiConfigured) rethrow;
@@ -460,23 +581,41 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
             payload['pairingCode'] = _pairToken.text.trim();
           }
           try {
-            await DevicesApiService().configureByCode(payload);
+            claimedRaw = await DevicesApiService().configureByCode(payload);
           } catch (e) {
             debugPrint('[ConnectDeviceSheet] configureByCode note: $e');
-            if (!_wifiConfigured) rethrow;
+            if (!_wifiConfigured) {
+              if (e is ApiException && e.statusCode == 403) {
+                throw StateError(
+                  'Nút đang thuộc kho cửa hàng. Hãy bấm "Tìm & kết nối Bluetooth" ở Bước 1 để nhận quyền ghép nối vào tài khoản của bạn.',
+                );
+              }
+              rethrow;
+            }
           }
         }
       }
 
+      // Đọc bản ghi đầy đủ (gồm storeId, storeName, products của cửa hàng kích hoạt nút)
+      Map<String, dynamic>? freshRaw = await _hydrateStoreContext(id, rawDevice: claimedRaw);
       try {
-        await DevicesApiService().getDeviceModelById(id);
+        freshRaw = await _hydrateStoreContext(id);
       } catch (_) {}
 
-      if (_viaBle || _wifiConfigured) {
+      final DeviceModel? syncedModel =
+          freshRaw != null ? DeviceModel.fromJson(freshRaw) : _claimedDevice;
+
+      if (_viaBle || _wifiConfigured || syncedModel != null) {
         if (mounted) {
           final dp = context.read<DeviceProvider?>();
           if (dp != null) {
-            await dp.markDevicePaired(id);
+            await dp.markDevicePaired(
+              id,
+              battery: syncedModel?.reportedBattery,
+              wifiRssi: syncedModel?.wifiRssi,
+              lastSeenAt: syncedModel?.lastSeenAt,
+              device: syncedModel,
+            );
           } else {
             await DeviceProvider.persistPairedDeviceId(id);
           }
@@ -488,6 +627,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
       if (!mounted) return;
       setState(() {
         _busy = false;
+        if (syncedModel != null) _claimedDevice = syncedModel;
         _step = 3;
         _notice = null;
       });
@@ -497,7 +637,9 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
           _busy = false;
           _error = e is ApiException
               ? e.message
-              : 'Không thể lưu thiết bị lên hệ thống. Vui lòng kiểm tra lại mã ghép nối.';
+              : e is StateError
+                  ? e.message.toString()
+                  : 'Không thể lưu thiết bị lên hệ thống. Vui lòng kiểm tra lại mã ghép nối.';
         });
       }
     }
@@ -964,14 +1106,27 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                           ),
                         ],
                       ),
-                      if (_lookupData?['storeName'] != null) ...[
+                      if (_storeNameDisplay != null) ...[
                         const SizedBox(height: 10),
                         Text(
-                          'Cửa hàng: ${_lookupData!['storeName']}',
+                          'Cửa hàng kích hoạt: $_storeNameDisplay',
                           style: const TextStyle(
                             fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF334155),
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _hasAssignedStoreProduct
+                              ? 'Sản phẩm đã gán: ${_claimedDevice!.product}'
+                              : 'Chưa gán sản phẩm — chọn món của $_storeNameDisplay ngay ở bước hoàn tất.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: _hasAssignedStoreProduct
+                                ? const Color(0xFF047857)
+                                : const Color(0xFFB45309),
                           ),
                         ),
                       ],
@@ -1098,10 +1253,88 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
+                      if (_storeNameDisplay != null || _storeIdDisplay != null) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFA7F3D0)),
+                          ),
+                          child: Column(
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(
+                                    LucideIcons.store,
+                                    size: 15,
+                                    color: _brandBlue,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      _storeNameDisplay ?? 'Đã liên kết cửa hàng ($_storeIdDisplay)',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                _hasAssignedStoreProduct
+                                    ? 'Sản phẩm sẵn sàng: ${_claimedDevice!.product}'
+                                    : 'Chưa gán sản phẩm — hãy chọn món của cửa hàng này để đặt 1 chạm.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: _hasAssignedStoreProduct
+                                      ? const Color(0xFF047857)
+                                      : const Color(0xFFB45309),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
+                if (!_hasAssignedStoreProduct) ...[
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      onPressed: _busy ? null : _pickProductForBoundStore,
+                      icon: const Icon(LucideIcons.packagePlus, size: 18),
+                      label: Text(
+                        _storeNameDisplay != null
+                            ? 'Chọn sản phẩm của $_storeNameDisplay'
+                            : 'Chọn sản phẩm của cửa hàng',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: _brandBlue,
+                        side: const BorderSide(color: _brandBlue, width: 1.4),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
                 SizedBox(
                   height: 48,
                   child: ElevatedButton(

@@ -8,6 +8,7 @@ import '../providers/user_provider.dart';
 import '../services/api_client.dart';
 import '../services/devices_api_service.dart';
 import '../widgets/devices/device_order_sheet.dart';
+import '../widgets/modals/connect_device_sheet.dart';
 import '../widgets/modals/ota_update_sheet.dart';
 import '../widgets/modals/product_selection_sheet.dart';
 import '../widgets/modals/rename_device_dialog.dart';
@@ -350,7 +351,9 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
     final product = device?.product ?? _productName;
     final price = _formatPrice(device?.price ?? _productPrice);
     final battery = device?.battery ?? _battery;
-    final store = device?.storeName ?? 'Đại lý Nước & Gas Gia Định';
+    final store = (device?.storeName != null && device!.storeName!.trim().isNotEmpty)
+        ? device.storeName!.trim()
+        : 'Chưa liên kết cửa hàng';
     final wifi = (_wifiChanged ? _wifiSsid : device?.wifiSsid ?? _wifiSsid).trim();
     final hasWifi = wifi.isNotEmpty;
     final offline = device?.isOffline ?? false;
@@ -681,6 +684,88 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                         const SizedBox(height: 14),
                       ],
                       if (isCustomer) ...[
+                      if (!isPaired &&
+                          widget.deviceId != null &&
+                          widget.deviceId!.trim().isNotEmpty) ...[
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFFBEB),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: const Color(0xFFFDE68A)),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: const Icon(
+                                  LucideIcons.bluetoothSearching,
+                                  size: 18,
+                                  color: Color(0xFFD97706),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Nút chưa ghép nối phần cứng',
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF92400E),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      store == 'Chưa liên kết cửa hàng'
+                                          ? 'Ghép nối để nhận dữ liệu cửa hàng & nạp Wi-Fi.'
+                                          : 'Ghép nối để đồng bộ từ $store & đặt hàng 1 chạm.',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: Color(0xFFB45309),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              ElevatedButton(
+                                onPressed: () => ConnectDeviceSheet.showAndRefresh(
+                                  context,
+                                  initialDeviceId: widget.deviceId,
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF0E6BA8),
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 10,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Ghép nối',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                      ],
                       // ── 1. GRAB DELIVERY STRIP (Thanh địa chỉ giao hàng) ──
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

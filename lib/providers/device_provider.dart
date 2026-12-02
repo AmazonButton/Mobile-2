@@ -127,15 +127,16 @@ class DeviceProvider extends ChangeNotifier {
     int? wifiRssi,
     DateTime? lastSeenAt,
     bool online = true,
+    DeviceModel? device,
   }) async {
     final key = _normId(deviceId);
     if (key.isEmpty) return;
     _pairedDeviceIds.add(key);
     final prev = _liveTelemetry[key];
     _liveTelemetry[key] = _DeviceLiveTelemetry(
-      battery: battery ?? prev?.battery,
-      wifiRssi: wifiRssi ?? prev?.wifiRssi,
-      lastSeenAt: lastSeenAt ?? prev?.lastSeenAt ?? DateTime.now(),
+      battery: battery ?? device?.reportedBattery ?? prev?.battery,
+      wifiRssi: wifiRssi ?? device?.wifiRssi ?? prev?.wifiRssi,
+      lastSeenAt: lastSeenAt ?? device?.lastSeenAt ?? prev?.lastSeenAt ?? DateTime.now(),
       online: online,
       paired: true,
     );
@@ -143,7 +144,11 @@ class DeviceProvider extends ChangeNotifier {
 
     final index = _devices.indexWhere((d) => _normId(d.id) == key);
     if (index != -1) {
-      _devices[index] = _applyLocalTelemetry(_devices[index]);
+      final base = device ?? _devices[index];
+      _devices[index] = _applyLocalTelemetry(base);
+      if (!_disposed) notifyListeners();
+    } else if (device != null) {
+      _devices = [_applyLocalTelemetry(device), ..._devices];
       if (!_disposed) notifyListeners();
     }
   }

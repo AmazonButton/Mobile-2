@@ -250,7 +250,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
       ),
     ),
   );
-  Future<void> _connect() async {
+  Future<void> _connect([String? initialDeviceId]) async {
     if (_connectOpen) return;
     _connectOpen = true;
     final tour = widget.tour;
@@ -259,6 +259,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
       final result = await ConnectDeviceSheet.showAndRefresh(
         context,
         tour: tour,
+        initialDeviceId: initialDeviceId,
       );
       tour?.connectClosed(result == true);
     } finally {
@@ -721,6 +722,9 @@ class _DevicesScreenState extends State<DevicesScreen> {
                                     },
                                     onOrder: isCustomer
                                         ? () => _handleOneTouchOrder(filtered[idx])
+                                        : null,
+                                    onPair: isCustomer
+                                        ? () => _connect(filtered[idx].id)
                                         : null,
                                     onTap: () => _detail(filtered[idx]),
                                     onSettings: () => _detail(filtered[idx]),

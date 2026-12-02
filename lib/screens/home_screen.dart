@@ -1930,7 +1930,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       Expanded(
                         child: Text(
                           title,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 13.5,
@@ -2265,25 +2265,32 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
             ),
 
-            // Lightweight Sticky Compact Header (only mounted when scrolled past hero, no BackdropFilter GPU pass)
+            // Sticky Compact Header (opaque white so scrolled hero text never ghosts behind status bar)
             if (_showCompactHeader)
               Positioned(
                 top: 0,
                 left: 0,
                 right: 0,
                 child: Container(
-                  color: const Color(0xFAFFFFFF),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    border: Border(
+                      bottom: BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Color(0x0F0F172A),
+                        blurRadius: 10,
+                        offset: Offset(0, 3),
+                      ),
+                    ],
+                  ),
                   child: SafeArea(
                     bottom: false,
-                    child: Container(
+                    child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,
                         vertical: 6,
-                      ),
-                      decoration: const BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(color: Color(0xFFE2E8F0)),
-                        ),
                       ),
                       child: Row(
                         children: [

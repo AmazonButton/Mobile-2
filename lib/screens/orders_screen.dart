@@ -481,16 +481,22 @@ class _OrdersScreenState extends State<OrdersScreen>
                 historyCount: historyOrders.length,
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Text(
-                  provider.totalItems == null
-                      ? 'Đã tải ${provider.orders.length} đơn'
-                      : 'Đã tải ${provider.orders.length}/${provider.totalItems} đơn',
-                  style: SampleA.caption,
+                padding: const EdgeInsets.fromLTRB(20, 2, 20, 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        provider.totalItems == null
+                            ? 'Đã tải ${provider.orders.length} đơn'
+                            : 'Đã tải ${provider.orders.length}/${provider.totalItems} đơn',
+                        style: SampleA.caption,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (isLoading) const LinearProgressIndicator(),
-              const SizedBox(height: 12),
+              const SizedBox(height: 6),
               if (errorMessage != null &&
                   (activeOrders.isNotEmpty || historyOrders.isNotEmpty))
                 Padding(

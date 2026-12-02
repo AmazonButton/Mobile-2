@@ -505,4 +505,117 @@ void main() {
     expect(find.text('Đã xác minh'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  test('Store A activated rental button hydrates storeName and marks paired ready', () {
+    final storeActivated = DeviceModel.fromJson({
+      'deviceId': 'SOB-STORE-A-01',
+      'buttonName': 'Nút Gas Bếp',
+      'status': 'ACTIVE',
+      'inventoryState': 'IN_CUSTOMER_CUSTODY',
+      'rentalStatus': 'ACTIVE',
+      'canOrder': true,
+      'batteryLevel': 92,
+      'storeId': 'store-a-1',
+      'store': {
+        'storeId': 'store-a-1',
+        'storeName': 'Cửa hàng A',
+      },
+      'products': [
+        {
+          'productId': 'prod-lavie',
+          'price': 65000,
+          'product': {'name': 'Nước Lavie 20L', 'price': 65000},
+        },
+      ],
+    });
+
+    expect(storeActivated.storeId, 'store-a-1');
+    expect(storeActivated.storeName, 'Cửa hàng A');
+    expect(storeActivated.product, 'Nước Lavie 20L');
+    expect(storeActivated.isHardwarePaired, isTrue);
+    expect(storeActivated.canOrder, isTrue);
+  });
+
+  test('DeviceProvider.markDevicePaired upserts newly claimed Store A device immediately', () async {
+    SharedPreferences.setMockInitialValues({});
+    final stubApi = _StubDevicesApiService();
+    final provider = DeviceProvider(apiService: stubApi);
+    await provider.loadDevices();
+    expect(provider.devices, isEmpty);
+
+    final claimed = DeviceModel.fromJson({
+      'deviceId': 'SOB-STORE-A-99',
+      'buttonName': 'Nút Bình Gas Store A',
+      'status': 'ACTIVE',
+      'inventoryState': 'IN_CUSTOMER_CUSTODY',
+      'rentalStatus': 'ACTIVE',
+      'canOrder': true,
+      'batteryLevel': 96,
+      'storeId': 'store-a-1',
+      'store': {
+        'storeId': 'store-a-1',
+        'storeName': 'Cửa hàng A',
+      },
+      'products': [
+        {
+          'productId': 'prod-gas',
+          'price': 420000,
+          'product': {'name': 'Bình Gas 12kg', 'price': 420000},
+        },
+      ],
+    });
+
+    await provider.markDevicePaired('SOB-STORE-A-99', device: claimed);
+
+    final synced = provider.getDeviceById('SOB-STORE-A-99');
+    expect(synced, isNotNull);
+    expect(synced!.storeId, 'store-a-1');
+    expect(synced.storeName, 'Cửa hàng A');
+    expect(synced.product, 'Bình Gas 12kg');
+    expect(synced.isHardwarePaired, isTrue);
+  });
+
+  testWidgets('Unpaired DeviceCard renders Ghep noi CTA and hides it when paired', (tester) async {
+    bool pairTapped = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              DeviceCard(
+                id: 'SOB-PAIR-1',
+                name: 'Nút Mới Nhận',
+                room: 'Bếp',
+                product: 'Bình Gas',
+                price: '555.000đ',
+                batteryLevel: 90,
+                storeName: 'Cửa hàng A',
+                isPaired: false,
+                isOnline: false,
+                onPair: () => pairTapped = true,
+              ),
+              const DeviceCard(
+                id: 'SOB-PAIR-2',
+                name: 'Nút Đã Ghép',
+                room: 'Bếp',
+                product: 'Bình Gas',
+                price: '555.000đ',
+                batteryLevel: 90,
+                storeName: 'Cửa hàng A',
+                isPaired: true,
+                isOnline: true,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cửa hàng A'), findsNWidgets(2));
+    expect(find.text('Ghép nối'), findsOneWidget);
+    await tester.tap(find.text('Ghép nối'));
+    await tester.pump();
+    expect(pairTapped, isTrue);
+  });
 }

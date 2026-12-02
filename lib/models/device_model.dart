@@ -331,6 +331,22 @@ class DeviceModel {
         wifi.trim().isNotEmpty ||
         (ipAddress != null && ipAddress.isNotEmpty) ||
         lastSeenAt != null;
+    final storeIdStr =
+        json['storeId']?.toString() ?? json['store']?['storeId']?.toString();
+    final invState = json['inventoryState']?.toString().toUpperCase() ?? '';
+    final rentalStatusStr =
+        (json['rentalStatus'] ??
+                (json['rental'] is Map ? json['rental']['status'] : null))
+            ?.toString()
+            .toUpperCase() ??
+        '';
+    final hasStoreRentalActivation =
+        rawStatus == 'ACTIVE' &&
+        invState == 'IN_CUSTOMER_CUSTODY' &&
+        rentalStatusStr == 'ACTIVE' &&
+        storeIdStr != null &&
+        storeIdStr.trim().isNotEmpty &&
+        json['canOrder'] == true;
 
     return DeviceModel(
       canOrder: json['canOrder'] is bool ? json['canOrder'] as bool : null,
@@ -356,14 +372,15 @@ class DeviceModel {
       status: status,
       wifiSsid: wifi,
       imageUrl: img,
-      storeId:
-          json['storeId']?.toString() ?? json['store']?['storeId']?.toString(),
+      storeId: storeIdStr,
       storeName:
-          json['store']?['name']?.toString() ?? json['storeName']?.toString(),
+          json['store']?['storeName']?.toString() ??
+          json['store']?['name']?.toString() ??
+          json['storeName']?.toString(),
       ipAddress: (ipAddress != null && ipAddress.isNotEmpty) ? ipAddress : null,
       firmwareVersion: json['firmwareVersion']?.toString(),
       reportedBattery: reportedBattery,
-      paired: explicitPaired || hasLinkEvidence,
+      paired: explicitPaired || hasLinkEvidence || hasStoreRentalActivation,
       lastSeenAt: lastSeenAt,
       wifiRssi: wifiRssi,
       macAddress: (macAddress != null && macAddress.isNotEmpty) ? macAddress : null,

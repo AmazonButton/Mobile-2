@@ -375,6 +375,43 @@ void main() {
     );
 
     testWidgets(
+      'OrderCardItem avoids duplicate x1 subtitle and pairs time cleanly',
+      (tester) async {
+        final order = OrderModel.fromJson({
+          'orderId': 'ord-clean-1',
+          'orderCode': 'ORD-20261130-7921',
+          'status': 'CONFIRMED',
+          'paymentStatus': 'UNPAID',
+          'paymentMethod': 'COD',
+          'totalAmount': 555000,
+          'storeName': 'Đại lý Nước & Gas Gia Định',
+          'createdAt': '2026-11-30T05:31:00.000Z',
+          'items': [
+            {
+              'productName': 'GAS',
+              'quantity': 1,
+              'unitPrice': 555000,
+            },
+          ],
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: OrderCardItem(order: order),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('1x GAS'), findsOneWidget);
+        expect(find.text('x1'), findsNothing);
+        expect(find.textContaining('Đơn giá:'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
       'OrderDetailBottomSheet renders bottom sheet details and actions',
       (tester) async {
         bool reorderCalled = false;

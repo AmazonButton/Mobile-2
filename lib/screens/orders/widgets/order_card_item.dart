@@ -111,14 +111,40 @@ class OrderCardItem extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           const Divider(color: SampleA.border, height: 1),
-          const SizedBox(height: 8),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 4,
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Tổng tiền', style: SampleA.body),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Tổng tiền', style: SampleA.body),
+                    if (order.time.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          const Icon(
+                            LucideIcons.clock,
+                            size: 13,
+                            color: Color(0xFF94A3B8),
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              order.time,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: SampleA.caption,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -152,12 +178,7 @@ class OrderCardItem extends StatelessWidget {
               ),
             ],
           ),
-          if (order.time.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(order.time, style: SampleA.caption),
-            ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           LayoutBuilder(
             builder: (context, constraints) {
               if (showStoreAction) {
@@ -278,32 +299,54 @@ class OrderProductLine extends StatelessWidget {
   final OrderModel order;
   const OrderProductLine({super.key, required this.order});
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      AProductImage(
-        product: order.product,
-        imageUrl: order.items.isNotEmpty ? order.items.first.imageUrl : null,
-        size: 76,
-      ),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              order.displayTitle,
-              style: SampleA.body.copyWith(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            if (order.items.isNotEmpty)
-              Text('x${order.items.first.quantity}', style: SampleA.caption),
-          ],
+  Widget build(BuildContext context) {
+    final firstItem = order.items.isNotEmpty ? order.items.first : null;
+    final rawPrice = firstItem?.price.trim() ?? '';
+    final parsedUnit = rawPrice.isEmpty
+        ? null
+        : num.tryParse(rawPrice) ??
+            num.tryParse(rawPrice.replaceAll(RegExp(r'[^0-9]'), ''));
+    final subtitleText = order.items.length > 1
+        ? 'Tổng ${order.items.length} mặt hàng'
+        : parsedUnit != null && parsedUnit > 0
+            ? 'Đơn giá: ${OrderModel.formatCurrency(parsedUnit)} × ${firstItem!.quantity}'
+            : order.buttonName.isNotEmpty && order.buttonName != 'Nút bấm IoT'
+                ? 'Đặt qua nút: ${order.buttonName}'
+                : (order.paymentMethod.isNotEmpty
+                    ? (order.isPayos ? 'Thanh toán PayOS' : 'Tiền mặt (COD)')
+                    : '');
+
+    return Row(
+      children: [
+        AProductImage(
+          product: order.product,
+          imageUrl: firstItem?.imageUrl,
+          size: 76,
         ),
-      ),
-    ],
-  );
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                order.displayTitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: SampleA.body.copyWith(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (subtitleText.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(subtitleText, style: SampleA.caption),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// Progress is derived only from server state; no invented delivery times.
