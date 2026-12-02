@@ -12,6 +12,7 @@ import '../../../services/order_updates.dart';
 import '../../../services/orders_api_service.dart';
 import '../../../services/payments_api_service.dart';
 import '../../../widgets/sample_a.dart';
+import '../../customer_bank_accounts_screen.dart';
 import 'order_card_item.dart';
 import 'order_server_timeline.dart';
 import 'payos_qr_payment_sheet.dart';
@@ -772,14 +773,32 @@ class _OrderDetailContent extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: ACard(
-                  color: SampleA.pale,
+                  color: (order.rawStatus == 'REJECTED' ||
+                          (order.rawStatus == 'CANCELLED' &&
+                              (order.rawJson?['rejectedByStore'] == true ||
+                                  order.rawJson?['cancelledBy']?.toString().toUpperCase() == 'STORE_OWNER')))
+                      ? const Color(0xFFFEF2F2)
+                      : SampleA.pale,
                   border: false,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        OrderModel.lifecycleLabel(order.rawStatus),
-                        style: SampleA.body,
+                        (order.rawStatus == 'REJECTED' ||
+                                (order.rawStatus == 'CANCELLED' &&
+                                    (order.rawJson?['rejectedByStore'] == true ||
+                                        order.rawJson?['cancelledBy']?.toString().toUpperCase() == 'STORE_OWNER')))
+                            ? 'Chủ cửa hàng từ chối tiếp nhận đơn'
+                            : OrderModel.lifecycleLabel(order.rawStatus),
+                        style: SampleA.body.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: (order.rawStatus == 'REJECTED' ||
+                                  (order.rawStatus == 'CANCELLED' &&
+                                      (order.rawJson?['rejectedByStore'] == true ||
+                                          order.rawJson?['cancelledBy']?.toString().toUpperCase() == 'STORE_OWNER')))
+                              ? const Color(0xFF991B1B)
+                              : null,
+                        ),
                       ),
                       if ((order.rawStatus == 'REJECTED' ||
                               order.rawStatus == 'CANCELLED' ||
@@ -799,6 +818,108 @@ class _OrderDetailContent extends StatelessWidget {
                   ),
                 ),
               ),
+              if ((order.rawStatus == 'CANCELLED' || order.rawStatus == 'REJECTED') &&
+                  (order.paymentStatus.toUpperCase() == 'REFUND_PENDING' ||
+                      (order.isPaid && order.isPayos)))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0F9FF),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFBAE6FD)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Tiến độ hoàn tiền (REFUND_PENDING)',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0C4A6E),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Đơn đã thanh toán trước khi hủy. Vui lòng cập nhật tài khoản ngân hàng chính chủ để hệ thống chi trả qua PayOS Payout (12–24h làm việc).',
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.35,
+                            color: Color(0xFF0369A1),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: loading ? null : reload,
+                              icon: const Icon(LucideIcons.refreshCw, size: 14),
+                              label: const Text('Kiểm tra tiến độ'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFF0E6BA8),
+                                side: const BorderSide(color: Color(0xFF7DD3FC)),
+                                backgroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                              ),
+                            ),
+                            if (!isStoreOwner && !isAdmin)
+                              FilledButton.icon(
+                                onPressed: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const CustomerBankAccountsScreen(),
+                                  ),
+                                ),
+                                icon: const Icon(LucideIcons.landmark, size: 14),
+                                label: const Text('Cập nhật tài khoản ngân hàng'),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xFF0E6BA8),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else if (order.paymentStatus.toUpperCase() == 'REFUNDED')
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFECFDF5),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFA7F3D0)),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(LucideIcons.checkCircle2, size: 18, color: Color(0xFF059669)),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Đã hoàn tiền thành công về tài khoản ngân hàng qua PayOS Payout.',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF065F46),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               OrderTimeline(rawStatus: order.rawStatus),
               const SizedBox(height: 16),
               if (entries.isNotEmpty || (!loading && timelineError == null))

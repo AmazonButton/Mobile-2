@@ -7,12 +7,14 @@ import '../providers/device_provider.dart';
 import '../providers/user_provider.dart';
 import '../services/api_client.dart';
 import '../services/devices_api_service.dart';
+import '../services/system_staff_api_service.dart';
 import '../widgets/devices/device_order_sheet.dart';
 import '../widgets/modals/connect_device_sheet.dart';
 import '../widgets/modals/ota_update_sheet.dart';
 import '../widgets/modals/product_selection_sheet.dart';
 import '../widgets/modals/rename_device_dialog.dart';
 import '../widgets/modals/wifi_provisioning_sheet.dart';
+import 'customer_buttons_screen.dart';
 import 'store_selection_screen.dart';
 
 class DeviceDetailScreen extends StatefulWidget {
@@ -237,6 +239,123 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
         _showToast('Đã cấu hình Wi-Fi thành công: $newSsid');
       },
     );
+  }
+
+  Future<void> _handleRequestWarranty() async {
+    final id = widget.deviceId;
+    if (id == null || id.trim().isEmpty) {
+      _showToast('Không tìm thấy thiết bị để gửi bảo hành');
+      return;
+    }
+    String issueType = 'BUTTON_STUCK';
+    final descCtrl = TextEditingController();
+    bool submitting = false;
+    String? formErr;
+    final submitted = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Text(
+            'Yêu cầu bảo hành 1-1',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Thiết bị: $_deviceName ($id)',
+                  style: const TextStyle(fontSize: 12.5, color: Color(0xFF475569)),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: issueType,
+                  decoration: const InputDecoration(
+                    labelText: 'Tình trạng lỗi',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'BUTTON_STUCK', child: Text('Nút bấm bị kẹt / không nhạy')),
+                    DropdownMenuItem(value: 'BATTERY_DRAIN', child: Text('Pin tụt nhanh / không sạc được')),
+                    DropdownMenuItem(value: 'WIFI_FAILURE', child: Text('Mất kết nối Wi-Fi liên tục')),
+                    DropdownMenuItem(value: 'HARDWARE_FAULT', child: Text('Lỗi phần cứng khác')),
+                  ],
+                  onChanged: submitting
+                      ? null
+                      : (v) {
+                          if (v != null) setDialog(() => issueType = v);
+                        },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: descCtrl,
+                  maxLines: 3,
+                  enabled: !submitting,
+                  decoration: const InputDecoration(
+                    labelText: 'Mô tả chi tiết lỗi',
+                    hintText: 'Ví dụ: Bấm nút không sáng đèn, mất tín hiệu...',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                if (formErr != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    formErr!,
+                    style: const TextStyle(fontSize: 12, color: Color(0xFFDC2626)),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: submitting ? null : () => Navigator.pop(ctx, false),
+              child: const Text('Hủy'),
+            ),
+            FilledButton(
+              onPressed: submitting
+                  ? null
+                  : () async {
+                      final desc = descCtrl.text.trim();
+                      if (desc.length < 5) {
+                        setDialog(() => formErr = 'Vui lòng mô tả lỗi tối thiểu 5 ký tự.');
+                        return;
+                      }
+                      setDialog(() {
+                        submitting = true;
+                        formErr = null;
+                      });
+                      try {
+                        await SystemStaffApiService().createWarrantyTicket({
+                          'deviceId': id,
+                          'issueType': issueType,
+                          'description': desc,
+                        });
+                        if (ctx.mounted) Navigator.pop(ctx, true);
+                      } catch (e) {
+                        if (ctx.mounted) {
+                          setDialog(() {
+                            submitting = false;
+                            formErr = e is ApiException
+                                ? e.message
+                                : 'Không thể gửi phiếu bảo hành. Vui lòng thử lại.';
+                          });
+                        }
+                      }
+                    },
+              child: Text(submitting ? 'Đang gửi...' : 'Gửi bảo hành'),
+            ),
+          ],
+        ),
+      ),
+    );
+    descCtrl.dispose();
+    if (submitted == true && mounted) {
+      _showToast('Đã gửi yêu cầu bảo hành 1-1 cho kỹ thuật viên!');
+    }
   }
 
   Future<void> _handleTransferDevice() async {
@@ -1557,6 +1676,28 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                               title: 'Đổi tên nút bấm',
                               subtitle: name,
                               onTap: _handleRename,
+                            ),
+                            const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
+                            _SettingsTile(
+                              icon: LucideIcons.shieldCheck,
+                              iconColor: const Color(0xFF0284C7),
+                              iconBg: const Color(0xFFE0F2FE),
+                              title: 'Yêu cầu bảo hành 1-1',
+                              subtitle: 'Báo lỗi phần cứng để kỹ thuật đổi nút mới',
+                              onTap: _handleRequestWarranty,
+                            ),
+                            const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
+                            _SettingsTile(
+                              icon: LucideIcons.rotateCcw,
+                              iconColor: const Color(0xFFB45309),
+                              iconBg: const Color(0xFFFEF3C7),
+                              title: 'Thu hồi / Trả nút về kho',
+                              subtitle: 'Gửi yêu cầu trả nút thuê & nhận hoàn tiền cọc',
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const CustomerButtonsScreen(initialTab: 1),
+                                ),
+                              ),
                             ),
                             const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
                             _SettingsTile(
