@@ -359,6 +359,8 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
     final offline = device?.isOffline ?? false;
     final isPaired = hasWifi || (device?.isHardwarePaired ?? false);
     final isReady = isPaired && !offline && (device?.canOrder ?? true);
+    final String? inactivityLabel = device?.inactivitySummary() as String?;
+    final bool prolongedInactive = device?.isProlongedInactive() == true;
 
     return PopScope(
       canPop: _page == _DevicePage.overview,
@@ -429,16 +431,26 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                         !isPaired
                             ? 'Chưa ghép nối'
                             : offline
-                                ? 'Chưa kết nối Wi-Fi'
-                                : isReady
-                                    ? 'Sẵn sàng 1 chạm'
-                                    : 'Tạm khóa đặt hàng',
+                                ? (inactivityLabel ?? 'Mất kết nối Wi-Fi')
+                                : prolongedInactive
+                                    ? (inactivityLabel ?? 'Không hoạt động > 24h')
+                                    : isReady
+                                        ? 'Sẵn sàng 1 chạm'
+                                        : 'Tạm khóa đặt hàng',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: isReady ? const Color(0xFF059669) : const Color(0xFF64748B),
+                          color: !isPaired
+                              ? const Color(0xFF64748B)
+                              : offline
+                                  ? const Color(0xFFDC2626)
+                                  : prolongedInactive
+                                      ? const Color(0xFFD97706)
+                                      : isReady
+                                          ? const Color(0xFF059669)
+                                          : const Color(0xFF64748B),
                         ),
                       ),
                     ),
@@ -689,6 +701,95 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                                   ),
                                 ),
                               ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                      if (isPaired && (offline || prolongedInactive)) ...[
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: offline
+                                ? const Color(0xFFFEF2F2)
+                                : const Color(0xFFFFFBEB),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: offline
+                                  ? const Color(0xFFFECACA)
+                                  : const Color(0xFFFDE68A),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(
+                                  offline
+                                      ? LucideIcons.wifiOff
+                                      : LucideIcons.clockAlert,
+                                  size: 18,
+                                  color: offline
+                                      ? const Color(0xFFDC2626)
+                                      : const Color(0xFFD97706),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      inactivityLabel ??
+                                          (offline
+                                              ? 'Nút mất kết nối trực tuyến'
+                                              : 'Nút không hoạt động quá 24 giờ'),
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: offline
+                                            ? const Color(0xFF991B1B)
+                                            : const Color(0xFF92400E),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      offline
+                                          ? 'Quá 2 phút chưa nhận tín hiệu nhịp tim từ nút. Vui lòng kiểm tra nguồn pin hoặc Wi-Fi 2.4GHz.'
+                                          : 'Hơn 24 giờ chưa ghi nhận tương tác mới. Hãy bấm thử kiểm tra hoặc cài đặt lại Wi-Fi.',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        height: 1.35,
+                                        color: offline
+                                            ? const Color(0xFFB91C1C)
+                                            : const Color(0xFFB45309),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (isCustomer) ...[
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  flex: 0,
+                                  child: TextButton(
+                                    onPressed: () =>
+                                        _showPage(_DevicePage.connection),
+                                    child: const Text(
+                                      'Kiểm tra',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),

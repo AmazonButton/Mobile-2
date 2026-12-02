@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/device_model.dart';
 import '../models/notification_item.dart';
 import '../models/order_model.dart';
 import '../services/api_client.dart';
@@ -8,15 +9,25 @@ import '../services/notification_service.dart';
 import '../services/notifications_api_service.dart';
 import '../services/order_updates.dart';
 import '../services/socket_service.dart';
+import 'device_provider.dart';
 import 'order_provider.dart';
 
 /// Provider for managing in-app notifications, badge count, and persistence.
 class NotificationProvider extends ChangeNotifier {
   static const String _storageKey = 'cached_user_notifications';
   static final RegExp _serverIdPattern = RegExp(r'^\d+$');
+  static const Set<String> _localManagedTypes = {
+    'OUT_OF_STOCK',
+    'LOW_STOCK',
+    'DEVICE_OFFLINE',
+    'DEVICE_INACTIVE',
+    'LOW_BATTERY',
+    'DEVICE_FAULT_ALERT',
+  };
 
   final NotificationsApiService _apiService;
   List<NotificationItem> _notifications = [];
+  final Set<String> _pushedDeviceHeadsUpIds = {};
   bool _isLoading = false;
   Future<void>? _inFlightRefresh;
   StreamSubscription<SocketEvent>? _socketSub;
@@ -73,6 +84,18 @@ class NotificationProvider extends ChangeNotifier {
 
     OrderProvider.onOrdersLoaded = (orders) {
       syncOrders(orders);
+    };
+
+    DeviceProvider.onDevicesHealthChanged = (devices) {
+      if (!_disposed) {
+        unawaited(syncDeviceHealthAlerts(devices));
+      }
+    };
+
+    DeviceProvider.onDeviceFaultAlert = (payload) {
+      if (!_disposed) {
+        unawaited(handleRealtimeDeviceFault(payload));
+      }
     };
 
     _socketSub = SocketService.instance.notificationTriggerEvents.listen((_) {
@@ -146,9 +169,9 @@ class NotificationProvider extends ChangeNotifier {
         pageSize: pageSize,
       );
       final serverItems = res.items;
-      // Giữ lại các cảnh báo kho cục bộ chưa hết hiệu lực, ưu tiên nguồn server cho lịch sử thông báo
+      // Giữ lại các cảnh báo kho & sức khỏe nút bấm cục bộ chưa hết hiệu lực, ưu tiên nguồn server cho lịch sử đơn
       final localOnly = _notifications
-          .where((n) => n.type == 'OUT_OF_STOCK' || n.type == 'LOW_STOCK')
+          .where((n) => _localManagedTypes.contains(n.type))
           .toList();
       final merged = <NotificationItem>[...serverItems];
       for (final local in localOnly) {
@@ -353,6 +376,198 @@ class NotificationProvider extends ChangeNotifier {
       notifyListeners();
       await _saveToStorage();
     }
+  }
+
+  /// Giám sát tình trạng hoạt động của nút bấm IoT đã ghép nối:
+  /// - Mất tín hiệu trực tuyến quá 2 phút hoặc trạng thái OFFLINE -> DEVICE_OFFLINE
+  /// - Không phát sinh hoạt động quá 24 giờ -> DEVICE_INACTIVE
+  /// - Pin yếu <= 20% -> LOW_BATTERY
+  /// Tự động gỡ cảnh báo khi nút hoạt động trở lại hoặc pin đã được sạc/thay.
+  Future<void> syncDeviceHealthAlerts(
+    List<DeviceModel> devices, {
+    DateTime? now,
+  }) async {
+    final checkTime = now ?? DateTime.now();
+    bool changed = false;
+    final activeDeviceAlertIds = <String>{};
+
+    bool upsertLocalAlert({
+      required String id,
+      required String title,
+      required String body,
+      required String type,
+      required String deviceId,
+    }) {
+      activeDeviceAlertIds.add(id);
+      final existingIdx = _notifications.indexWhere((n) => n.id == id);
+      if (existingIdx == -1) {
+        _notifications.insert(
+          0,
+          NotificationItem(
+            id: id,
+            title: title,
+            body: body,
+            createdAt: checkTime,
+            type: type,
+            deviceId: deviceId,
+            isRead: false,
+          ),
+        );
+        if (_pushedDeviceHeadsUpIds.add(id)) {
+          unawaited(
+            NotificationService().showDeviceHealthNotification(
+              id: id,
+              title: title,
+              body: body,
+              deviceId: deviceId,
+              type: type,
+            ),
+          );
+        }
+        return true;
+      } else {
+        final existing = _notifications[existingIdx];
+        if (existing.body != body || existing.title != title) {
+          _notifications[existingIdx] = existing.copyWith(
+            title: title,
+            body: body,
+          );
+          return true;
+        }
+        return false;
+      }
+    }
+
+    for (final d in devices) {
+      if (!d.isHardwarePaired || d.orderRestriction != null) continue;
+
+      if (d.isHeartbeatStale(checkTime) || d.isOffline) {
+        final summary = d.inactivitySummary(checkTime) ?? 'Mất kết nối Wi-Fi';
+        if (upsertLocalAlert(
+          id: 'dev_offline_${d.id}',
+          title: 'Mất tín hiệu nút: ${d.name}',
+          body:
+              'Nút "${d.name}" (${d.id}) ${summary.toLowerCase()} (quá ngưỡng 2 phút). Vui lòng kiểm tra nguồn pin hoặc Wi-Fi 2.4GHz.',
+          type: 'DEVICE_OFFLINE',
+          deviceId: d.id,
+        )) {
+          changed = true;
+        }
+      } else if (d.isProlongedInactive(checkTime)) {
+        final summary =
+            d.inactivitySummary(checkTime) ?? 'Không hoạt động quá 24 giờ';
+        if (upsertLocalAlert(
+          id: 'dev_inactive_${d.id}',
+          title: 'Nút không hoạt động: ${d.name}',
+          body:
+              'Nút "${d.name}" (${d.id}) ${summary.toLowerCase()} (quá ngưỡng 24 giờ). Hãy bấm thử kiểm tra hoặc cấu hình lại Wi-Fi.',
+          type: 'DEVICE_INACTIVE',
+          deviceId: d.id,
+        )) {
+          changed = true;
+        }
+      }
+
+      final effectiveBat = d.reportedBattery ?? d.battery;
+      if (effectiveBat <= 20) {
+        if (upsertLocalAlert(
+          id: 'dev_lowbat_${d.id}',
+          title: 'Pin yếu ($effectiveBat%): ${d.name}',
+          body:
+              'Pin của nút "${d.name}" (${d.id}) chỉ còn $effectiveBat% (ngưỡng cảnh báo ≤ 20%). Vui lòng sạc hoặc gửi yêu cầu đổi bảo hành 1-1.',
+          type: 'LOW_BATTERY',
+          deviceId: d.id,
+        )) {
+          changed = true;
+        }
+      }
+    }
+
+    _pushedDeviceHeadsUpIds.removeWhere(
+      (id) => !activeDeviceAlertIds.contains(id),
+    );
+
+    final beforeLen = _notifications.length;
+    _notifications.removeWhere(
+      (n) =>
+          (n.type == 'DEVICE_OFFLINE' ||
+              n.type == 'DEVICE_INACTIVE' ||
+              n.type == 'LOW_BATTERY') &&
+          !activeDeviceAlertIds.contains(n.id),
+    );
+    if (_notifications.length != beforeLen) changed = true;
+
+    if (changed) {
+      if (_notifications.length > 50) {
+        _notifications = _notifications.sublist(0, 50);
+      }
+      notifyListeners();
+      await _saveToStorage();
+    }
+  }
+
+  /// Xử lý cảnh báo sự cố phần cứng tức thời từ Socket.IO (DEVICE_FAULT_ALERT)
+  Future<void> handleRealtimeDeviceFault(Map<String, dynamic> payload) async {
+    final deviceId = (payload['deviceId'] ?? payload['id'] ?? '').toString().trim();
+    if (deviceId.isEmpty) return;
+    final alertType =
+        (payload['alertType'] ?? payload['type'] ?? 'HARDWARE_FAULT')
+            .toString()
+            .toUpperCase();
+    final buttonName =
+        (payload['buttonName'] ?? payload['name'] ?? deviceId).toString();
+    final now = DateTime.now();
+
+    final isDup = _notifications.any(
+      (n) =>
+          n.type == 'DEVICE_FAULT_ALERT' &&
+          n.deviceId == deviceId &&
+          n.id.startsWith('fault_${deviceId}_$alertType') &&
+          now.difference(n.createdAt).inSeconds.abs() < 60,
+    );
+    if (isDup) return;
+
+    final (String title, String body) = switch (alertType) {
+      'BUTTON_STUCK' => (
+        'Cảnh báo kẹt nút bấm: $buttonName',
+        'Hệ thống phát hiện nút "$buttonName" ($deviceId) bị kẹt cơ học quá lâu. Vui lòng kiểm tra mặt nút bấm.',
+      ),
+      'CHILD_SPAM_DETECTED' => (
+        'Phát hiện bấm liên tục: $buttonName',
+        'Nút "$buttonName" ($deviceId) vừa bị bấm liên tiếp bất thường và đã kích hoạt chống bấm nhầm.',
+      ),
+      'LOW_BATTERY' => (
+        'Cảnh báo pin yếu: $buttonName',
+        'Nút "$buttonName" ($deviceId) vừa gửi cảnh báo dung lượng pin thấp dưới 20%.',
+      ),
+      _ => (
+        'Sự cố phần cứng nút: $buttonName',
+        (payload['message']?.toString().trim().isNotEmpty == true)
+            ? payload['message'].toString()
+            : 'Nút "$buttonName" ($deviceId) báo lỗi phần cứng ($alertType). Bạn có thể tạo phiếu bảo hành đổi 1-1.',
+      ),
+    };
+
+    final id = 'fault_${deviceId}_${alertType}_${now.millisecondsSinceEpoch}';
+    final item = NotificationItem(
+      id: id,
+      title: title,
+      body: body,
+      createdAt: now,
+      type: 'DEVICE_FAULT_ALERT',
+      deviceId: deviceId,
+      isRead: false,
+    );
+    await addNotification(item);
+    unawaited(
+      NotificationService().showDeviceHealthNotification(
+        id: id,
+        title: title,
+        body: body,
+        deviceId: deviceId,
+        type: 'DEVICE_FAULT_ALERT',
+      ),
+    );
   }
 
   /// Synchronizes notifications with user's orders, generating notifications for existing orders if missing.

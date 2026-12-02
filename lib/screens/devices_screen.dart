@@ -15,6 +15,7 @@ import '../widgets/sample_a.dart';
 import '../widgets/devices/device_card.dart';
 import '../widgets/modals/product_selection_sheet.dart';
 import '../widgets/modals/connect_device_sheet.dart';
+import '../widgets/modals/notification_sheet.dart';
 import 'device_detail_screen.dart';
 import 'customer_buttons_screen.dart';
 import '../widgets/smart_order_tour.dart';
@@ -472,10 +473,115 @@ class _DevicesScreenState extends State<DevicesScreen> {
                         'UNPAIRED' => unpairedList,
                         _ => sorted,
                       };
+                      final attentionDevices = pairedList
+                          .where((d) => d.needsActivityAttention())
+                          .toList();
+                      final offlinePairedCount = attentionDevices
+                          .where((d) => d.isOffline || d.isHeartbeatStale())
+                          .length;
+                      final inactiveLongCount = attentionDevices
+                          .where(
+                            (d) =>
+                                !d.isOffline &&
+                                !d.isHeartbeatStale() &&
+                                d.isProlongedInactive(),
+                          )
+                          .length;
+                      final lowBatCount = attentionDevices
+                          .where((d) => d.battery <= 20)
+                          .length;
 
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (attentionDevices.isNotEmpty) ...[
+                            InkWell(
+                              onTap: () => NotificationSheet.show(context),
+                              borderRadius: BorderRadius.circular(16),
+                              child: Container(
+                                padding: const EdgeInsets.all(13),
+                                margin: const EdgeInsets.only(bottom: 12),
+                                decoration: BoxDecoration(
+                                  color: offlinePairedCount > 0
+                                      ? const Color(0xFFFEF2F2)
+                                      : const Color(0xFFFFFBEB),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: offlinePairedCount > 0
+                                        ? const Color(0xFFFECACA)
+                                        : const Color(0xFFFDE68A),
+                                  ),
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Container(
+                                      width: 36,
+                                      height: 36,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Icon(
+                                        offlinePairedCount > 0
+                                            ? LucideIcons.wifiOff
+                                            : LucideIcons.clockAlert,
+                                        size: 18,
+                                        color: offlinePairedCount > 0
+                                            ? const Color(0xFFDC2626)
+                                            : const Color(0xFFD97706),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Cần kiểm tra hoạt động (${attentionDevices.length} nút)',
+                                            style: TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: offlinePairedCount > 0
+                                                  ? const Color(0xFF991B1B)
+                                                  : const Color(0xFF92400E),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            [
+                                              if (offlinePairedCount > 0)
+                                                '$offlinePairedCount nút mất tín hiệu (> 2 phút)',
+                                              if (inactiveLongCount > 0)
+                                                '$inactiveLongCount nút chưa hoạt động (> 24 giờ)',
+                                              if (lowBatCount > 0)
+                                                '$lowBatCount nút pin yếu (≤ 20%)',
+                                            ].join(' · '),
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              height: 1.35,
+                                              color: offlinePairedCount > 0
+                                                  ? const Color(0xFFB91C1C)
+                                                  : const Color(0xFFB45309),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Icon(
+                                      LucideIcons.chevronRight,
+                                      size: 16,
+                                      color: offlinePairedCount > 0
+                                          ? const Color(0xFFDC2626)
+                                          : const Color(0xFFD97706),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
                           if (isCustomer) ...[
                             Wrap(
                               spacing: 8,
@@ -706,6 +812,8 @@ class _DevicesScreenState extends State<DevicesScreen> {
                                     imageUrl: filtered[idx].imageUrl,
                                     badgeText: filtered[idx].badgeText,
                                     signal: filtered[idx].signal,
+                                    inactivityText:
+                                        filtered[idx].inactivitySummary(),
                                     isOnline: filtered[idx].isOnline,
                                     isPaired: filtered[idx].isHardwarePaired,
                                     canOrder: filtered[idx].orderRestriction == null,

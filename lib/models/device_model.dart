@@ -28,8 +28,16 @@ class DeviceModel {
   final int? reportedBattery;
   final bool? paired;
   final DateTime? lastSeenAt;
+  final DateTime? updatedAt;
+  final DateTime? installedAt;
   final int? wifiRssi;
   final String? macAddress;
+
+  /// Ngưỡng mất nhịp tim trực tuyến (2 phút không có gói tin heartbeat/telemetry)
+  static const Duration heartbeatTtl = Duration(minutes: 2);
+
+  /// Ngưỡng cảnh báo nút không phát sinh hoạt động kéo dài (24 giờ)
+  static const Duration prolongedInactivityThreshold = Duration(hours: 24);
 
   String? get orderRestriction {
     if (inventoryState == 'RETURN_IN_TRANSIT') {
@@ -71,6 +79,8 @@ class DeviceModel {
     this.reportedBattery,
     this.paired,
     this.lastSeenAt,
+    this.updatedAt,
+    this.installedAt,
     this.wifiRssi,
     this.macAddress,
   });
@@ -90,6 +100,70 @@ class DeviceModel {
 
   bool get isOffline => status == DeviceStatus.offline;
   bool get isOnline => status != DeviceStatus.offline;
+
+  /// Thời điểm hoạt động gần nhất được ghi nhận của thiết bị
+  DateTime? get lastActivityAt => lastSeenAt ?? installedAt ?? updatedAt;
+
+  /// Khoảng thời gian kể từ lần hoạt động gần nhất
+  Duration? inactiveDuration([DateTime? now]) {
+    final anchor = lastActivityAt;
+    if (anchor == null) return null;
+    final diff = (now ?? DateTime.now()).difference(anchor);
+    return diff.isNegative ? Duration.zero : diff;
+  }
+
+  /// Đã từng có nhịp tim trực tuyến nhưng quá 2 phút chưa gửi lại
+  bool isHeartbeatStale([DateTime? now]) {
+    if (lastSeenAt == null) return false;
+    return (now ?? DateTime.now()).difference(lastSeenAt!) >= heartbeatTtl;
+  }
+
+  /// Nút đã ghép nối hợp lệ nhưng quá 24 giờ chưa có tín hiệu / hoạt động mới
+  bool isProlongedInactive([DateTime? now]) {
+    if (!isHardwarePaired || orderRestriction != null) return false;
+    final anchor = lastActivityAt;
+    if (anchor == null) return false;
+    return (now ?? DateTime.now()).difference(anchor) >=
+        prolongedInactivityThreshold;
+  }
+
+  /// Thiết bị cần người dùng kiểm tra hoạt động (offline, mất heartbeat > 2p, không hoạt động > 24h, hoặc pin <= 20%)
+  bool needsActivityAttention([DateTime? now]) {
+    if (!isHardwarePaired || orderRestriction != null) return false;
+    return isOffline ||
+        isHeartbeatStale(now) ||
+        isProlongedInactive(now) ||
+        battery <= 20;
+  }
+
+  static String formatElapsedDuration(Duration diff) {
+    if (diff.inMinutes < 1) return 'vừa xong';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} phút';
+    if (diff.inHours < 24) return '${diff.inHours} giờ';
+    return '${diff.inDays} ngày';
+  }
+
+  /// Chuỗi mô tả ngắn gọn thời gian mất tín hiệu / không hoạt động cho thẻ thiết bị & banner
+  String? inactivitySummary([DateTime? now]) {
+    if (!isHardwarePaired || orderRestriction != null) return null;
+    final checkTime = now ?? DateTime.now();
+    if (isHeartbeatStale(checkTime)) {
+      final elapsed = formatElapsedDuration(checkTime.difference(lastSeenAt!));
+      return 'Mất tín hiệu $elapsed';
+    }
+    if (isOffline) {
+      final dur = inactiveDuration(checkTime);
+      if (dur != null && dur.inMinutes >= 2) {
+        return 'Mất tín hiệu ${formatElapsedDuration(dur)}';
+      }
+      return 'Mất kết nối Wi-Fi';
+    }
+    if (isProlongedInactive(checkTime)) {
+      final dur = inactiveDuration(checkTime)!;
+      return 'Không hoạt động ${formatElapsedDuration(dur)}';
+    }
+    return null;
+  }
 
   Color get batteryColor {
     if (isOffline || battery <= 15) {
@@ -138,6 +212,8 @@ class DeviceModel {
     int? reportedBattery,
     bool? paired,
     DateTime? lastSeenAt,
+    DateTime? updatedAt,
+    DateTime? installedAt,
     int? wifiRssi,
     String? macAddress,
   }) {
@@ -166,6 +242,8 @@ class DeviceModel {
       reportedBattery: reportedBattery ?? this.reportedBattery,
       paired: paired ?? this.paired,
       lastSeenAt: lastSeenAt ?? this.lastSeenAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      installedAt: installedAt ?? this.installedAt,
       wifiRssi: wifiRssi ?? this.wifiRssi,
       macAddress: macAddress ?? this.macAddress,
     );
@@ -219,8 +297,29 @@ class DeviceModel {
       'SUSPENDED',
       'RETURNED',
     };
+    final rawLastSeen = json['lastSeenAt'] ?? json['lastHeartbeatAt'];
+    final DateTime? lastSeenAt = rawLastSeen is String
+        ? DateTime.tryParse(rawLastSeen)
+        : null;
+    final rawUpdatedAt = json['updatedAt'] ?? json['updated_at'];
+    final DateTime? updatedAt = rawUpdatedAt is String
+        ? DateTime.tryParse(rawUpdatedAt)
+        : null;
+    final rawInstalledAt =
+        json['installedAt'] ??
+        json['installed_at'] ??
+        (json['rental'] is Map ? json['rental']['startDate'] : null);
+    final DateTime? installedAt = rawInstalledAt is String
+        ? DateTime.tryParse(rawInstalledAt)
+        : null;
+    final bool staleHeartbeat =
+        lastSeenAt != null &&
+        DateTime.now().difference(lastSeenAt) >= heartbeatTtl;
+
     DeviceStatus status = DeviceStatus.online;
-    if (offlineStatuses.contains(rawStatus) || json['isOnline'] == false) {
+    if (offlineStatuses.contains(rawStatus) ||
+        json['isOnline'] == false ||
+        staleHeartbeat) {
       status = DeviceStatus.offline;
     } else if (batteryInt <= 20) {
       status = DeviceStatus.warning;
@@ -316,10 +415,6 @@ class DeviceModel {
         _imageOf(json) ??
         json['productImageUrl']?.toString();
 
-    final rawLastSeen = json['lastSeenAt'] ?? json['lastHeartbeatAt'];
-    final DateTime? lastSeenAt = rawLastSeen is String
-        ? DateTime.tryParse(rawLastSeen)
-        : null;
     final rawRssi = json['wifiRSSI'] ?? json['wifiRssi'] ?? json['rssi'];
     final int? wifiRssi = rawRssi is int
         ? rawRssi
@@ -382,6 +477,8 @@ class DeviceModel {
       reportedBattery: reportedBattery,
       paired: explicitPaired || hasLinkEvidence || hasStoreRentalActivation,
       lastSeenAt: lastSeenAt,
+      updatedAt: updatedAt,
+      installedAt: installedAt,
       wifiRssi: wifiRssi,
       macAddress: (macAddress != null && macAddress.isNotEmpty) ? macAddress : null,
     );

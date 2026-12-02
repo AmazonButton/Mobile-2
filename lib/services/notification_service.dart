@@ -287,6 +287,42 @@ class NotificationService {
     }
   }
 
+  /// Hiển thị thông báo cục bộ Android (Heads-Up) khi phát hiện nút bấm mất kết nối,
+  /// không hoạt động kéo dài, pin yếu hoặc báo sự cố phần cứng.
+  Future<void> showDeviceHealthNotification({
+    required String id,
+    required String title,
+    required String body,
+    String? deviceId,
+    String type = 'DEVICE_INACTIVE',
+  }) async {
+    if (!_isInitialized) return;
+    try {
+      const androidDetails = AndroidNotificationDetails(
+        channelId,
+        channelName,
+        channelDescription: channelDescription,
+        importance: Importance.max,
+        priority: Priority.high,
+        showWhen: true,
+        playSound: true,
+        enableVibration: true,
+        icon: '@mipmap/ic_launcher',
+      );
+      const details = NotificationDetails(android: androidDetails);
+      final notifIntId = id.hashCode.abs() % 2147483647;
+      await _localNotifications.show(
+        notifIntId,
+        title,
+        body,
+        details,
+        payload: deviceId != null ? 'device:$deviceId' : null,
+      );
+    } catch (e) {
+      debugPrint('[NotificationService] Device health local alert skipped: $e');
+    }
+  }
+
   /// Ghi nhận thông báo in-app vào provider và SharedPreferences
   Future<void> _recordInAppNotification({
     required String title,
@@ -387,10 +423,10 @@ class NotificationService {
     _lastNavTime = null;
   }
 
-  void _navigateToOrderFromPayload(String? orderId) {
-    if (orderId != null && orderId.trim().isNotEmpty && orderId != 'null') {
-      handleNotificationNavigation({'orderId': orderId});
-    }
+  void _navigateToOrderFromPayload(String? payload) {
+    if (payload == null || payload.trim().isEmpty || payload == 'null') return;
+    if (payload.startsWith('device:')) return;
+    handleNotificationNavigation({'orderId': payload});
   }
 
   Future<void> _saveCachedToken(String token) async {

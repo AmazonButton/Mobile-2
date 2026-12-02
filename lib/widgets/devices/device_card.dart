@@ -8,7 +8,7 @@ import '../app_motion.dart';
 class DeviceCard extends StatelessWidget {
   final String id, name, room, product, price, badgeText, signal, state;
   final int batteryLevel;
-  final String? imageUrl, storeName;
+  final String? imageUrl, storeName, inactivityText;
   final bool isOnline, isPaired, canOrder, showOrderButton, selectionMode, selected;
   final VoidCallback? onTap, onSettings, onOrder, onPair, onSelectProduct, onDelete, onToggleSelect;
 
@@ -22,6 +22,7 @@ class DeviceCard extends StatelessWidget {
     required this.batteryLevel,
     this.imageUrl,
     this.storeName,
+    this.inactivityText,
     this.badgeText = '20L',
     this.signal = 'Rất tốt',
     this.isOnline = true,
@@ -46,6 +47,8 @@ class DeviceCard extends StatelessWidget {
     final battery = batteryLevel.clamp(0, 100);
     final isLowBattery = battery <= 20;
     final showLiveTelemetry = isOnline && isPaired;
+    final hasInactivityNote =
+        isPaired && inactivityText != null && inactivityText!.trim().isNotEmpty;
     final ordering = state == 'ordering';
     final ordered = state == 'ordered';
     final cardTap = selectionMode ? (onToggleSelect ?? onTap) : onTap;
@@ -165,9 +168,13 @@ class DeviceCard extends StatelessWidget {
                             height: 6,
                             margin: const EdgeInsets.only(left: 4),
                             decoration: BoxDecoration(
-                              color: showLiveTelemetry
-                                  ? const Color(0xFF10B981)
-                                  : const Color(0xFF94A3B8),
+                              color: !showLiveTelemetry
+                                  ? (isPaired
+                                      ? const Color(0xFFEF4444)
+                                      : const Color(0xFF94A3B8))
+                                  : hasInactivityNote
+                                      ? const Color(0xFFD97706)
+                                      : const Color(0xFF10B981),
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -256,32 +263,48 @@ class DeviceCard extends StatelessWidget {
                                   ? (isPaired
                                       ? LucideIcons.wifiOff
                                       : LucideIcons.bluetoothOff)
-                                  : isLowBattery
-                                      ? LucideIcons.batteryLow
-                                      : LucideIcons.batteryMedium,
+                                  : hasInactivityNote
+                                      ? LucideIcons.clockAlert
+                                      : isLowBattery
+                                          ? LucideIcons.batteryLow
+                                          : LucideIcons.batteryMedium,
                               size: 13,
                               color: !showLiveTelemetry
-                                  ? const Color(0xFF94A3B8)
-                                  : isLowBattery
-                                      ? const Color(0xFFEF4444)
-                                      : const Color(0xFF16A34A),
+                                  ? (isPaired
+                                      ? const Color(0xFFDC2626)
+                                      : const Color(0xFF94A3B8))
+                                  : hasInactivityNote
+                                      ? const Color(0xFFD97706)
+                                      : isLowBattery
+                                          ? const Color(0xFFEF4444)
+                                          : const Color(0xFF16A34A),
                             ),
                             const SizedBox(width: 4),
                             Expanded(
                               child: Text(
                                 !showLiveTelemetry
-                                    ? (isPaired ? 'Ngoại tuyến' : 'Chưa ghép nối')
-                                    : 'Pin $battery% · $price',
+                                    ? (isPaired
+                                        ? (hasInactivityNote
+                                            ? inactivityText!
+                                            : 'Mất kết nối Wi-Fi')
+                                        : 'Chưa ghép nối')
+                                    : hasInactivityNote
+                                        ? '${inactivityText!} · Pin $battery%'
+                                        : 'Pin $battery% · $price',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                   color: !showLiveTelemetry
-                                      ? const Color(0xFF94A3B8)
-                                      : isLowBattery
-                                          ? const Color(0xFFEF4444)
-                                          : const Color(0xFF059669),
+                                      ? (isPaired
+                                          ? const Color(0xFFDC2626)
+                                          : const Color(0xFF94A3B8))
+                                      : hasInactivityNote
+                                          ? const Color(0xFFD97706)
+                                          : isLowBattery
+                                              ? const Color(0xFFEF4444)
+                                              : const Color(0xFF059669),
                                 ),
                               ),
                             ),

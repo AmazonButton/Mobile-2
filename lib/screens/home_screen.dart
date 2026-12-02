@@ -2261,6 +2261,129 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                               pendingOrderCount: pendingStoreOrders,
                               onScrollToStores: _openShopStores,
                             ),
+                            Builder(
+                              builder: (context) {
+                                if (isAdmin || isSystemStaff) {
+                                  return const SizedBox.shrink();
+                                }
+                                final alertDevices = displayDevices
+                                    .where((d) => d.needsActivityAttention())
+                                    .toList();
+                                if (alertDevices.isEmpty) {
+                                  return const SizedBox.shrink();
+                                }
+                                final firstDev = alertDevices.first;
+                                final hasOffline = alertDevices.any(
+                                  (d) => d.isOffline || d.isHeartbeatStale(),
+                                );
+                                final summary =
+                                    firstDev.inactivitySummary() ??
+                                    (firstDev.battery <= 20
+                                        ? 'Pin yếu ${firstDev.battery}%'
+                                        : 'Cần kiểm tra hoạt động');
+                                return Padding(
+                                  padding: const EdgeInsets.only(top: 14),
+                                  child: InkWell(
+                                    onTap: () => MainLayout.switchToTab(
+                                      context,
+                                      isStoreOwner ? 2 : 1,
+                                    ),
+                                    borderRadius: BorderRadius.circular(16),
+                                    child: Container(
+                                      padding: const EdgeInsets.all(13),
+                                      decoration: BoxDecoration(
+                                        color: hasOffline
+                                            ? const Color(0xFFFEF2F2)
+                                            : const Color(0xFFFFFBEB),
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(
+                                          color: hasOffline
+                                              ? const Color(0xFFFECACA)
+                                              : const Color(0xFFFDE68A),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            width: 36,
+                                            height: 36,
+                                            decoration: BoxDecoration(
+                                              color: Colors.white,
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                            child: Icon(
+                                              hasOffline
+                                                  ? LucideIcons.wifiOff
+                                                  : LucideIcons.clockAlert,
+                                              size: 18,
+                                              color: hasOffline
+                                                  ? const Color(0xFFDC2626)
+                                                  : const Color(0xFFD97706),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  alertDevices.length == 1
+                                                      ? 'Cảnh báo nút: ${firstDev.name}'
+                                                      : 'Có ${alertDevices.length} nút bấm cần kiểm tra',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: hasOffline
+                                                        ? const Color(
+                                                            0xFF991B1B,
+                                                          )
+                                                        : const Color(
+                                                            0xFF92400E,
+                                                          ),
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  alertDevices.length == 1
+                                                      ? '$summary · Chạm để kiểm tra kết nối Wi-Fi / Pin'
+                                                      : '${firstDev.name}: $summary (+${alertDevices.length - 1} nút khác)',
+                                                  maxLines: 2,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 11.5,
+                                                    color: hasOffline
+                                                        ? const Color(
+                                                            0xFFB91C1C,
+                                                          )
+                                                        : const Color(
+                                                            0xFFB45309,
+                                                          ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Icon(
+                                            LucideIcons.chevronRight,
+                                            size: 16,
+                                            color: hasOffline
+                                                ? const Color(0xFFDC2626)
+                                                : const Color(0xFFD97706),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                             const SizedBox(height: 18),
                             KeyedSubtree(
                               key: ValueKey<String>(role),

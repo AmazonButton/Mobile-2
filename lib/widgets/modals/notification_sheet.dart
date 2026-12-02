@@ -75,7 +75,7 @@ class NotificationSheet extends StatelessWidget {
 
                 // Header
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 16, 12),
+                  padding: const EdgeInsets.fromLTRB(20, 8, 12, 12),
                   child: Row(
                     children: [
                       Container(
@@ -97,23 +97,23 @@ class NotificationSheet extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                const Flexible(
-                                  child: Text(
-                                    'Thông báo',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                      color: SampleA.ink,
-                                      letterSpacing: -0.3,
-                                    ),
+                                const Text(
+                                  'Thông báo',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                    color: SampleA.ink,
+                                    letterSpacing: -0.3,
                                   ),
                                 ),
-                                if (unreadCount > 0) ...[
-                                  const SizedBox(width: 8),
+                                if (unreadCount > 0)
                                   Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 7,
@@ -132,7 +132,6 @@ class NotificationSheet extends StatelessWidget {
                                       ),
                                     ),
                                   ),
-                                ],
                               ],
                             ),
                             const SizedBox(height: 2),
@@ -140,6 +139,8 @@ class NotificationSheet extends StatelessWidget {
                               unreadCount > 0
                                   ? 'Bạn có $unreadCount thông báo chưa xem'
                                   : 'Tất cả thông báo đã đọc',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: Color(0xFF64748B),
@@ -148,30 +149,12 @@ class NotificationSheet extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (unreadCount > 0)
-                        TextButton(
-                          onPressed: () {
-                            HapticFeedback.lightImpact();
-                            notifProvider.markAllAsRead();
-                          },
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: const Text(
-                            'Đọc tất cả',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: SampleA.primary,
-                            ),
-                          ),
-                        ),
                       IconButton(
+                        padding: const EdgeInsets.all(6),
+                        constraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 36,
+                        ),
                         icon: notifProvider.isLoading
                             ? const SizedBox(
                                 width: 16,
@@ -193,6 +176,11 @@ class NotificationSheet extends StatelessWidget {
                         splashRadius: 20,
                       ),
                       IconButton(
+                        padding: const EdgeInsets.all(6),
+                        constraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 36,
+                        ),
                         icon: const Icon(
                           LucideIcons.x,
                           size: 20,
@@ -211,39 +199,67 @@ class NotificationSheet extends StatelessWidget {
                   color: Color(0xFFF1F5F9),
                 ),
 
-                // Sub-toolbar for clearing notifications
+                // Sub-toolbar for reading / clearing notifications
                 if (notifications.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 20,
                       vertical: 8,
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Cập nhật gần đây (${notifications.length})',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: () {
-                            HapticFeedback.lightImpact();
-                            notifProvider.clearAll();
-                          },
-                          child: const Text(
-                            'Xóa tất cả',
-                            style: TextStyle(
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        spacing: 12,
+                        runSpacing: 6,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            'Cập nhật gần đây (${notifications.length})',
+                            style: const TextStyle(
                               fontSize: 12,
-                              color: Color(0xFF94A3B8),
-                              fontWeight: FontWeight.w500,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF64748B),
                             ),
                           ),
-                        ),
-                      ],
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (unreadCount > 0)
+                                GestureDetector(
+                                  onTap: () {
+                                    HapticFeedback.lightImpact();
+                                    notifProvider.markAllAsRead();
+                                  },
+                                  child: const Text(
+                                    'Đọc tất cả',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: SampleA.primary,
+                                    ),
+                                  ),
+                                ),
+                              GestureDetector(
+                                onTap: () {
+                                  HapticFeedback.lightImpact();
+                                  notifProvider.clearAll();
+                                },
+                                child: const Text(
+                                  'Xóa tất cả',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF94A3B8),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
 
@@ -270,11 +286,27 @@ class NotificationSheet extends StatelessWidget {
                                 final isStoreOwner =
                                     userProv?.isStoreOwner ?? false;
                                 final isAdmin = userProv?.isAdmin ?? false;
+                                final isDeviceAlert =
+                                    item.type == 'DEVICE_OFFLINE' ||
+                                    item.type == 'DEVICE_INACTIVE' ||
+                                    item.type == 'LOW_BATTERY' ||
+                                    item.type == 'DEVICE_FAULT_ALERT' ||
+                                    (item.deviceId != null &&
+                                        item.deviceId!.isNotEmpty);
                                 if ((item.type == 'OUT_OF_STOCK' ||
                                         item.type == 'LOW_STOCK') &&
                                     isStoreOwner) {
                                   Navigator.of(context).pop();
                                   onSwitchTab?.call(1);
+                                } else if (isDeviceAlert) {
+                                  Navigator.of(context).pop();
+                                  onSwitchTab?.call(
+                                    isSystemStaff
+                                        ? 1
+                                        : (isStoreOwner || isAdmin)
+                                        ? 2
+                                        : 1,
+                                  );
                                 } else if (item.orderId != null ||
                                     item.orderCode != null) {
                                   Navigator.of(context).pop();
@@ -371,7 +403,27 @@ class NotificationSheet extends StatelessWidget {
         item.body.toLowerCase().contains('giao') ||
         item.body.contains('SHIPPING');
 
-    if (item.type == 'ORDER_CREATED') {
+    if (item.type == 'DEVICE_OFFLINE') {
+      iconData = LucideIcons.wifiOff;
+      iconBg = const Color(0xFFFEE2E2);
+      iconColor = const Color(0xFFDC2626);
+    } else if (item.type == 'DEVICE_INACTIVE') {
+      iconData = LucideIcons.clockAlert;
+      iconBg = const Color(0xFFFEF3C7);
+      iconColor = const Color(0xFFD97706);
+    } else if (item.type == 'LOW_BATTERY') {
+      iconData = LucideIcons.batteryWarning;
+      iconBg = const Color(0xFFFEF3C7);
+      iconColor = const Color(0xFFD97706);
+    } else if (item.type == 'DEVICE_FAULT_ALERT') {
+      iconData = LucideIcons.triangleAlert;
+      iconBg = const Color(0xFFFEE2E2);
+      iconColor = const Color(0xFFDC2626);
+    } else if (item.type == 'OUT_OF_STOCK' || item.type == 'LOW_STOCK') {
+      iconData = LucideIcons.packageX;
+      iconBg = const Color(0xFFFEF3C7);
+      iconColor = const Color(0xFFD97706);
+    } else if (item.type == 'ORDER_CREATED') {
       iconData = LucideIcons.shoppingBag;
       iconBg = const Color(0xFFDCFCE7);
       iconColor = const Color(0xFF16A34A);
@@ -481,52 +533,121 @@ class NotificationSheet extends StatelessWidget {
                         height: 1.35,
                       ),
                     ),
-                    if (item.orderCode != null &&
+                    if (item.deviceId != null &&
+                        item.deviceId!.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFF7ED),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: const Color(0xFFFED7AA),
+                                ),
+                              ),
+                              child: Text(
+                                item.deviceId!,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFFC2410C),
+                                ),
+                              ),
+                            ),
+                            const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    'Kiểm tra nút',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: SampleA.primary,
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(width: 2),
+                                Icon(
+                                  LucideIcons.chevronRight,
+                                  size: 12,
+                                  color: SampleA.primary,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ] else if (item.orderCode != null &&
                         item.orderCode!.isNotEmpty) ...[
                       const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: SampleA.pale,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: const Color(0xFFDBEAFE),
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
                               ),
-                            ),
-                            child: Text(
-                              item.orderCode!,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: SampleA.primary,
+                              decoration: BoxDecoration(
+                                color: SampleA.pale,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: const Color(0xFFDBEAFE),
+                                ),
                               ),
-                            ),
-                          ),
-                          const Spacer(),
-                          const Row(
-                            children: [
-                              Text(
-                                'Xem đơn',
-                                style: TextStyle(
+                              child: Text(
+                                item.orderCode!,
+                                style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                   color: SampleA.primary,
                                 ),
                               ),
-                              SizedBox(width: 2),
-                              Icon(
-                                LucideIcons.chevronRight,
-                                size: 12,
-                                color: SampleA.primary,
-                              ),
-                            ],
-                          ),
-                        ],
+                            ),
+                            const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    'Xem đơn',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: SampleA.primary,
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(width: 2),
+                                Icon(
+                                  LucideIcons.chevronRight,
+                                  size: 12,
+                                  color: SampleA.primary,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ],

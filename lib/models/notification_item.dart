@@ -7,9 +7,10 @@ class NotificationItem {
   final String body;
   final DateTime createdAt;
   final bool isRead;
-  final String type; // 'ORDER_CREATED', 'ORDER_STATUS_CHANGED', 'SYSTEM', etc.
+  final String type; // 'ORDER_CREATED', 'ORDER_STATUS_CHANGED', 'DEVICE_OFFLINE', 'DEVICE_INACTIVE', etc.
   final String? orderId;
   final String? orderCode;
+  final String? deviceId;
 
   const NotificationItem({
     required this.id,
@@ -20,6 +21,7 @@ class NotificationItem {
     this.type = 'ORDER_CREATED',
     this.orderId,
     this.orderCode,
+    this.deviceId,
   });
 
   NotificationItem copyWith({
@@ -31,6 +33,7 @@ class NotificationItem {
     String? type,
     String? orderId,
     String? orderCode,
+    String? deviceId,
   }) {
     return NotificationItem(
       id: id ?? this.id,
@@ -41,6 +44,7 @@ class NotificationItem {
       type: type ?? this.type,
       orderId: orderId ?? this.orderId,
       orderCode: orderCode ?? this.orderCode,
+      deviceId: deviceId ?? this.deviceId,
     );
   }
 
@@ -54,6 +58,7 @@ class NotificationItem {
       'type': type,
       'orderId': orderId,
       'orderCode': orderCode,
+      'deviceId': deviceId,
     };
   }
 
@@ -73,6 +78,7 @@ class NotificationItem {
       type: json['type']?.toString() ?? 'ORDER_CREATED',
       orderId: (json['orderId'] ?? nestedData['orderId'])?.toString(),
       orderCode: (json['orderCode'] ?? nestedData['orderCode'])?.toString(),
+      deviceId: (json['deviceId'] ?? json['device_id'] ?? nestedData['deviceId'])?.toString(),
     );
   }
 

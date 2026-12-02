@@ -28,6 +28,12 @@ class _DeviceLiveTelemetry {
 class DeviceProvider extends ChangeNotifier {
   static const String _pairedIdsPrefKey = 'sob_paired_device_ids';
 
+  /// Hook thông báo cho NotificationProvider mỗi khi danh sách nút hoặc trạng thái hoạt động thay đổi
+  static void Function(List<DeviceModel> devices)? onDevicesHealthChanged;
+
+  /// Hook đẩy cảnh báo sự cố phần cứng tức thời từ Socket.IO (DEVICE_FAULT_ALERT)
+  static void Function(Map<String, dynamic> alert)? onDeviceFaultAlert;
+
   final DevicesApiService _apiService;
 
   List<DeviceModel> _devices;
@@ -37,6 +43,7 @@ class DeviceProvider extends ChangeNotifier {
   StreamSubscription<SocketEvent>? _deviceEventsSub;
   StreamSubscription<void>? _sessionEndSub;
   Timer? _refreshDebounce;
+  Timer? _watchdogTimer;
   bool _disposed = false;
   final Set<String> _pairedDeviceIds = {};
   final Map<String, _DeviceLiveTelemetry> _liveTelemetry = {};
@@ -95,29 +102,63 @@ class DeviceProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
-  DeviceModel _applyLocalTelemetry(DeviceModel device) {
+  DeviceModel _applyLocalTelemetry(DeviceModel device, {DateTime? now}) {
+    final currentTime = now ?? DateTime.now();
     final key = _normId(device.id);
     final isLocalPaired = _pairedDeviceIds.contains(key);
     final live = _liveTelemetry[key];
-    if (!isLocalPaired && live == null) return device;
+    final effectiveLastSeen = live?.lastSeenAt ?? device.lastSeenAt;
+    final staleHeartbeat =
+        effectiveLastSeen != null &&
+        currentTime.difference(effectiveLastSeen) >= DeviceModel.heartbeatTtl;
+
+    if (!isLocalPaired && live == null && !staleHeartbeat) return device;
 
     final nextBattery = live?.battery ?? device.battery;
     final nextReportedBattery = live?.battery ?? device.reportedBattery;
-    final nextStatus = live?.online == null
-        ? device.status
-        : (live!.online == false
-              ? DeviceStatus.offline
-              : (nextBattery <= 20
-                    ? DeviceStatus.warning
-                    : DeviceStatus.online));
+    final DeviceStatus nextStatus;
+    if (staleHeartbeat || live?.online == false) {
+      nextStatus = DeviceStatus.offline;
+    } else if (live?.online == true) {
+      nextStatus = nextBattery <= 20
+          ? DeviceStatus.warning
+          : DeviceStatus.online;
+    } else {
+      nextStatus = device.status;
+    }
     return device.copyWith(
       battery: nextBattery,
       reportedBattery: nextReportedBattery,
       status: nextStatus,
+      signal: nextStatus == DeviceStatus.offline ? 'Mất tín hiệu' : device.signal,
       wifiRssi: live?.wifiRssi ?? device.wifiRssi,
-      lastSeenAt: live?.lastSeenAt ?? device.lastSeenAt,
+      lastSeenAt: effectiveLastSeen,
       paired: (device.paired ?? false) || isLocalPaired || (live?.paired ?? false),
     );
+  }
+
+  /// Kiểm tra định kỳ trạng thái sống (TTL 2 phút) & hoạt động (24 giờ) của các nút bấm,
+  /// cập nhật sang offline nếu quá hạn nhịp tim và đồng bộ cảnh báo sang NotificationProvider.
+  bool evaluateDevicesLiveness({DateTime? now}) {
+    final checkTime = now ?? DateTime.now();
+    bool changed = false;
+    final nextList = <DeviceModel>[];
+    for (final current in _devices) {
+      final evaluated = _applyLocalTelemetry(current, now: checkTime);
+      if (evaluated.status != current.status ||
+          evaluated.signal != current.signal ||
+          evaluated.battery != current.battery ||
+          evaluated.lastSeenAt != current.lastSeenAt) {
+        changed = true;
+      }
+      nextList.add(evaluated);
+    }
+    if (changed) {
+      _devices = nextList;
+      if (!_disposed) notifyListeners();
+    }
+    onDevicesHealthChanged?.call(List.unmodifiable(_devices));
+    return changed;
   }
 
   /// Đánh dấu một nút vừa hoàn tất ghép nối BLE / Wi-Fi hoặc gửi telemetry sống.
@@ -147,9 +188,11 @@ class DeviceProvider extends ChangeNotifier {
       final base = device ?? _devices[index];
       _devices[index] = _applyLocalTelemetry(base);
       if (!_disposed) notifyListeners();
+      onDevicesHealthChanged?.call(List.unmodifiable(_devices));
     } else if (device != null) {
       _devices = [_applyLocalTelemetry(device), ..._devices];
       if (!_disposed) notifyListeners();
+      onDevicesHealthChanged?.call(List.unmodifiable(_devices));
     }
   }
 
@@ -183,6 +226,7 @@ class DeviceProvider extends ChangeNotifier {
       );
       _devices = fetched.map(_applyLocalTelemetry).toList();
       _errorMessage = null;
+      onDevicesHealthChanged?.call(List.unmodifiable(_devices));
       // Refresh stock lazily in background for customer buttons with products so UI renders immediately
       if (includeCustomerUsage) {
         final withProducts = _devices
@@ -222,6 +266,7 @@ class DeviceProvider extends ChangeNotifier {
     await forgetPairedDeviceId(deviceId);
     _devices.removeWhere((d) => d.id == deviceId);
     notifyListeners();
+    onDevicesHealthChanged?.call(List.unmodifiable(_devices));
   }
 
   /// Dọn hàng loạt các nút test/nhiễu (từng nút gọi API unclaim/delete độc lập, báo kết quả tổng hợp)
@@ -258,6 +303,7 @@ class DeviceProvider extends ChangeNotifier {
     if (removedIds.isNotEmpty) {
       _devices.removeWhere((d) => removedIds.contains(d.id));
       if (!_disposed) notifyListeners();
+      onDevicesHealthChanged?.call(List.unmodifiable(_devices));
     }
     return (removed: removed, failed: failed, lastError: lastError);
   }
@@ -405,12 +451,24 @@ class DeviceProvider extends ChangeNotifier {
     return res;
   }
 
-  /// Đăng ký lắng nghe sự kiện thiết bị realtime qua Socket.IO
+  /// Đăng ký lắng nghe sự kiện thiết bị realtime qua Socket.IO & bộ canh gác hoạt động (Watchdog 30s)
   void startLiveUpdates() {
     if (_deviceEventsSub != null) return;
     _sessionEndSub = OrderUpdates.sessionEnds.listen((_) => reset());
+    final isTestBinding = WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    if (!isTestBinding) {
+      _watchdogTimer?.cancel();
+      _watchdogTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+        if (!_disposed && _devices.isNotEmpty) {
+          evaluateDevicesLiveness();
+        }
+      });
+    }
     _deviceEventsSub = SocketService.instance.deviceEvents.listen((evt) {
       final payload = evt.payload;
+      if (evt.name == 'DEVICE_FAULT_ALERT') {
+        onDeviceFaultAlert?.call(payload);
+      }
       final rawId = (payload['deviceId'] ?? payload['id'])?.toString().trim();
       if (rawId != null && rawId.isNotEmpty) {
         const liveEvents = {
@@ -460,6 +518,7 @@ class DeviceProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _watchdogTimer?.cancel();
     _refreshDebounce?.cancel();
     _deviceEventsSub?.cancel();
     _sessionEndSub?.cancel();
