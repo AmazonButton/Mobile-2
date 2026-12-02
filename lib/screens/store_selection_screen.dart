@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/address_provider.dart';
 import '../services/api_client.dart';
 import '../services/devices_api_service.dart';
 import '../services/stores_api_service.dart';
@@ -110,10 +113,42 @@ class _StoreSelectionScreenState extends State<StoreSelectionScreen> {
         return 10;
       }
 
+      double? haversineKm(double lat1, double lng1, double lat2, double lng2) {
+        if ((lat1 == 0 && lng1 == 0) || (lat2 == 0 && lng2 == 0)) return null;
+        const r = 6371.0;
+        final dLat = (lat2 - lat1) * math.pi / 180.0;
+        final dLng = (lng2 - lng1) * math.pi / 180.0;
+        final a =
+            math.sin(dLat / 2) * math.sin(dLat / 2) +
+            math.cos(lat1 * math.pi / 180.0) *
+                math.cos(lat2 * math.pi / 180.0) *
+                math.sin(dLng / 2) *
+                math.sin(dLng / 2);
+        return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+      }
+
+      final addr = context.read<AddressProvider?>()?.selectedAddress;
+      final aLat = addr?.latitude;
+      final aLng = addr?.longitude;
+      final hasAddrCoords =
+          aLat != null && aLng != null && (aLat != 0 || aLng != 0);
+
       final stores = (results[1] as List)
           .whereType<Map>()
           .where((s) => s['status'] == 'ACTIVE' && !isTestStore(s))
-          .map((s) => Map<String, dynamic>.from(s))
+          .map((s) {
+            final copy = Map<String, dynamic>.from(s);
+            if (hasAddrCoords) {
+              final sLat = double.tryParse((copy['latitude'] ?? '').toString());
+              final sLng = double.tryParse((copy['longitude'] ?? '').toString());
+              if (sLat == null || sLng == null) return null;
+              final km = haversineKm(aLat, aLng, sLat, sLng);
+              if (km == null || km > 5.0) return null;
+              copy['distanceKm'] = km;
+            }
+            return copy;
+          })
+          .whereType<Map<String, dynamic>>()
           .toList()
         ..sort((a, b) => storePriority(a).compareTo(storePriority(b)));
       setState(() {

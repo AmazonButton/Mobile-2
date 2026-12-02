@@ -84,38 +84,123 @@ class _SystemStaffReturnsScreenState extends State<SystemStaffReturnsScreen> {
     final noteCtrl = TextEditingController(
       text: 'Ngoại quan bình thường, đã nhận lại thiết bị về kho.',
     );
+    String condition = 'GOOD';
+    int deductionPercent = 0;
+    bool autoPayout = true;
     bool? ok;
     String noteText = '';
     try {
       ok = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text('Xác nhận nhận nút ${row['deviceId'] ?? row['returnCode']}', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Phiếu: ${row['returnCode']} • HĐ: ${row['rentalCode'] ?? '#${row['rentalId']}'}', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-              const SizedBox(height: 10),
-              TextField(
-                controller: noteCtrl,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Ghi chú kiểm tra nút',
-                  border: OutlineInputBorder(),
-                ),
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialog) => AlertDialog(
+            title: Text(
+              'Kiểm định & thu hồi ${row['deviceId'] ?? row['returnCode']}',
+              style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Phiếu: ${row['returnCode']} • HĐ: ${row['rentalCode'] ?? '#${row['rentalId']}'}',
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: condition,
+                    decoration: const InputDecoration(
+                      labelText: 'Tình trạng thiết bị',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'GOOD',
+                        child: Text('Nguyên vẹn (GOOD) · Khấu trừ 0%'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'MINOR_DAMAGE',
+                        child: Text('Hư hỏng nhẹ (MINOR_DAMAGE) · Khấu trừ 30%'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'SEVERE_DAMAGE',
+                        child: Text('Hư hỏng nặng (SEVERE_DAMAGE) · 70%–100%'),
+                      ),
+                    ],
+                    onChanged: (v) {
+                      if (v == null) return;
+                      setDialog(() {
+                        condition = v;
+                        if (v == 'GOOD') {
+                          deductionPercent = 0;
+                        } else if (v == 'MINOR_DAMAGE') {
+                          deductionPercent = 30;
+                        } else {
+                          deductionPercent = 100;
+                        }
+                      });
+                    },
+                  ),
+                  if (condition == 'SEVERE_DAMAGE') ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'Mức khấu trừ cọc: $deductionPercent%',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    Slider(
+                      value: deductionPercent.toDouble().clamp(70, 100),
+                      min: 70,
+                      max: 100,
+                      divisions: 6,
+                      label: '$deductionPercent%',
+                      onChanged: (val) =>
+                          setDialog(() => deductionPercent = val.round()),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: noteCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Ghi chú kiểm định thiết bị',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text(
+                      'Tự động hoàn cọc (PayOS Payout)',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: const Text(
+                      'Đẩy thẳng sang PENDING_PAYOUT (hoặc REFUNDED nếu khấu trừ 100%).',
+                      style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                    ),
+                    value: autoPayout,
+                    onChanged: (v) => setDialog(() => autoPayout = v),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
-              const Text(
-                'Lưu ý: Yêu cầu hoàn cọc sau khi nhận kho sẽ chuyển PENDING_APPROVAL để Admin phê duyệt tài chính.',
-                style: TextStyle(fontSize: 11.5, color: Color(0xFFB45309)),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Hủy'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Xác nhận thu hồi'),
               ),
             ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Xác nhận')),
-          ],
         ),
       );
       noteText = noteCtrl.text.trim();
@@ -126,9 +211,12 @@ class _SystemStaffReturnsScreenState extends State<SystemStaffReturnsScreen> {
     try {
       final res = await _api.confirmReturnReceipt(
         returnId,
+        condition: condition,
+        deductionPercent: deductionPercent,
         inspectionNote: noteText,
+        autoPayout: autoPayout,
       );
-      _snack(res['message']?.toString() ?? 'Đã xác nhận tiếp nhận nút trả kho!');
+      _snack(res['message']?.toString() ?? 'Đã thu hồi nút & xử lý hoàn cọc!');
       _load();
     } catch (e) {
       _snack(e is ApiException ? e.message : 'Xác nhận thất bại.', error: true);

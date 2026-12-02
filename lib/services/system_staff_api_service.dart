@@ -481,13 +481,19 @@ class SystemStaffApiService {
 
   Future<Map<String, dynamic>> confirmReturnReceipt(
     String returnId, {
+    String condition = 'GOOD',
+    int? deductionPercent,
     String? inspectionNote,
+    bool autoPayout = true,
   }) async => _asMap(
     await _client.post(
       ApiConfig.rentalReturnConfirmReceipt(Uri.encodeComponent(returnId)),
       body: {
+        'condition': condition,
+        'deductionPercent': ?deductionPercent,
         if (inspectionNote != null && inspectionNote.trim().isNotEmpty)
           'inspectionNote': inspectionNote.trim(),
+        'autoPayout': autoPayout,
       },
     ),
   );

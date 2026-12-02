@@ -247,6 +247,43 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
       _showToast('Không tìm thấy thiết bị để gửi bảo hành');
       return;
     }
+    final userProv = context.read<UserProvider?>();
+    final canCreateWarrantyTicket =
+        userProv != null && !userProv.isCustomer;
+    if (!canCreateWarrantyTicket) {
+      final goRecall = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Text(
+            'Bảo hành & thu hồi nút',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          ),
+          content: const Text(
+            'Để bảo hành hoặc thu hồi nút lỗi về kho, vui lòng gửi yêu cầu trả/thu hồi nút. Nhân viên kỹ thuật sẽ đến kiểm định tình trạng thiết bị và tự động hoàn cọc hoặc hỗ trợ đổi mới 1-1.',
+            style: TextStyle(fontSize: 13.5, height: 1.45, color: Color(0xFF334155)),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Đóng'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Gửi yêu cầu thu hồi nút'),
+            ),
+          ],
+        ),
+      );
+      if (goRecall == true && mounted) {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const CustomerButtonsScreen(initialTab: 1),
+          ),
+        );
+      }
+      return;
+    }
     String issueType = 'BUTTON_STUCK';
     final descCtrl = TextEditingController();
     bool submitting = false;
@@ -331,8 +368,9 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                       try {
                         await SystemStaffApiService().createWarrantyTicket({
                           'deviceId': id,
-                          'issueType': issueType,
-                          'description': desc,
+                          'faultGroup': 'GROUP_A',
+                          'faultCode': issueType,
+                          'inspectionNote': desc,
                         });
                         if (ctx.mounted) Navigator.pop(ctx, true);
                       } catch (e) {
