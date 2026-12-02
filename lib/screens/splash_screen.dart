@@ -1,5 +1,10 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:provider/provider.dart';
+import '../providers/address_provider.dart';
+import '../providers/device_provider.dart';
+import '../providers/order_provider.dart';
+import '../providers/user_provider.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/sample_a.dart';
 import 'package:flutter/material.dart';
@@ -44,10 +49,35 @@ class _SplashScreenState extends State<SplashScreen>
     // Pre-check auth in parallel while splash animation plays
     _authCheckFuture = _preloadAuth();
 
-    // Snappy logo glide (~760ms, strong ease-out)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !ApiClient().isAuthenticated) return;
+      final userProv = context.read<UserProvider?>();
+      unawaited(userProv?.loadProfile() ?? Future.value());
+      final isStaff = userProv?.isSystemStaff ?? false;
+      final isAdmin = userProv?.isAdmin ?? false;
+      final isCustomer = userProv?.isCustomer ?? true;
+      if (!isStaff && !isAdmin) {
+        unawaited(
+          context.read<DeviceProvider?>()?.loadDevices(
+                includeCustomerUsage: isCustomer,
+              ) ??
+              Future.value(),
+        );
+      }
+      if (!isStaff) {
+        unawaited(context.read<OrderProvider?>()?.loadOrders() ?? Future.value());
+      }
+      if (isCustomer) {
+        unawaited(
+          context.read<AddressProvider?>()?.loadAddresses() ?? Future.value(),
+        );
+      }
+    });
+
+    // Snappy logo glide (~420ms, strong ease-out)
     _glideController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 760),
+      duration: const Duration(milliseconds: 420),
     );
 
     // Subtle Wi-Fi wave pulse + gentle float while logo glides (respects reduced motion)
@@ -59,7 +89,7 @@ class _SplashScreenState extends State<SplashScreen>
     // Wordmark & tagline fade in cleanly while staying completely still
     _fadeController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 320),
+      duration: const Duration(milliseconds: 220),
     );
 
     _fadeAnimation = CurvedAnimation(
@@ -71,7 +101,7 @@ class _SplashScreenState extends State<SplashScreen>
     _glideController.forward().then((_) {
       if (!mounted) return;
       _navTimer?.cancel();
-      _navTimer = Timer(const Duration(milliseconds: 140), _navigateNext);
+      _navTimer = Timer(const Duration(milliseconds: 50), _navigateNext);
     });
   }
 
@@ -124,7 +154,7 @@ class _SplashScreenState extends State<SplashScreen>
             ),
           );
         },
-        transitionDuration: const Duration(milliseconds: 260),
+        transitionDuration: const Duration(milliseconds: 180),
       ),
     );
   }

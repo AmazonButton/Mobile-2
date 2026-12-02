@@ -17,7 +17,7 @@ class SignupTopStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (currentStep == 0) {
+    if (currentStep <= 2) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
@@ -31,6 +31,16 @@ class SignupTopStepper extends StatelessWidget {
               ),
               onPressed: onBack,
             ),
+            if (currentStep == 1)
+              const Text(
+                'Đăng ký tài khoản',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: SignupTheme.figmaDark,
+                  fontFamily: SignupTheme.fontFamily,
+                ),
+              ),
             IconButton(
               icon: const Icon(
                 LucideIcons.helpCircle,

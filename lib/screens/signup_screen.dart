@@ -22,6 +22,7 @@ class SignUpScreen extends StatefulWidget {
   final PhoneAuthService? phoneAuthService;
   final AuthApiService? authApiService;
   final String initialPhone;
+  final bool pairAfterRegister;
 
   const SignUpScreen({
     super.key,
@@ -29,6 +30,7 @@ class SignUpScreen extends StatefulWidget {
     this.phoneAuthService,
     this.authApiService,
     this.initialPhone = '',
+    this.pairAfterRegister = false,
   });
 
   @override
@@ -144,28 +146,39 @@ class _SignUpScreenState extends State<SignUpScreen> {
       final data = activeRes['data'] ?? activeRes;
       final user = data is Map ? (data['user'] ?? activeRes['user']) : null;
 
-      context.read<DeviceProvider?>()?.reset();
-      context.read<OrderProvider?>()?.reset();
-      context.read<AddressProvider?>()?.reset();
-      await context.read<NotificationProvider?>()?.clearAll();
-      if (!mounted) return;
+      final deviceProv = context.read<DeviceProvider?>();
+      final orderProv = context.read<OrderProvider?>();
+      final addrProv = context.read<AddressProvider?>();
+      final userProv = context.read<UserProvider?>();
+      deviceProv?.reset();
+      orderProv?.reset();
+      addrProv?.reset();
+      unawaited(context.read<NotificationProvider?>()?.clearAll() ?? Future.value());
       if (user is Map<String, dynamic>) {
-        context.read<UserProvider?>()?.applyLoginUser(user);
+        userProv?.applyLoginUser(user);
       } else if (user is Map) {
-        context.read<UserProvider?>()?.applyLoginUser(
+        userProv?.applyLoginUser(
           Map<String, dynamic>.from(user),
         );
       } else {
-        unawaited(context.read<UserProvider?>()?.loadProfile() ?? Future.value());
+        unawaited(userProv?.loadProfile() ?? Future.value());
       }
       unawaited(NotificationService().syncTokenWithBackend());
+      // Nạp trước dữ liệu song song ngay khi đăng ký xong để vào thẳng Trang chủ mượt tức thì
+      unawaited(deviceProv?.loadDevices() ?? Future.value());
+      unawaited(orderProv?.loadOrders() ?? Future.value());
+      unawaited(addrProv?.loadAddresses() ?? Future.value());
 
       setState(() {
         _confirmedFullName = fullName;
         _confirmedEmail = email;
         _registered = true;
       });
-      _goToStep(3);
+      if (widget.pairAfterRegister) {
+        _goToStep(3);
+      } else {
+        _finishAndGoToApp();
+      }
     } catch (error) {
       if (!mounted) return;
       final msg = error is ApiException

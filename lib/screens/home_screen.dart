@@ -1974,61 +1974,78 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _homeScrollController.addListener(_onHomeScroll);
     _userService.addListener(_onProfileChanged);
 
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       UserProvider? userProv;
       try {
         userProv = Provider.of<UserProvider>(context, listen: false);
-        await userProv.loadProfile();
       } catch (_) {}
-      if (!mounted) return;
-      final isStaff = userProv?.isSystemStaff ?? false;
-      final isAdmin = userProv?.isAdmin ?? false;
-      final isStoreOwner = userProv?.isStoreOwner ?? false;
-      final isCustomer = userProv?.isCustomer ?? true;
 
-      if (isStaff || isAdmin) {
-        _loadFleetStats();
+      void triggerRoleLoaders(UserProvider? up) {
+        if (!mounted) return;
+        final isStaff = up?.isSystemStaff ?? false;
+        final isAdmin = up?.isAdmin ?? false;
+        final isStoreOwner = up?.isStoreOwner ?? false;
+        final isCustomer = up?.isCustomer ?? true;
+
+        if (isStaff || isAdmin) {
+          _loadFleetStats();
+        }
+        if (isAdmin) {
+          _loadAdminStoreCount();
+        }
+        if (isStoreOwner) {
+          _loadStoreWallet();
+        }
+        if (!isStaff && !isAdmin) {
+          try {
+            Provider.of<DeviceProvider>(
+              context,
+              listen: false,
+            ).loadDevices(includeCustomerUsage: isCustomer);
+          } catch (_) {}
+        }
+        if (!isStaff) {
+          try {
+            final orderProv = Provider.of<OrderProvider>(context, listen: false);
+            if (!orderProv.isLoading) {
+              orderProv.loadOrders().then((_) {
+                try {
+                  if (mounted) {
+                    Provider.of<NotificationProvider>(
+                      context,
+                      listen: false,
+                    ).syncOrders(orderProv.orders);
+                  }
+                } catch (_) {}
+              });
+            }
+          } catch (_) {}
+        }
+        if (isCustomer) {
+          try {
+            Provider.of<AddressProvider>(context, listen: false).loadAddresses();
+          } catch (_) {}
+        }
       }
-      if (isAdmin) {
-        _loadAdminStoreCount();
-      }
-      if (isStoreOwner) {
-        _loadStoreWallet();
-      }
-      if (!isStaff && !isAdmin) {
-        try {
-          Provider.of<DeviceProvider>(
-            context,
-            listen: false,
-          ).loadDevices(includeCustomerUsage: isCustomer);
-        } catch (_) {}
-      }
-      if (!isStaff) {
-        try {
-          final orderProv = Provider.of<OrderProvider>(context, listen: false);
-          orderProv.loadOrders().then((_) {
-            try {
-              if (mounted) {
-                Provider.of<NotificationProvider>(
-                  context,
-                  listen: false,
-                ).syncOrders(orderProv.orders);
-              }
-            } catch (_) {}
-          });
-        } catch (_) {}
-      }
-      if (isCustomer) {
-        try {
-          Provider.of<AddressProvider>(context, listen: false).loadAddresses();
-        } catch (_) {}
-      }
+
+      final initialRole = userProv?.role;
+      // Bắn song song tất cả các API của Trang chủ ngay lập tức thay vì chờ tuần tự /auth/me
+      triggerRoleLoaders(userProv);
       try {
         Provider.of<NotificationProvider>(
           context,
           listen: false,
         ).refreshFromServer();
       } catch (_) {}
+
+      if (userProv != null) {
+        userProv.loadProfile().then((_) {
+          if (mounted && userProv!.role != initialRole) {
+            triggerRoleLoaders(userProv);
+          }
+        }).catchError((_) {});
+      }
     });
 
     _toastController = AnimationController(

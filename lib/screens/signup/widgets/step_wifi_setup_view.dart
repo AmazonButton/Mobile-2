@@ -42,6 +42,9 @@ class StepWifiSetupView extends StatefulWidget {
 class StepWifiSetupViewState extends State<StepWifiSetupView> {
   int _step4SubPhase = 0; // 0: Select/Enter WiFi, 1: Password, 2: Real 3-stage provisioning
   String? _detectedSsid;
+  bool _isScanningNearby = false;
+  final List<String> _scannedNearbySsids = [];
+  BluetoothDevice? _resolvedBleDevice;
   final TextEditingController _ssidController = TextEditingController();
   final TextEditingController _wifiPasswordController = TextEditingController();
   final FocusNode _ssidFocusNode = FocusNode();
@@ -52,9 +55,48 @@ class StepWifiSetupViewState extends State<StepWifiSetupView> {
   @override
   void initState() {
     super.initState();
+    _resolvedBleDevice = widget.bleDevice;
     _ssidController.addListener(() => setState(() {}));
     _wifiPasswordController.addListener(() => setState(() {}));
     _detectCurrentWifi();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _scanNearbyBleWifi(rescan: false);
+    });
+  }
+
+  bool get _isWidgetTest =>
+      WidgetsBinding.instance.runtimeType.toString().contains('Test');
+
+  Future<void> _scanNearbyBleWifi({required bool rescan}) async {
+    if (kIsWeb || _isScanningNearby || (_isWidgetTest && !rescan)) return;
+    setState(() => _isScanningNearby = true);
+    try {
+      var target = _resolvedBleDevice ?? widget.bleDevice;
+      target ??= await BleGattWifiHelper.findNearbyButton(
+        preferredDeviceId: widget.deviceId,
+      );
+      if (target != null) {
+        _resolvedBleDevice = target;
+        final list = await BleGattWifiHelper.scanWifiNetworks(
+          target,
+          rescan: rescan,
+        );
+        if (mounted && list.isNotEmpty) {
+          setState(() {
+            _scannedNearbySsids
+              ..clear()
+              ..addAll(list);
+            if (_ssidController.text.trim().isEmpty) {
+              final first24 = list.where((s) => !_looksLike5Ghz(s)).firstOrNull;
+              if (first24 != null) _ssidController.text = first24;
+            }
+          });
+        }
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _isScanningNearby = false);
+    }
   }
 
   @override
@@ -201,11 +243,12 @@ class StepWifiSetupViewState extends State<StepWifiSetupView> {
 
     try {
       // Stage 0 -> 1: Gửi SSID & password thật qua BLE GATT FFF2 hoặc Backend API
+      final activeBle = _resolvedBleDevice ?? widget.bleDevice;
       if (kIsWeb) {
         await sendWebBleWifi(widget.deviceId, ssid, password);
-      } else if (widget.bleDevice != null) {
+      } else if (activeBle != null) {
         final wrote = await BleGattWifiHelper.writeWifiAndAwaitAck(
-          widget.bleDevice!,
+          activeBle,
           ssid,
           password,
         );
@@ -364,7 +407,58 @@ class StepWifiSetupViewState extends State<StepWifiSetupView> {
                 setState(() => _ssidController.text = _detectedSsid!);
               },
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
+          ],
+
+          if (_scannedNearbySsids.isNotEmpty) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Mạng Wi-Fi xung quanh',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: SignupTheme.figmaDark,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: _isScanningNearby
+                      ? null
+                      : () => _scanNearbyBleWifi(rescan: true),
+                  icon: const Icon(LucideIcons.refreshCw, size: 14),
+                  label: Text(_isScanningNearby ? 'Đang quét...' : 'Quét lại'),
+                ),
+              ],
+            ),
+            for (final ssid in _scannedNearbySsids.where(
+              (s) => s != _detectedSsid,
+            )) ...[
+              _buildWifiItem(
+                ssid: ssid,
+                desc: _looksLike5Ghz(ssid)
+                    ? '5GHz · Không được hỗ trợ'
+                    : '2.4GHz · Mạng xung quanh',
+                isSelected: !_looksLike5Ghz(ssid) && currentSsid == ssid,
+                isSupported: !_looksLike5Ghz(ssid),
+                onTap: () {
+                  if (_looksLike5Ghz(ssid)) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Nút bấm chỉ hỗ trợ Wi-Fi băng tần 2.4GHz!',
+                        ),
+                        backgroundColor: SignupTheme.figmaDanger,
+                      ),
+                    );
+                    return;
+                  }
+                  setState(() => _ssidController.text = ssid);
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+            const SizedBox(height: 6),
           ],
 
           const Text(

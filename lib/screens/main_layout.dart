@@ -96,13 +96,11 @@ class _MainLayoutState extends State<MainLayout> {
     }
     _lastRoleKey = roleKey;
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !isAdmin && !isStoreOwner && !isSystemStaff) {
-        _tour.accountChanged(account);
-      } else if (mounted) {
-        _tour.dismiss();
-      }
-    });
+    if (isAdmin || isStoreOwner || isSystemStaff) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _tour.dismiss();
+      });
+    }
 
     final screens = isSystemStaff
         ? [

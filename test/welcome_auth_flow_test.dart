@@ -3,8 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_order_button/screens/welcome_screen.dart';
 import 'package:smart_order_button/screens/login_screen.dart';
 import 'package:smart_order_button/screens/signup_screen.dart';
-import 'package:smart_order_button/widgets/auth_guide.dart';
-import 'package:smart_order_button/widgets/phone_login_bottom_sheet.dart';
 
 void main() {
   testWidgets('Welcome branches to registration directly and returns once', (
@@ -15,7 +13,9 @@ void main() {
     await tester.tap(find.text('Bắt đầu'));
     await tester.pumpAndSettle();
     expect(find.byType(SignUpScreen), findsOneWidget);
-    expect(find.text('Bước 1/5'), findsOneWidget);
+    expect(find.text('Đăng ký tài khoản'), findsOneWidget);
+    expect(find.text('Tạo tài khoản mới'), findsOneWidget);
+    expect(find.text('CÀI ĐẶT THIẾT BỊ'), findsNothing);
     expect(find.text('Bắt đầu'), findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -88,19 +88,16 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.byType(AuthGuide), findsOneWidget);
       await tester.ensureVisible(find.text('Tôi đã có tài khoản rồi'));
       await tester.tap(find.text('Tôi đã có tài khoản rồi'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.text('Đăng nhập bằng số điện thoại / OTP'),
-      );
-      await tester.tap(find.text('Đăng nhập bằng số điện thoại / OTP'));
+      await tester.ensureVisible(find.text('Đăng nhập bằng email'));
+      await tester.tap(find.text('Đăng nhập bằng email'));
       await tester.pumpAndSettle();
       tester.view.viewInsets = const FakeViewPadding(bottom: 260);
       addTearDown(tester.view.resetViewInsets);
       await tester.pumpAndSettle();
-      expect(find.byType(PhoneLoginBottomSheet), findsOneWidget);
+      expect(find.byKey(const ValueKey('loginIdentifier')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },

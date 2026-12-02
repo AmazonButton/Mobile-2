@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/device_model.dart';
 import '../../providers/device_provider.dart';
 import '../../services/api_client.dart';
+import '../../services/ble_gatt_wifi_helper.dart';
 import '../../services/ble_pairing_bridge.dart';
 import '../../services/devices_api_service.dart';
 import '../sample_a.dart';
@@ -82,6 +83,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
   Map<String, dynamic>? _lookupData;
   DeviceModel? _claimedDevice;
   BluetoothDevice? _connectedBleDevice;
+  final List<String> _scannedWifiNetworks = [];
 
   // Danh sách thiết bị BLE thật phát hiện trên Android/iOS
   final List<Map<String, dynamic>> _nativeBleDevices = [];
@@ -242,7 +244,8 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
         await _saveDraftCode(foundId);
         await _verifyCodeOnServer(foundId, viaBle: true);
       } else {
-        // Android / iOS: Quét BLE thật qua FlutterBluePlus
+        // Android / iOS: Xin quyền BLE + Location trước khi quét BLE thật qua FlutterBluePlus
+        await BleGattWifiHelper.ensureWirelessPermissions();
         final supported = await FlutterBluePlus.isSupported;
         if (!supported) {
           throw StateError('Thiết bị này không hỗ trợ Bluetooth Low Energy (BLE).');
@@ -330,12 +333,14 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
 
       var realCode = fallbackName;
       final services = await bleDevice.discoverServices();
+      final discoveredWifi = <String>[];
       for (final s in services) {
         if (s.uuid.toString().toLowerCase().contains('fff0')) {
           for (final c in s.characteristics) {
-            if (c.uuid.toString().toLowerCase().contains('fff1')) {
+            final charUuid = c.uuid.toString().toLowerCase();
+            if (charUuid.contains('fff1')) {
               final bytes = await c.read();
-              final text = utf8.decode(bytes).trim();
+              final text = utf8.decode(bytes, allowMalformed: true).trim();
               if (text.isNotEmpty) {
                 try {
                   final decoded = json.decode(text);
@@ -360,9 +365,22 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                   realCode = text;
                 }
               }
+            } else if (charUuid.contains('fff4')) {
+              try {
+                final wifiBytes = await c.read();
+                final wifiText = utf8.decode(wifiBytes, allowMalformed: true).trim();
+                discoveredWifi.addAll(
+                  BleGattWifiHelper.parseWifiScanPayload(wifiText),
+                );
+              } catch (_) {}
             }
           }
         }
+      }
+      if (discoveredWifi.isNotEmpty) {
+        _scannedWifiNetworks
+          ..clear()
+          ..addAll(discoveredWifi);
       }
 
       _code.text = realCode;
@@ -523,7 +541,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
     }
   }
 
-  /// Bước 2A: Mở bảng nạp Wi-Fi 2.4GHz qua BLE thật (GATT FFF2)
+  /// Bước 2A: Mở bảng nạp Wi-Fi 2.4GHz qua BLE thật (GATT FFF2 + quét mạng FFF4)
   Future<void> _openWifiProvisioning() async {
     final id = _identifiedDeviceId ?? _code.text.trim();
     await WifiProvisioningSheet.show(
@@ -531,6 +549,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
       initialSsid: _configuredSsid ?? '',
       deviceId: id,
       bleDevice: _connectedBleDevice,
+      initialNetworks: List<String>.unmodifiable(_scannedWifiNetworks),
       onConnected: (newSsid) {
         if (!mounted) return;
         unawaited(

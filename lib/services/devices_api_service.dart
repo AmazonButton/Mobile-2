@@ -9,22 +9,53 @@ import '../models/customer_button_contract.dart';
 class DevicesApiService {
   static final DevicesApiService _instance = DevicesApiService._internal();
   factory DevicesApiService() => _instance;
-  DevicesApiService._internal();
+  DevicesApiService._internal() {
+    _client.tokenChanges.listen((_) => invalidateUsageCache());
+  }
 
   final ApiClient _client = ApiClient();
+  Map<String, CustomerButtonContract>? _cachedUsage;
+  DateTime? _cachedUsageAt;
+  Future<Map<String, CustomerButtonContract>>? _inFlightUsage;
+  static const Duration _usageTtl = Duration(seconds: 15);
 
-  Future<Map<String, CustomerButtonContract>> _usageByButton() async {
-    try {
-      final contracts = await CustomerButtonsApiService().getMyButtons();
-      return {
-        for (final contract in contracts)
-          for (final button in contract.buttons) button.id: contract,
-      };
-    } catch (_) {
-      // Older servers and non-customer accounts may not expose custody data.
-      // The order endpoint remains authoritative when this lookup is unavailable.
-      return {};
+  void invalidateUsageCache() {
+    _cachedUsage = null;
+    _cachedUsageAt = null;
+    _inFlightUsage = null;
+  }
+
+  Future<Map<String, CustomerButtonContract>> _usageByButton({
+    bool forceRefresh = false,
+  }) {
+    final now = DateTime.now();
+    if (!forceRefresh &&
+        _cachedUsage != null &&
+        _cachedUsageAt != null &&
+        now.difference(_cachedUsageAt!) < _usageTtl) {
+      return Future.value(_cachedUsage!);
     }
+    if (!forceRefresh && _inFlightUsage != null) {
+      return _inFlightUsage!;
+    }
+    final future = () async {
+      try {
+        final contracts = await CustomerButtonsApiService().getMyButtons();
+        final map = <String, CustomerButtonContract>{
+          for (final contract in contracts)
+            for (final button in contract.buttons) button.id: contract,
+        };
+        _cachedUsage = map;
+        _cachedUsageAt = DateTime.now();
+        return map;
+      } catch (_) {
+        return <String, CustomerButtonContract>{};
+      } finally {
+        _inFlightUsage = null;
+      }
+    }();
+    _inFlightUsage = future;
+    return future;
   }
 
   Map<String, dynamic> _withUsage(
@@ -53,39 +84,54 @@ class DevicesApiService {
     if (status != null && status.isNotEmpty) query['status'] = status;
     if (search != null && search.isNotEmpty) query['search'] = search;
 
-    final data = await getAllApiPages(ApiConfig.devices, query: query);
-    {
-      final needsUsage =
-          includeCustomerUsage &&
-          data.any(
-            (item) =>
-                item['buttonId'] != null &&
-                (item['canOrder'] is! bool || item['rentalId'] == null),
-          );
-      final usage = needsUsage
-          ? await _usageByButton()
-          : <String, CustomerButtonContract>{};
-      final devices = data
-          .map((item) => DeviceModel.fromJson(_withUsage(item, usage)))
-          .toList();
-      if (!devices.any((device) => device.imageUrl == null)) return devices;
-      try {
-        final byId = await ProductsApiService()
-            .getProductMapCached()
-            .timeout(const Duration(seconds: 2), onTimeout: () => {});
-        return devices.map((device) {
-          final product = byId[device.productId];
-          if (device.imageUrl != null || product == null) return device;
-          final enriched = DeviceModel.fromJson({
-            'products': [
-              {'product': product},
-            ],
-          });
-          return device.copyWith(imageUrl: enriched.imageUrl);
-        }).toList();
-      } catch (_) {
-        return devices;
-      }
+    // Tải song song danh sách thiết bị và hợp đồng thuê bao thay vì xếp hàng tuần tự
+    final pagesFuture = getAllApiPages(ApiConfig.devices, query: query);
+    final usageFuture = includeCustomerUsage
+        ? _usageByButton()
+        : Future.value(const <String, CustomerButtonContract>{});
+
+    final data = await pagesFuture;
+    final needsUsage =
+        includeCustomerUsage &&
+        data.any(
+          (item) =>
+              item['buttonId'] != null &&
+              (item['canOrder'] is! bool || item['rentalId'] == null),
+        );
+    final usage = needsUsage
+        ? await usageFuture
+        : const <String, CustomerButtonContract>{};
+
+    final devices = data
+        .map((item) => DeviceModel.fromJson(_withUsage(item, usage)))
+        .toList();
+
+    // Chỉ bổ sung ảnh sản phẩm khi nút thực sự đã gán productId mà thiếu imageUrl
+    final needsProductImage = devices.any(
+      (device) =>
+          device.imageUrl == null &&
+          device.productId != null &&
+          device.productId!.trim().isNotEmpty,
+    );
+    if (!needsProductImage) return devices;
+
+    try {
+      final byId = await ProductsApiService()
+          .getProductMapCached()
+          .timeout(const Duration(milliseconds: 800), onTimeout: () => {});
+      if (byId.isEmpty) return devices;
+      return devices.map((device) {
+        final product = byId[device.productId];
+        if (device.imageUrl != null || product == null) return device;
+        final enriched = DeviceModel.fromJson({
+          'products': [
+            {'product': product},
+          ],
+        });
+        return device.copyWith(imageUrl: enriched.imageUrl);
+      }).toList();
+    } catch (_) {
+      return devices;
     }
   }
 
@@ -134,6 +180,7 @@ class DevicesApiService {
       ApiConfig.deviceBleClaim(id),
       body: body,
     );
+    invalidateUsageCache();
     return response['data'] ?? response;
   }
 
@@ -187,6 +234,7 @@ class DevicesApiService {
       ApiConfig.devicesConfigureByCode,
       body: payload,
     );
+    invalidateUsageCache();
     return response['data'] ?? response;
   }
 
@@ -285,6 +333,7 @@ class DevicesApiService {
     final response = await _client.post(
       ApiConfig.deviceUnclaim(Uri.encodeComponent(deviceId)),
     );
+    invalidateUsageCache();
     return response is Map<String, dynamic>
         ? response
         : <String, dynamic>{'data': response};
@@ -303,5 +352,6 @@ class DevicesApiService {
   /// Xóa thiết bị (chỉ dành cho Store Owner / System Staff / Admin)
   Future<void> deleteDevice(String deviceId) async {
     await _client.delete(ApiConfig.deviceDetail(Uri.encodeComponent(deviceId)));
+    invalidateUsageCache();
   }
 }

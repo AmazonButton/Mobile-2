@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -167,16 +168,20 @@ class _LoginScreenState extends State<LoginScreen> {
     return _isEmailValid && _isPasswordValid;
   }
 
-  Future<void> _resetSessionProviders() async {
+  void _resetSessionProviders() {
     if (!mounted) return;
     context.read<DeviceProvider?>()?.reset();
     context.read<OrderProvider?>()?.reset();
     context.read<AddressProvider?>()?.reset();
-    await context.read<NotificationProvider?>()?.clearAll();
+    unawaited(context.read<NotificationProvider?>()?.clearAll() ?? Future.value());
   }
 
   void _applyUserSession(dynamic user) {
     final profile = UserProfileService()..reset();
+    UserProvider? userProv;
+    if (mounted) {
+      userProv = context.read<UserProvider?>();
+    }
     if (user is Map) {
       if (user['fullName'] != null) {
         profile.updateName(user['fullName'].toString());
@@ -188,14 +193,29 @@ class _LoginScreenState extends State<LoginScreen> {
         profile.updatePhone(user['phone'].toString());
       }
       profile.updateAvatarUrl(user['avatarUrl']?.toString());
-      if (mounted) {
-        context
-            .read<UserProvider?>()
-            ?.applyLoginUser(Map<String, dynamic>.from(user));
-      }
+      userProv?.applyLoginUser(Map<String, dynamic>.from(user));
     }
     if (mounted) {
-      context.read<UserProvider?>()?.loadProfile();
+      unawaited(userProv?.loadProfile() ?? Future.value());
+      final isStaff = userProv?.isSystemStaff ?? false;
+      final isAdmin = userProv?.isAdmin ?? false;
+      final isCustomer = userProv?.isCustomer ?? true;
+      if (!isStaff && !isAdmin) {
+        unawaited(
+          context.read<DeviceProvider?>()?.loadDevices(
+                includeCustomerUsage: isCustomer,
+              ) ??
+              Future.value(),
+        );
+      }
+      if (!isStaff) {
+        unawaited(context.read<OrderProvider?>()?.loadOrders() ?? Future.value());
+      }
+      if (isCustomer) {
+        unawaited(
+          context.read<AddressProvider?>()?.loadAddresses() ?? Future.value(),
+        );
+      }
     }
   }
 
@@ -205,10 +225,6 @@ class _LoginScreenState extends State<LoginScreen> {
       _isLoading = true;
       _loginSuccess = true;
     });
-    if (!MediaQuery.disableAnimationsOf(context)) {
-      await Future<void>.delayed(const Duration(milliseconds: 220));
-    }
-    if (!mounted) return;
     FocusManager.instance.primaryFocus?.unfocus();
     ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
     Navigator.of(context).pushAndRemoveUntil(
@@ -236,10 +252,10 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted || response == null) return;
       final data = response['data'] ?? response;
       final user = data['user'] ?? response['user'];
-      await _resetSessionProviders();
+      _resetSessionProviders();
       if (!mounted) return;
       _applyUserSession(user);
-      NotificationService().syncTokenWithBackend();
+      unawaited(NotificationService().syncTokenWithBackend());
       await _navigateToDashboard();
     } catch (error) {
       if (mounted) {
@@ -271,7 +287,7 @@ class _LoginScreenState extends State<LoginScreen> {
       );
       final data = res['data'] ?? res;
       final user = data['user'] ?? data;
-      await _resetSessionProviders();
+      _resetSessionProviders();
       if (!mounted) return;
       _applyUserSession(user);
       if (mounted) {
@@ -279,8 +295,8 @@ class _LoginScreenState extends State<LoginScreen> {
           _isLoading = false;
           _activeDemoEmail = null;
         });
-        NotificationService().syncTokenWithBackend();
-        _navigateToDashboard();
+        unawaited(NotificationService().syncTokenWithBackend());
+        await _navigateToDashboard();
       }
     } on ApiException catch (e) {
       if (mounted) {
@@ -350,6 +366,8 @@ class _LoginScreenState extends State<LoginScreen> {
           surfaceTintColor: Colors.transparent,
           title: const Text(
             'Chào mừng trở lại',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -0.3),
           ),
           leading: BackButton(
@@ -401,12 +419,17 @@ class _LoginScreenState extends State<LoginScreen> {
                               fontSize: 13,
                             ),
                           ),
-                          Text(
-                            _step == 1 ? 'Tài khoản' : 'Xác thực mật khẩu',
-                            style: const TextStyle(
-                              color: primaryBlue,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12.5,
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              _step == 1 ? 'Tài khoản' : 'Xác thực mật khẩu',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: primaryBlue,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12.5,
+                              ),
                             ),
                           ),
                         ],
@@ -589,14 +612,9 @@ class _LoginScreenState extends State<LoginScreen> {
     TactilePress(
       scaleDown: 0.97,
       borderRadius: BorderRadius.circular(16),
-      child: OutlinedButton.icon(
+      child: OutlinedButton(
         key: const ValueKey('googleLogin'),
         onPressed: _isLoading ? null : _handleGoogleLogin,
-        icon: const Icon(Icons.account_circle_outlined, size: 20),
-        label: const Text(
-          'Tiếp tục với Google',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
         style: OutlinedButton.styleFrom(
           backgroundColor: Colors.white,
           foregroundColor: const Color(0xFF0F172A),
@@ -605,6 +623,21 @@ class _LoginScreenState extends State<LoginScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
+        ),
+        child: const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.account_circle_outlined, size: 20),
+            SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                'Tiếp tục với Google',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
         ),
       ),
     ),
@@ -619,36 +652,36 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          const Row(
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(LucideIcons.sparkles, size: 14, color: Color(0xFF0E6BA8)),
-                  SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      'Đăng nhập nhanh theo vai trò',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF1E293B),
-                      ),
-                    ),
+              Icon(LucideIcons.sparkles, size: 14, color: Color(0xFF0E6BA8)),
+              SizedBox(width: 6),
+              Expanded(
+                flex: 3,
+                child: Text(
+                  'Đăng nhập nhanh theo vai trò',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1E293B),
                   ),
-                ],
+                ),
               ),
-              Text(
-                'MK: Password123!',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF64748B),
+              SizedBox(width: 6),
+              Flexible(
+                flex: 2,
+                child: Text(
+                  'MK: Password123!',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF64748B),
+                  ),
                 ),
               ),
             ],

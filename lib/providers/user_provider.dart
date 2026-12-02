@@ -1,5 +1,8 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../services/auth_api_service.dart';
 import '../services/media_api_service.dart';
 import '../services/api_client.dart';
@@ -8,6 +11,7 @@ import '../services/stores_api_service.dart';
 import '../services/user_profile_service.dart';
 
 class UserProvider extends ChangeNotifier {
+  static const String _cachedMetaKey = 'sob_cached_user_meta_v1';
   final AuthApiService _authService;
   final UserProfileService _localProfile;
   final MediaApiService _media;
@@ -130,7 +134,66 @@ class UserProvider extends ChangeNotifier {
     final cp = user['customerProfile'];
     final cid = (user['customerId'] ?? (cp is Map ? cp['customerId'] : null))?.toString();
     SocketService.instance.subscribeCustomer(cid);
+    unawaited(_persistCachedMeta());
     notifyListeners();
+  }
+
+  Future<void> _persistCachedMeta() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _cachedMetaKey,
+        jsonEncode({
+          'accountId': accountId,
+          'role': _role,
+          'storeId': _storeId,
+          'storeName': _storeName,
+          'storeAddress': _storeAddress,
+          'emailVerified': _emailVerified,
+          'name': _localProfile.name,
+          'email': _localProfile.email,
+          'phone': _localProfile.phone,
+          'avatarUrl': _localProfile.avatarUrl,
+        }),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _restoreCachedMeta() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_cachedMetaKey);
+      if (raw == null || raw.isEmpty || accountId != null) return;
+      final map = jsonDecode(raw);
+      if (map is! Map) return;
+      accountId = map['accountId']?.toString();
+      final r = map['role']?.toString().trim().toUpperCase();
+      if (r != null && r.isNotEmpty) _role = r;
+      _storeId = map['storeId']?.toString();
+      _storeName = map['storeName']?.toString();
+      _storeAddress = map['storeAddress']?.toString();
+      _emailVerified = map['emailVerified'] == true;
+      if (map['name'] is String && (map['name'] as String).isNotEmpty) {
+        _localProfile.updateName(map['name'] as String);
+      }
+      if (map['email'] is String && (map['email'] as String).isNotEmpty) {
+        _localProfile.updateEmail(map['email'] as String);
+      }
+      if (map['phone'] is String && (map['phone'] as String).isNotEmpty) {
+        _localProfile.updatePhone(map['phone'] as String);
+      }
+      if (map['avatarUrl'] is String && (map['avatarUrl'] as String).isNotEmpty) {
+        _localProfile.updateAvatarUrl(map['avatarUrl'] as String);
+      }
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> _clearCachedMeta() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_cachedMetaKey);
+    } catch (_) {}
   }
 
   bool _isLoading = false;
@@ -143,7 +206,11 @@ class UserProvider extends ChangeNotifier {
     MediaApiService? mediaService,
   }) : _authService = authService ?? AuthApiService(),
        _localProfile = localProfile ?? UserProfileService(),
-       _media = mediaService ?? MediaApiService();
+       _media = mediaService ?? MediaApiService() {
+    if (ApiClient().isAuthenticated) {
+      unawaited(_restoreCachedMeta());
+    }
+  }
 
   String get name => _localProfile.name;
   String get phone => _localProfile.phone;
@@ -240,6 +307,7 @@ class UserProvider extends ChangeNotifier {
         SocketService.instance.subscribeCustomer(cid);
       }
       SocketService.instance.subscribeStore(_storeId);
+      unawaited(_persistCachedMeta());
       _errorMessage = null;
     } catch (e) {
       if (session != _sessionRevision) return;
@@ -364,6 +432,7 @@ class UserProvider extends ChangeNotifier {
     _storeAddress = null;
     _avatarRevision++;
     _localProfile.reset();
+    unawaited(_clearCachedMeta());
     _errorMessage = null;
     _isLoading = false;
     notifyListeners();

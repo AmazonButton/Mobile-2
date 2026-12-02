@@ -75,7 +75,7 @@ class OrdersApiService {
         try {
           catalog = await ProductsApiService()
               .getProductMapCached()
-              .timeout(const Duration(seconds: 2), onTimeout: () => {});
+              .timeout(const Duration(milliseconds: 800), onTimeout: () => {});
         } catch (_) {
           // Product lookup must not prevent customers from viewing their orders.
         }

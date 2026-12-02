@@ -225,8 +225,9 @@ void main() {
         await tester.tap(find.text('Bắt đầu'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Bước 1/5'), findsOneWidget);
-        expect(find.text('Bạn tên là gì?'), findsOneWidget);
+        expect(find.text('Đăng ký tài khoản'), findsOneWidget);
+        expect(find.text('Tạo tài khoản mới'), findsOneWidget);
+        expect(find.text('CÀI ĐẶT THIẾT BỊ'), findsNothing);
       },
     );
   });
