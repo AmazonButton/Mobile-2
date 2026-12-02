@@ -505,6 +505,22 @@ class _StoreCatalogScreenState extends State<StoreCatalogScreen> {
                                       },
                                     )
                                     .toList();
+                                final selectedAddr = addrProv?.selectedAddress;
+                                final matchesSavedAddr =
+                                    selectedAddr != null &&
+                                    (cAddr == selectedAddr.fullAddress.trim() ||
+                                        (selectedAddr.addressDetail
+                                                .trim()
+                                                .isNotEmpty &&
+                                            cAddr.contains(
+                                              selectedAddr.addressDetail.trim(),
+                                            )));
+                                final hasSavedCoords =
+                                    matchesSavedAddr &&
+                                    selectedAddr.latitude != null &&
+                                    selectedAddr.longitude != null &&
+                                    (selectedAddr.latitude != 0 ||
+                                        selectedAddr.longitude != 0);
                                 final body = <String, dynamic>{
                                   'storeId': int.tryParse(_storeId) ?? _storeId,
                                   'items': orderItems,
@@ -512,6 +528,15 @@ class _StoreCatalogScreenState extends State<StoreCatalogScreen> {
                                   'customerPhone':
                                       PhoneValidator.normalize(cPhone),
                                   'deliveryAddress': cAddr,
+                                  if (matchesSavedAddr &&
+                                      selectedAddr.id.trim().isNotEmpty)
+                                    'addressId':
+                                        int.tryParse(selectedAddr.id.trim()) ??
+                                        selectedAddr.id.trim(),
+                                  if (hasSavedCoords) ...{
+                                    'latitude': selectedAddr.latitude,
+                                    'longitude': selectedAddr.longitude,
+                                  },
                                   'paymentMethod': paymentMethod,
                                   if (noteCtrl.text.trim().isNotEmpty)
                                     'orderNote': noteCtrl.text.trim(),
@@ -552,9 +577,25 @@ class _StoreCatalogScreenState extends State<StoreCatalogScreen> {
                                   );
                                 }
                               } catch (e) {
-                                final errText = e is ApiException
-                                    ? e.message
-                                    : 'Đặt hàng thất bại. Vui lòng thử lại.';
+                                String errText;
+                                if (e is ApiException) {
+                                  if (e.errorCode ==
+                                      'ADDRESS_OUTSIDE_DELIVERY_AREA') {
+                                    errText = e.message.trim().isNotEmpty
+                                        ? e.message
+                                        : 'Địa chỉ giao hàng vượt quá bán kính phục vụ 5 km của cửa hàng.';
+                                  } else if (e.errorCode ==
+                                      'ADDRESS_COORDINATES_MISSING') {
+                                    errText = e.message.trim().isNotEmpty
+                                        ? e.message
+                                        : 'Địa chỉ giao hàng chưa có tọa độ GPS (bắt buộc để kiểm tra bán kính 5 km). Vui lòng cập nhật trong Sổ địa chỉ.';
+                                  } else {
+                                    errText = e.message;
+                                  }
+                                } else {
+                                  errText =
+                                      'Đặt hàng thất bại. Vui lòng thử lại.';
+                                }
                                 if (ctx.mounted) {
                                   setSheetState(() => checkoutError = errText);
                                 } else if (mounted) {
