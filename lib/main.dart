@@ -67,7 +67,10 @@ class SmartOrderButtonApp extends StatelessWidget {
         ),
         ChangeNotifierProvider(create: (_) => UserProvider()),
         ChangeNotifierProvider(create: (_) => AddressProvider()),
-        ChangeNotifierProvider(create: (_) => NotificationProvider()),
+        ChangeNotifierProvider(
+          lazy: false,
+          create: (_) => NotificationProvider(),
+        ),
       ],
       child: MaterialApp(
         navigatorKey: navigatorKey,

@@ -51,6 +51,7 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
   late String _wifiSsid;
   _DevicePage _page = _DevicePage.overview;
   bool _wifiChanged = false;
+  bool _checkingLiveness = false;
   Map<String, dynamic>? _otaRelease;
 
   @override
@@ -73,6 +74,59 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
         setState(() => _otaRelease = list.first);
       }
     } catch (_) {}
+  }
+
+  Future<void> _checkButtonActivity() async {
+    final id = widget.deviceId;
+    if (id == null || id.trim().isEmpty || _checkingLiveness) return;
+    HapticFeedback.lightImpact();
+    setState(() => _checkingLiveness = true);
+    try {
+      final provider = context.read<DeviceProvider>();
+      final telemetry = await DevicesApiService().getTelemetry(id);
+      await provider.loadDevices();
+
+      final rawSeen =
+          telemetry['lastSeenAt'] ??
+          telemetry['occurredAt'] ??
+          telemetry['createdAt'] ??
+          telemetry['timestamp'];
+      final parsedSeen = rawSeen is String ? DateTime.tryParse(rawSeen) : null;
+      final rawBat = telemetry['batteryLevel'] ?? telemetry['battery'];
+      final bat = rawBat is int ? rawBat : int.tryParse(rawBat?.toString() ?? '');
+      final rawRssi =
+          telemetry['wifiRSSI'] ?? telemetry['wifiRssi'] ?? telemetry['rssi'];
+      final rssi = rawRssi is int ? rawRssi : int.tryParse(rawRssi?.toString() ?? '');
+
+      if (parsedSeen != null || bat != null || rssi != null) {
+        final now = DateTime.now();
+        final isFresh =
+            parsedSeen != null && now.difference(parsedSeen).inMinutes < 2;
+        await provider.markDevicePaired(
+          id,
+          battery: bat,
+          wifiRssi: rssi,
+          lastSeenAt: parsedSeen,
+          online: isFresh,
+        );
+      }
+
+      if (!mounted) return;
+      final latest = provider.getDeviceById(id);
+      final summary = latest?.inactivitySummary();
+      final msg = summary != null
+          ? '⚠️ ${latest?.name ?? _deviceName}: $summary (Pin ${latest?.battery ?? _battery}%)'
+          : (latest?.isOffline ?? false)
+              ? '⚠️ Chưa nhận được tín hiệu hoạt động gần đây từ nút.'
+              : '✅ ${latest?.name ?? _deviceName} đang hoạt động bình thường · Pin ${latest?.battery ?? _battery}%${rssi != null ? " · Wi-Fi $rssi dBm" : ""}';
+      _showToast(msg);
+    } catch (_) {
+      if (mounted) {
+        _showToast('Không thể kiểm tra tín hiệu nút lúc này. Vui lòng thử lại.');
+      }
+    } finally {
+      if (mounted) setState(() => _checkingLiveness = false);
+    }
   }
 
   String _formatPrice(String price) {
@@ -1464,6 +1518,20 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                         ),
                         child: Column(
                           children: [
+                            _SettingsTile(
+                              icon: LucideIcons.activity,
+                              iconColor: const Color(0xFF0E6BA8),
+                              iconBg: const Color(0xFFE0F2FE),
+                              title: _checkingLiveness
+                                  ? 'Đang kiểm tra tín hiệu nút...'
+                                  : 'Kiểm tra hoạt động nút ngay',
+                              subtitle: inactivityLabel ??
+                                  (offline
+                                      ? 'Chưa nhận tín hiệu gần đây · Chạm để đo lại'
+                                      : 'Kiểm tra nhịp tim Wi-Fi, pin & độ trễ'),
+                              onTap: _checkButtonActivity,
+                            ),
+                            const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
                             _SettingsTile(
                               icon: LucideIcons.store,
                               iconColor: const Color(0xFF2563EB),
