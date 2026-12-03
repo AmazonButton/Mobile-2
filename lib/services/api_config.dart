@@ -186,6 +186,12 @@ class ApiConfig {
       '/stores/$storeId/customers/$customerId/status';
   static const String analyticsDashboard = '/analytics/dashboard';
   static const String analyticsAlerts = '/analytics/alerts';
+  static const String analyticsCashflow = '/analytics/cashflow';
+  static const String analyticsCashflowLedger = '/analytics/cashflow/ledger';
+  static const String analyticsCashflowWithdrawals =
+      '/analytics/cashflow/withdrawals';
+  static const String analyticsCashflowStoreCash =
+      '/analytics/cashflow/store-cash';
 
   // Customer analytics & stores
   static const String customerDashboard = '/customers/me/dashboard';
@@ -195,6 +201,9 @@ class ApiConfig {
       '/customers/me/analytics/devices';
   static const String customerRentalsAnalytics =
       '/customers/me/analytics/rentals';
+  static const String customerCashflow = '/customers/me/analytics/cashflow';
+  static const String customerCashflowTransactions =
+      '/customers/me/analytics/cashflow/transactions';
   static const String customerStores = '/customers/me/stores';
   static const String customerMyStores = '/customers/me/stores';
 
@@ -240,6 +249,9 @@ class ApiConfig {
   static const String adminAnalyticsRevenue = '/admin/analytics/revenue';
   static const String adminAnalyticsOperations = '/admin/analytics/operations';
   static const String adminAnalyticsStores = '/admin/analytics/stores';
+  static const String adminAnalyticsCashflow = '/admin/analytics/cashflow';
+  static const String adminAnalyticsReconciliation =
+      '/admin/analytics/reconciliation';
 
   // Addresses endpoints
   static const String addresses = '/customer-addresses';

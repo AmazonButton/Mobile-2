@@ -20,6 +20,7 @@ import '../services/services.dart';
 import '../utils/validators.dart';
 import 'address/address_list_screen.dart';
 import 'admin_hub_screen.dart';
+import 'cashflow_screen.dart';
 import 'login_screen.dart';
 import 'main_layout.dart';
 import 'store_operations_hub_screen.dart';
@@ -731,6 +732,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       rowDivider,
                       _menuRow(
+                        icon: LucideIcons.arrowLeftRight,
+                        iconColor: const Color(0xFF0E6BA8),
+                        title: 'Dòng tiền & Đối soát',
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const CashflowScreen(),
+                          ),
+                        ),
+                      ),
+                      rowDivider,
+                      _menuRow(
                         key: widget.tour?.key(TourStep.addresses),
                         icon: LucideIcons.mapPin,
                         title: 'Địa chỉ giao hàng',
@@ -800,6 +813,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           context,
                           MaterialPageRoute<void>(
                             builder: (_) => const StoreWalletScreen(),
+                          ),
+                        ),
+                      ),
+                      rowDivider,
+                      _menuRow(
+                        icon: LucideIcons.arrowLeftRight,
+                        iconColor: const Color(0xFF047857),
+                        title: 'Dòng tiền & Đối soát',
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const CashflowScreen(),
                           ),
                         ),
                       ),
@@ -892,6 +917,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           context,
                           MaterialPageRoute<void>(
                             builder: (_) => const AdminHubScreen(),
+                          ),
+                        ),
+                      ),
+                      rowDivider,
+                      _menuRow(
+                        icon: LucideIcons.arrowLeftRight,
+                        iconColor: const Color(0xFF4338CA),
+                        title: 'Dòng tiền & Đối soát sàn',
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const CashflowScreen(),
                           ),
                         ),
                       ),
