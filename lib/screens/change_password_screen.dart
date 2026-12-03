@@ -222,7 +222,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               if (_error != null)
                 ResidentNotice(_error!, key: _saveErrorKey, error: true),
               const ResidentNotice(
-                'Nếu chưa có mật khẩu, hãy dùng Google hoặc OTP. Bạn có thể chọn Quên mật khẩu nếu tài khoản đã có email.',
+                'Nếu chưa có mật khẩu, hãy dùng đăng nhập Google hoặc chọn Quên mật khẩu nếu tài khoản đã có email.',
               ),
             ],
           ),

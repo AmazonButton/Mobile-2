@@ -32,7 +32,7 @@ class WelcomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               const Text(
-                'Bạn có thể đăng ký bằng email hoặc đăng nhập nhanh bằng Google / số điện thoại.',
+                'Bạn có thể đăng ký bằng email hoặc đăng nhập nhanh bằng Google.',
                 style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
               ),
               const SizedBox(height: 16),

@@ -94,7 +94,7 @@ class GoogleLoginService {
       }
       throw ApiException(
         message:
-            'Không thể đăng nhập Google (${error.code.name}). Vui lòng thử lại hoặc dùng email/số điện thoại.',
+            'Không thể đăng nhập Google (${error.code.name}). Vui lòng thử lại hoặc dùng email.',
         statusCode: 0,
       );
     } on PlatformException {
