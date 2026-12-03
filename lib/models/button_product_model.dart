@@ -83,7 +83,7 @@ class ButtonProductModel {
     }
 
     return ButtonProductModel(
-      stock: ProductStock.fromJson(json['inventory']),
+      stock: ProductStock.fromProductJson(json),
       id: id,
       name: name,
       shortName: name.length > 25 ? '${name.substring(0, 23)}...' : name,
@@ -101,7 +101,7 @@ class ButtonProductModel {
       description: desc,
       category: category,
       icon: icon,
-      themeColor: const Color(0xFF0D9488),
+      themeColor: const Color(0xFF0E6BA8),
     );
   }
 

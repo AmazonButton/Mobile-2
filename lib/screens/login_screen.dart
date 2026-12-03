@@ -32,10 +32,10 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  static const Color _headerStart = Color(0xFF1BB7B0);
-  static const Color _headerEnd = Color(0xFF0E8F8E);
-  static const Color _tealAction = Color(0xFF0C7B79);
-  static const Color _sheetBg = Color(0xFFF2F6F8);
+  static const Color _headerStart = Color(0xFF1D7EC2);
+  static const Color _headerEnd = Color(0xFF0A4F7D);
+  static const Color _brandBlue = Color(0xFF0E6BA8);
+  static const Color _sheetBg = Color(0xFFF2F6FA);
   static const Color _inkDark = Color(0xFF0F172A);
   static const Color _inkMuted = Color(0xFF64748B);
   static const Color _borderSoft = Color(0xFFDCE5EC);
@@ -47,6 +47,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final FocusNode _emailFocusNode = FocusNode();
   final FocusNode _passwordFocusNode = FocusNode();
 
+  String _selectedRole = 'CUSTOMER'; // 'CUSTOMER' | 'STORE_OWNER'
   bool _rememberMe = true;
   bool _isLoading = false;
   bool _loginSuccess = false;
@@ -253,6 +254,7 @@ class _LoginScreenState extends State<LoginScreen> {
         builder: (_) => SignUpScreen(
           initialStep: 1,
           initialPhone: phone,
+          initialRole: _selectedRole,
           fromLogin: true,
         ),
       ),
@@ -281,7 +283,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _activeDemoEmail = null;
     });
     try {
-      final response = await _google.signIn();
+      final response = await _google.signIn(role: _selectedRole);
       if (!mounted || response == null) return;
       final data = response['data'] ?? response;
       final user = data['user'] ?? response['user'];
@@ -426,7 +428,7 @@ class _LoginScreenState extends State<LoginScreen> {
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(26),
-      borderSide: const BorderSide(color: _tealAction, width: 1.6),
+      borderSide: const BorderSide(color: _brandBlue, width: 1.6),
     ),
     errorBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(26),
@@ -675,7 +677,110 @@ class _LoginScreenState extends State<LoginScreen> {
                                     letterSpacing: -0.3,
                                   ),
                                 ),
-                                const SizedBox(height: 24),
+                                const SizedBox(height: 16),
+
+                                // Role selector matching Web (Khách hàng / Cửa hàng)
+                                Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE6EEF6),
+                                    borderRadius: BorderRadius.circular(26),
+                                    border: Border.all(
+                                      color: const Color(0xFFD2E0EE),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: GestureDetector(
+                                          onTap: _isLoading
+                                              ? null
+                                              : () {
+                                                  HapticFeedback.selectionClick();
+                                                  setState(() => _selectedRole = 'CUSTOMER');
+                                                },
+                                          child: AnimatedContainer(
+                                            duration: AppMotion.fastDuration,
+                                            padding: const EdgeInsets.symmetric(vertical: 10),
+                                            decoration: BoxDecoration(
+                                              color: _selectedRole == 'CUSTOMER'
+                                                  ? _brandBlue
+                                                  : Colors.transparent,
+                                              borderRadius: BorderRadius.circular(22),
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                Icon(
+                                                  LucideIcons.user,
+                                                  size: 15,
+                                                  color: _selectedRole == 'CUSTOMER'
+                                                      ? Colors.white
+                                                      : _inkMuted,
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  'Khách hàng',
+                                                  style: TextStyle(
+                                                    fontSize: 13.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: _selectedRole == 'CUSTOMER'
+                                                        ? Colors.white
+                                                        : _inkDark,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: GestureDetector(
+                                          onTap: _isLoading
+                                              ? null
+                                              : () {
+                                                  HapticFeedback.selectionClick();
+                                                  setState(() => _selectedRole = 'STORE_OWNER');
+                                                },
+                                          child: AnimatedContainer(
+                                            duration: AppMotion.fastDuration,
+                                            padding: const EdgeInsets.symmetric(vertical: 10),
+                                            decoration: BoxDecoration(
+                                              color: _selectedRole == 'STORE_OWNER'
+                                                  ? _brandBlue
+                                                  : Colors.transparent,
+                                              borderRadius: BorderRadius.circular(22),
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                Icon(
+                                                  LucideIcons.store,
+                                                  size: 15,
+                                                  color: _selectedRole == 'STORE_OWNER'
+                                                      ? Colors.white
+                                                      : _inkMuted,
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  'Cửa hàng',
+                                                  style: TextStyle(
+                                                    fontSize: 13.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: _selectedRole == 'STORE_OWNER'
+                                                        ? Colors.white
+                                                        : _inkDark,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 18),
 
                                 // Email / Username field
                                 _fieldLabel('Email hoặc tên đăng nhập'),
@@ -704,7 +809,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       child: Text(
                                         'Bạn có muốn dùng $_suggestedEmail?',
                                         style: const TextStyle(
-                                          color: _tealAction,
+                                          color: _brandBlue,
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
@@ -754,7 +859,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       height: 24,
                                       child: Checkbox(
                                         value: _rememberMe,
-                                        activeColor: _tealAction,
+                                        activeColor: _brandBlue,
                                         shape: RoundedRectangleBorder(
                                           borderRadius: BorderRadius.circular(
                                             5,
@@ -810,9 +915,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w700,
-                                          color: _tealAction,
+                                          color: _brandBlue,
                                           decoration: TextDecoration.underline,
-                                          decorationColor: _tealAction,
+                                          decorationColor: _brandBlue,
                                         ),
                                       ),
                                     ),
@@ -831,8 +936,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                           ? null
                                           : _handleLogin,
                                       style: FilledButton.styleFrom(
-                                        backgroundColor: _tealAction,
-                                        disabledBackgroundColor: _tealAction
+                                        backgroundColor: _brandBlue,
+                                        disabledBackgroundColor: _brandBlue
                                             .withValues(alpha: 0.55),
                                         foregroundColor: Colors.white,
                                         elevation: 0,
@@ -926,7 +1031,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                           Icon(
                                             Icons.account_circle_outlined,
                                             size: 20,
-                                            color: _tealAction,
+                                            color: _brandBlue,
                                           ),
                                           SizedBox(width: 8),
                                           Flexible(
@@ -969,9 +1074,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                           : () => _navigateToSignUp(),
                                       style: OutlinedButton.styleFrom(
                                         backgroundColor: Colors.transparent,
-                                        foregroundColor: _tealAction,
+                                        foregroundColor: _brandBlue,
                                         side: const BorderSide(
-                                          color: _tealAction,
+                                          color: _brandBlue,
                                           width: 1.5,
                                         ),
                                         shape: RoundedRectangleBorder(
@@ -1011,7 +1116,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                           Icon(
                                             LucideIcons.sparkles,
                                             size: 13,
-                                            color: _tealAction,
+                                            color: _brandBlue,
                                           ),
                                           SizedBox(width: 6),
                                           Expanded(
@@ -1043,8 +1148,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                             label: 'Khách hàng',
                                             subtitle: 'Mua sắm · Nút 1 chạm',
                                             icon: LucideIcons.shoppingBag,
-                                            accent: _tealAction,
-                                            softBg: const Color(0xFFE0F7F5),
+                                            accent: _brandBlue,
+                                            softBg: const Color(0xFFE0F2FE),
                                             email: 'customer@smartorder.local',
                                           ),
                                           const SizedBox(width: 8),
@@ -1052,8 +1157,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                             label: 'Chủ quán',
                                             subtitle: 'Đơn hàng · Kho · Ví',
                                             icon: LucideIcons.store,
-                                            accent: const Color(0xFF047857),
-                                            softBg: const Color(0xFFECFDF5),
+                                            accent: _brandBlue,
+                                            softBg: const Color(0xFFE0F2FE),
                                             email: 'minhkhoi@smartorder.local',
                                           ),
                                         ],
@@ -1065,8 +1170,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                             label: 'Nhân viên',
                                             subtitle: 'Kho nút · Bảo hành',
                                             icon: LucideIcons.wrench,
-                                            accent: const Color(0xFF0E7490),
-                                            softBg: const Color(0xFFECFEFF),
+                                            accent: _brandBlue,
+                                            softBg: const Color(0xFFE0F2FE),
                                             email: 'staff@smartorder.local',
                                           ),
                                           const SizedBox(width: 8),
@@ -1074,8 +1179,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                             label: 'Admin',
                                             subtitle: 'Giám sát toàn sàn',
                                             icon: LucideIcons.shieldCheck,
-                                            accent: const Color(0xFF4338CA),
-                                            softBg: const Color(0xFFEEF2FF),
+                                            accent: _brandBlue,
+                                            softBg: const Color(0xFFE0F2FE),
                                             email: 'admin@smartorder.local',
                                           ),
                                         ],

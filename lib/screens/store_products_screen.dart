@@ -122,7 +122,7 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: error ? const Color(0xFFDC2626) : const Color(0xFF047857),
+        backgroundColor: error ? const Color(0xFFDC2626) : const Color(0xFF0E6BA8),
         content: Text(msg),
       ),
     );
@@ -207,6 +207,7 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
     }
     bool uploadingImg = false;
     bool saving = false;
+    String? formError;
 
     try {
       final saved = await showModalBottomSheet<bool>(
@@ -247,12 +248,12 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
                   Row(
                     children: [
                       Container(
-                        width: 64,
-                        height: 64,
+                        width: 68,
+                        height: 68,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFECFDF5),
+                          color: const Color(0xFFE0F2FE),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFA7F3D0)),
+                          border: Border.all(color: const Color(0xFFBAE6FD)),
                         ),
                         clipBehavior: Clip.antiAlias,
                         child: imageUrl.isNotEmpty
@@ -260,50 +261,96 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
                                 imageUrl: imageUrl,
                                 fit: BoxFit.cover,
                                 memCacheWidth: 160,
-                                errorWidget: (_, _, _) => const Icon(LucideIcons.image, color: Color(0xFF047857)),
+                                errorWidget: (_, _, _) => const Icon(LucideIcons.image, color: Color(0xFF0E6BA8)),
                               )
-                            : const Icon(LucideIcons.image, color: Color(0xFF047857)),
+                            : const Icon(LucideIcons.image, color: Color(0xFF0E6BA8)),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: uploadingImg
-                              ? null
-                              : () async {
-                                  final picked = await _picker.pickImage(
-                                    source: ImageSource.gallery,
-                                    maxWidth: 1024,
-                                    imageQuality: 82,
-                                  );
-                                  if (picked == null) return;
-                                  setSheet(() => uploadingImg = true);
-                                  try {
-                                    final url = await MediaApiService().uploadImage(
-                                      File(picked.path),
-                                      folder: 'products',
-                                    );
-                                    setSheet(() {
-                                      imageUrl = url;
-                                      uploadingImg = false;
-                                    });
-                                  } catch (e) {
-                                    setSheet(() => uploadingImg = false);
-                                    _snack(
-                                      e is ApiException ? e.message : 'Tải ảnh lên thất bại.',
-                                      error: true,
-                                    );
-                                  }
-                                },
-                          icon: const Icon(LucideIcons.upload, size: 16),
-                          label: Text(
-                            uploadingImg
-                                ? 'Đang tải ảnh...'
-                                : (imageUrl.isEmpty ? 'Chọn ảnh sản phẩm' : 'Đổi ảnh sản phẩm'),
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: uploadingImg
+                                  ? null
+                                  : () async {
+                                      final picked = await _picker.pickImage(
+                                        source: ImageSource.gallery,
+                                        maxWidth: 1024,
+                                        imageQuality: 82,
+                                      );
+                                      if (picked == null) return;
+                                      setSheet(() {
+                                        uploadingImg = true;
+                                        formError = null;
+                                      });
+                                      try {
+                                        final sid = await _resolveStoreId();
+                                        final folder = (sid != null && sid.isNotEmpty)
+                                            ? 'stores/$sid/products'
+                                            : null;
+                                        final url = await MediaApiService().uploadImage(
+                                          File(picked.path),
+                                          folder: folder,
+                                        );
+                                        setSheet(() {
+                                          imageUrl = url;
+                                          uploadingImg = false;
+                                        });
+                                      } catch (e) {
+                                        setSheet(() {
+                                          uploadingImg = false;
+                                          formError = e is ApiException
+                                              ? e.message
+                                              : 'Tải ảnh lên thất bại. Vui lòng thử lại.';
+                                        });
+                                      }
+                                    },
+                              icon: const Icon(LucideIcons.upload, size: 16),
+                              label: Text(
+                                uploadingImg
+                                    ? 'Đang tải ảnh...'
+                                    : (imageUrl.isEmpty ? 'Chọn ảnh sản phẩm' : 'Đổi ảnh sản phẩm'),
+                              ),
+                            ),
+                            if (imageUrl.isNotEmpty)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton(
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  onPressed: uploadingImg
+                                      ? null
+                                      : () => setSheet(() => imageUrl = ''),
+                                  child: const Text(
+                                    'Xóa ảnh',
+                                    style: TextStyle(fontSize: 12, color: Color(0xFFDC2626)),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ],
                   ),
+                  if (formError != null) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFFECACA)),
+                      ),
+                      child: Text(
+                        formError!,
+                        style: const TextStyle(fontSize: 12, color: Color(0xFFDC2626)),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   TextField(
                     controller: nameCtrl,
@@ -407,10 +454,13 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
                             final price = num.tryParse(priceCtrl.text.trim());
                             final stock = int.tryParse(stockCtrl.text.trim());
                             if (name.isEmpty || price == null || price < 0) {
-                              _snack('Vui lòng nhập tên sản phẩm và giá bán hợp lệ.', error: true);
+                              setSheet(() => formError = 'Vui lòng nhập tên sản phẩm và giá bán hợp lệ.');
                               return;
                             }
-                            setSheet(() => saving = true);
+                            setSheet(() {
+                              saving = true;
+                              formError = null;
+                            });
                             try {
                               final body = <String, dynamic>{
                                 'productName': name,
@@ -422,6 +472,7 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
                                 if (descCtrl.text.trim().isNotEmpty) 'description': descCtrl.text.trim(),
                                 if (selectedCatId.isNotEmpty) 'categoryId': selectedCatId,
                                 if (imageUrl.isNotEmpty) 'imageUrl': imageUrl,
+                                if (imageUrl.isNotEmpty) 'images': [imageUrl],
                                 if (!isEdit && stock != null) 'initialStock': stock,
                               };
                               if (isEdit) {
@@ -437,15 +488,14 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
                               }
                               if (ctx.mounted) Navigator.pop(ctx, true);
                             } catch (e) {
-                              setSheet(() => saving = false);
-                              _snack(
-                                e is ApiException ? e.message : 'Lưu sản phẩm thất bại.',
-                                error: true,
-                              );
+                              setSheet(() {
+                                saving = false;
+                                formError = e is ApiException ? e.message : 'Lưu sản phẩm thất bại.';
+                              });
                             }
                           },
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF047857),
+                      backgroundColor: const Color(0xFF0E6BA8),
                       minimumSize: const Size(double.infinity, 48),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
@@ -744,7 +794,7 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
                     for (final c in cats)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: const Icon(LucideIcons.folder, size: 18, color: Color(0xFF047857)),
+                        leading: const Icon(LucideIcons.folder, size: 18, color: Color(0xFF0E6BA8)),
                         title: Text(
                           (c['categoryName'] ?? c['name'] ?? '').toString(),
                           style: const TextStyle(fontWeight: FontWeight.w700),
@@ -794,7 +844,7 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
             ),
             const Divider(height: 1),
             ListTile(
-              leading: const Icon(LucideIcons.pencil, color: Color(0xFF047857)),
+              leading: const Icon(LucideIcons.pencil, color: Color(0xFF0E6BA8)),
               title: const Text('Chỉnh sửa thông tin & ảnh'),
               onTap: () {
                 Navigator.pop(ctx);
@@ -884,9 +934,9 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
         curve: AppMotion.easeOut,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF047857) : Colors.white,
+          color: active ? const Color(0xFF0E6BA8) : Colors.white,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: active ? const Color(0xFF047857) : const Color(0xFFE2E8F0)),
+          border: Border.all(color: active ? const Color(0xFF0E6BA8) : const Color(0xFFE2E8F0)),
         ),
         child: Text(
           label,
@@ -929,7 +979,7 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
       backgroundColor: const Color(0xFFF4F7FB),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openProductForm(),
-        backgroundColor: const Color(0xFF047857),
+        backgroundColor: const Color(0xFF0E6BA8),
         foregroundColor: Colors.white,
         icon: const Icon(LucideIcons.plus, size: 18),
         label: const Text('Thêm SP', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -940,7 +990,7 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
           bottom: false,
           child: RefreshIndicator(
             onRefresh: _loadProducts,
-            color: const Color(0xFF047857),
+            color: const Color(0xFF0E6BA8),
             child: ListView.builder(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 88),
               physics: const AlwaysScrollableScrollPhysics(),
@@ -986,7 +1036,7 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
                       const SizedBox(height: 14),
                       Row(
                         children: [
-                          _kpiCard('Tổng SP', _products.length, const Color(0xFF047857)),
+                          _kpiCard('Tổng SP', _products.length, const Color(0xFF0E6BA8)),
                           const SizedBox(width: 10),
                           _kpiCard('Sắp hết', lowStockItems.length, const Color(0xFFD97706)),
                           const SizedBox(width: 10),
@@ -1167,7 +1217,7 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
                           width: 56,
                           height: 56,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFECFDF5),
+                            color: const Color(0xFFE0F2FE),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           clipBehavior: Clip.antiAlias,
@@ -1179,14 +1229,14 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
                                   memCacheHeight: 140,
                                   placeholder: (_, _) => const Icon(
                                     LucideIcons.package,
-                                    color: Color(0xFF047857),
+                                    color: Color(0xFF0E6BA8),
                                   ),
                                   errorWidget: (_, _, _) => const Icon(
                                     LucideIcons.package,
-                                    color: Color(0xFF047857),
+                                    color: Color(0xFF0E6BA8),
                                   ),
                                 )
-                              : const Icon(LucideIcons.package, color: Color(0xFF047857)),
+                              : const Icon(LucideIcons.package, color: Color(0xFF0E6BA8)),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -1218,7 +1268,7 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
                                     style: const TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w800,
-                                      color: Color(0xFF047857),
+                                      color: Color(0xFF0E6BA8),
                                       fontFeatures: [FontFeature.tabularFigures()],
                                     ),
                                   ),
@@ -1230,7 +1280,7 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
                                           ? const Color(0xFFFEF2F2)
                                           : isLow
                                           ? const Color(0xFFFFFBEB)
-                                          : const Color(0xFFECFDF5),
+                                          : const Color(0xFFE0F2FE),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: Text(
@@ -1246,7 +1296,7 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
                                             ? const Color(0xFFDC2626)
                                             : isLow
                                             ? const Color(0xFFD97706)
-                                            : const Color(0xFF047857),
+                                            : const Color(0xFF0E6BA8),
                                       ),
                                     ),
                                   ),

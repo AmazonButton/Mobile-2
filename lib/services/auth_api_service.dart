@@ -144,10 +144,17 @@ class AuthApiService {
   }
 
   /// Exchange a verified Google ID token for the backend session.
-  Future<Map<String, dynamic>> googleLogin(String token) async {
+  Future<Map<String, dynamic>> googleLogin(
+    String token, {
+    String? role,
+  }) async {
+    final body = <String, dynamic>{'token': token};
+    if (role != null && role.trim().isNotEmpty) {
+      body['role'] = role.trim();
+    }
     final response = await _client.post(
       ApiConfig.authGoogleLogin,
-      body: {'token': token},
+      body: body,
     );
 
     final data = response['data'] ?? response;

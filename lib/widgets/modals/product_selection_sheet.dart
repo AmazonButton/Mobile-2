@@ -68,9 +68,10 @@ class _ProductSelectionSheetState extends State<ProductSelectionSheet>
       _loadError == null &&
       !_isLoading &&
       !_isSaving &&
-      _selectedProduct?.stock != null &&
+      _selectedProduct != null &&
       _quantity > 0 &&
-      _quantity <= _selectedProduct!.stock!.available;
+      (_selectedProduct!.stock == null ||
+          _quantity <= _selectedProduct!.stock!.available);
   bool _initialized = false;
   bool _isLoading = true;
   bool _isSaving = false;
@@ -378,12 +379,12 @@ class _ProductSelectionSheetState extends State<ProductSelectionSheet>
                                   ),
                                   decoration: BoxDecoration(
                                     color: isSelected
-                                        ? SampleA.ink
+                                        ? SampleA.primary
                                         : Colors.white,
                                     borderRadius: BorderRadius.circular(20),
                                     border: Border.all(
                                       color: isSelected
-                                          ? SampleA.ink
+                                          ? SampleA.primary
                                           : SampleA.border,
                                     ),
                                   ),
@@ -483,8 +484,8 @@ class _ProductSelectionSheetState extends State<ProductSelectionSheet>
                         child: GestureDetector(
                           onTap:
                               _isSaving ||
-                                  product.stock == null ||
-                                  product.stock!.available == 0
+                                  (product.stock != null &&
+                                      product.stock!.available == 0)
                               ? null
                               : () {
                                   HapticFeedback.selectionClick();
@@ -551,7 +552,16 @@ class _ProductSelectionSheetState extends State<ProductSelectionSheet>
                                       ),
                                       Text(
                                         product.stock?.label() ??
-                                            'Chưa kiểm tra được tồn kho',
+                                            'Sẵn sàng đặt hàng',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          color:
+                                              (product.stock != null &&
+                                                      product.stock!.available ==
+                                                          0)
+                                                  ? const Color(0xFFDC2626)
+                                                  : const Color(0xFF64748B),
+                                        ),
                                       ),
                                       const SizedBox(height: 3),
                                       Text(
@@ -644,7 +654,7 @@ class _ProductSelectionSheetState extends State<ProductSelectionSheet>
                                   !_isSaving &&
                                       _quantity <
                                           (_selectedProduct?.stock?.available ??
-                                              0)
+                                              99)
                                   ? () => setState(() => _quantity++)
                                   : null,
                               icon: const Icon(Icons.add),
@@ -653,7 +663,11 @@ class _ProductSelectionSheetState extends State<ProductSelectionSheet>
                         ),
                         Text(
                           _selectedProduct?.stock?.label(_quantity) ??
-                              'Chưa kiểm tra được tồn kho',
+                              'Sẵn sàng đặt hàng',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: Color(0xFF64748B),
+                          ),
                         ),
                       ],
                       TextButton(

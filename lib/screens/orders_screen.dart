@@ -1057,15 +1057,17 @@ class _OrdersScreenState extends State<OrdersScreen>
         ],
       );
     }
-    if (orders.isEmpty) {
-      return OrderEmptyView(
-        isHistory: history,
-        onViewHistory: history ? null : () => _tabController.animateTo(1),
-      );
-    }
     final userProv = context.read<UserProvider?>();
     final isStoreOwner = userProv?.isStoreOwner ?? false;
     final isAdmin = userProv?.isAdmin ?? false;
+    if (orders.isEmpty) {
+      return OrderEmptyView(
+        isHistory: history,
+        isMerchant: isStoreOwner || isAdmin,
+        onRefresh: () => context.read<OrderProvider?>()?.loadOrders(),
+        onViewHistory: history ? null : () => _tabController.animateTo(1),
+      );
+    }
     final headerCount = history ? 1 : 0;
     final footerCount = paging.hasMore ? 1 : 0;
     final totalCount = headerCount + orders.length + footerCount;

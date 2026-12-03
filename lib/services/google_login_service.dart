@@ -162,7 +162,7 @@ class GoogleLoginService {
     }
   }
 
-  Future<Map<String, dynamic>?> signIn() async {
+  Future<Map<String, dynamic>?> signIn({String? role}) async {
     if (_busy) return null;
     _busy = true;
     try {
@@ -174,7 +174,7 @@ class GoogleLoginService {
           statusCode: 0,
         );
       }
-      return await _auth.googleLogin(token);
+      return await _auth.googleLogin(token, role: role);
     } finally {
       _busy = false;
     }

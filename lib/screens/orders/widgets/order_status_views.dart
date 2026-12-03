@@ -32,8 +32,16 @@ class TactileButton extends StatelessWidget {
 
 class OrderEmptyView extends StatelessWidget {
   final bool isHistory;
+  final bool isMerchant;
   final VoidCallback? onViewHistory;
-  const OrderEmptyView({super.key, this.isHistory = false, this.onViewHistory});
+  final VoidCallback? onRefresh;
+  const OrderEmptyView({
+    super.key,
+    this.isHistory = false,
+    this.isMerchant = false,
+    this.onViewHistory,
+    this.onRefresh,
+  });
   @override
   Widget build(BuildContext context) => ListView(
     physics: const AlwaysScrollableScrollPhysics(),
@@ -47,19 +55,27 @@ class OrderEmptyView extends StatelessWidget {
         style: SampleA.title.copyWith(fontSize: 24),
       ),
       const SizedBox(height: 12),
-      const Text(
-        'Đơn mới sẽ xuất hiện ở đây.',
+      Text(
+        isMerchant
+            ? 'Khi có đơn hàng mới từ nút bấm hoặc cửa hàng, đơn sẽ hiển thị tại đây.'
+            : 'Đơn mới sẽ xuất hiện ở đây.',
         textAlign: TextAlign.center,
         style: SampleA.body,
       ),
       const SizedBox(height: 28),
-      AButton(
-        label: 'Mua sắm ngay',
-        onPressed: () {
-          MainLayout.switchToTab(context, 0);
-          if (Navigator.canPop(context)) Navigator.pop(context);
-        },
-      ),
+      if (!isMerchant)
+        AButton(
+          label: 'Mua sắm ngay',
+          onPressed: () {
+            MainLayout.switchToTab(context, 0);
+            if (Navigator.canPop(context)) Navigator.pop(context);
+          },
+        )
+      else if (onRefresh != null)
+        AButton(
+          label: 'Tải lại đơn hàng',
+          onPressed: onRefresh,
+        ),
       if (onViewHistory != null) ...[
         const SizedBox(height: 12),
         AButton(

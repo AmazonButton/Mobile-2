@@ -22,6 +22,7 @@ class SignUpScreen extends StatefulWidget {
   final PhoneAuthService? phoneAuthService;
   final AuthApiService? authApiService;
   final String initialPhone;
+  final String initialRole;
   final bool pairAfterRegister;
   final bool fromLogin;
 
@@ -31,6 +32,7 @@ class SignUpScreen extends StatefulWidget {
     this.phoneAuthService,
     this.authApiService,
     this.initialPhone = '',
+    this.initialRole = 'CUSTOMER',
     this.pairAfterRegister = false,
     this.fromLogin = false,
   });
@@ -122,6 +124,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
     required String email,
     required String password,
     String? phone,
+    String role = 'CUSTOMER',
+    String? storeName,
+    String? address,
   }) async {
     if (_registering || _registered) return;
     setState(() => _registering = true);
@@ -133,7 +138,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
         email: email,
         password: password,
         phone: phone,
-        role: 'CUSTOMER',
+        role: role,
+        storeName: storeName,
+        address: address,
       );
       Map<String, dynamic> activeRes = regRes;
       if (!ApiClient().isAuthenticated) {
@@ -235,11 +242,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
           ),
         ),
 
-        // Step 1: Email Registration (split teal-header card form)
+        // Step 1: Email Registration (split blue-header card form)
         StepEmailRegisterForm(
           initialFullName: _confirmedFullName,
           initialEmail: _confirmedEmail,
           initialPhone: widget.initialPhone,
+          initialRole: widget.initialRole,
           isLoading: _registering,
           onBackToLogin: _goBackToLogin,
           onSubmit: _handleEmailRegister,
@@ -304,13 +312,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
           ? AnnotatedRegion<SystemUiOverlayStyle>(
               value: SystemUiOverlayStyle.light,
               child: Scaffold(
-                backgroundColor: const Color(0xFFF2F6F8),
+                backgroundColor: const Color(0xFFF2F6FA),
                 body: Container(
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [Color(0xFF1BB7B0), Color(0xFF0E8F8E)],
+                      colors: [Color(0xFF1D7EC2), Color(0xFF0A4F7D)],
                     ),
                   ),
                   child: Column(
@@ -346,7 +354,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         child: Container(
                           width: double.infinity,
                           decoration: const BoxDecoration(
-                            color: Color(0xFFF2F6F8),
+                            color: Color(0xFFF2F6FA),
                             borderRadius: BorderRadius.vertical(
                               top: Radius.circular(32),
                             ),

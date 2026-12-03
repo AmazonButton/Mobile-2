@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/device_model.dart';
 import '../../providers/device_provider.dart';
+import '../../providers/user_provider.dart';
 import '../../services/api_client.dart';
 import '../../services/ble_gatt_wifi_helper.dart';
 import '../../services/ble_pairing_bridge.dart';
@@ -565,6 +566,20 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
     );
   }
 
+  String _friendlyErrorMessage(Object e) {
+    if (e is ApiException) {
+      if (e.statusCode == 401 ||
+          e.message.trim().toLowerCase() == 'unauthorized') {
+        return 'Phiên đăng nhập đã hết hạn hoặc chưa hợp lệ. Vui lòng đăng xuất và đăng nhập lại.';
+      }
+      return e.message;
+    }
+    if (e is StateError) {
+      return e.message.toString();
+    }
+    return 'Không thể lưu thiết bị lên hệ thống. Vui lòng kiểm tra lại mã ghép nối.';
+  }
+
   /// Bước 2B: Xác nhận ghép nối, tự động đồng bộ data cửa hàng Store A & lưu nút → Bước 3
   Future<void> _confirmAndSaveDevice() async {
     final id = _identifiedDeviceId ?? _code.text.trim();
@@ -576,22 +591,51 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
     });
 
     try {
+      await ApiClient().ensureAuthenticated();
+      if (!ApiClient().isAuthenticated) {
+        await ApiClient().refreshSession();
+      }
+      if (!mounted) return;
+      final isCustomer = context.read<UserProvider?>()?.isCustomer ?? true;
+
       Map<String, dynamic>? claimedRaw;
       if (!_isClaimed) {
-        if (_viaBle) {
+        if (_viaBle && isCustomer) {
+          Object? primaryBleError;
           try {
             claimedRaw = await DevicesApiService().bleClaim(id, bleConnected: true);
           } catch (e) {
             debugPrint('[ConnectDeviceSheet] bleClaim note: $e');
-            final payload = <String, dynamic>{'code': id};
-            if (_pairToken.text.trim().isNotEmpty) {
-              payload['pairingCode'] = _pairToken.text.trim();
+            primaryBleError = e;
+            if (e is ApiException && e.statusCode == 401) {
+              final refreshed = await ApiClient().refreshSession();
+              if (refreshed) {
+                try {
+                  claimedRaw = await DevicesApiService().bleClaim(id, bleConnected: true);
+                  primaryBleError = null;
+                } catch (retryErr) {
+                  primaryBleError = retryErr;
+                }
+              }
             }
-            try {
-              claimedRaw = await DevicesApiService().configureByCode(payload);
-            } catch (err2) {
-              debugPrint('[ConnectDeviceSheet] configureByCode fallback note: $err2');
-              if (!_wifiConfigured) rethrow;
+            if (claimedRaw == null) {
+              final payload = <String, dynamic>{'code': id};
+              if (_pairToken.text.trim().isNotEmpty) {
+                payload['pairingCode'] = _pairToken.text.trim();
+              }
+              try {
+                claimedRaw = await DevicesApiService().configureByCode(payload);
+              } catch (err2) {
+                debugPrint('[ConnectDeviceSheet] configureByCode fallback note: $err2');
+                if (!_wifiConfigured) {
+                  if (primaryBleError is ApiException &&
+                      primaryBleError.statusCode != 401 &&
+                      primaryBleError.message.trim().toLowerCase() != 'unauthorized') {
+                    throw primaryBleError;
+                  }
+                  rethrow;
+                }
+              }
             }
           }
         } else {
@@ -604,7 +648,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
           } catch (e) {
             debugPrint('[ConnectDeviceSheet] configureByCode note: $e');
             if (!_wifiConfigured) {
-              if (e is ApiException && e.statusCode == 403) {
+              if (e is ApiException && e.statusCode == 403 && isCustomer) {
                 throw StateError(
                   'Nút đang thuộc kho cửa hàng. Hãy bấm "Tìm & kết nối Bluetooth" ở Bước 1 để nhận quyền ghép nối vào tài khoản của bạn.',
                 );
@@ -654,11 +698,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = e is ApiException
-              ? e.message
-              : e is StateError
-                  ? e.message.toString()
-                  : 'Không thể lưu thiết bị lên hệ thống. Vui lòng kiểm tra lại mã ghép nối.';
+          _error = _friendlyErrorMessage(e);
         });
       }
     }
@@ -670,30 +710,25 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: active
+        color: active || done
             ? const Color(0xFFE0F2FE)
-            : done
-                ? const Color(0xFFECFDF5)
-                : const Color(0xFFF1F5F9),
+            : const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: active
+          color: active || done
               ? _brandBlue.withValues(alpha: 0.35)
-              : done
-                  ? const Color(0xFF10B981).withValues(alpha: 0.35)
-                  : Colors.transparent,
+              : Colors.transparent,
         ),
       ),
       child: Text(
         '$index. $label',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
         style: TextStyle(
           fontSize: 11.5,
           fontWeight: active || done ? FontWeight.w700 : FontWeight.w600,
-          color: active
-              ? _brandBlue
-              : done
-                  ? const Color(0xFF047857)
-                  : const Color(0xFF64748B),
+          color: active || done ? _brandBlue : const Color(0xFF64748B),
         ),
       ),
     );
@@ -762,11 +797,11 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
               // 3 Step Pills (single clean row)
               Row(
                 children: [
-                  Expanded(child: _buildStepPill(1, '1. Nhận diện')),
+                  Expanded(child: _buildStepPill(1, 'Nhận diện')),
                   const SizedBox(width: 6),
-                  Expanded(child: _buildStepPill(2, '2. Cấu hình')),
+                  Expanded(child: _buildStepPill(2, 'Cấu hình')),
                   const SizedBox(width: 6),
-                  Expanded(child: _buildStepPill(3, '3. Hoàn tất')),
+                  Expanded(child: _buildStepPill(3, 'Hoàn tất')),
                 ],
               ),
               const SizedBox(height: 18),

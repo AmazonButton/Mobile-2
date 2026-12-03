@@ -245,21 +245,8 @@ class _MainLayoutState extends State<MainLayout> {
             AppNavItem(icon: LucideIcons.userRound, label: 'Tài khoản'),
           ];
 
-    final accentColor = isAdmin
-        ? const Color(0xFF4338CA)
-        : isSystemStaff
-        ? const Color(0xFF0E7490)
-        : isStoreOwner
-        ? const Color(0xFF047857)
-        : const Color(0xFF0E6BA8);
-
-    final accentSoftColor = isAdmin
-        ? const Color(0xFFEEF2FF)
-        : isSystemStaff
-        ? const Color(0xFFECFEFF)
-        : isStoreOwner
-        ? const Color(0xFFECFDF5)
-        : const Color(0xFFE0F2FE);
+    const accentColor = Color(0xFF0E6BA8);
+    const accentSoftColor = Color(0xFFE0F2FE);
 
     if (isDeprecatedStoreRole) {
       return Scaffold(

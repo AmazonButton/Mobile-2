@@ -807,7 +807,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       rowDivider,
                       _menuRow(
                         icon: LucideIcons.wallet,
-                        iconColor: const Color(0xFF047857),
+                        iconColor: const Color(0xFF0E6BA8),
                         title: 'Ví doanh thu & Rút tiền',
                         onTap: () => Navigator.push(
                           context,
@@ -819,7 +819,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       rowDivider,
                       _menuRow(
                         icon: LucideIcons.arrowLeftRight,
-                        iconColor: const Color(0xFF047857),
+                        iconColor: const Color(0xFF0E6BA8),
                         title: 'Dòng tiền & Đối soát',
                         onTap: () => Navigator.push(
                           context,
@@ -830,22 +830,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       rowDivider,
                       _menuRow(
-                        icon: LucideIcons.package,
-                        iconColor: const Color(0xFF047857),
-                        title: 'Sản phẩm & tồn kho',
-                        onTap: () => MainLayout.switchToTab(context, 1),
-                      ),
-                      rowDivider,
-                      _menuRow(
-                        icon: LucideIcons.cpu,
-                        iconColor: const Color(0xFF0E6BA8),
-                        title: 'Danh sách nút bấm IoT',
-                        onTap: () => MainLayout.switchToTab(context, 2),
-                      ),
-                      rowDivider,
-                      _menuRow(
                         icon: LucideIcons.layoutDashboard,
-                        iconColor: const Color(0xFF047857),
+                        iconColor: const Color(0xFF0E6BA8),
                         title: 'Trung tâm vận hành & Báo cáo',
                         onTap: () => Navigator.push(
                           context,
@@ -857,7 +843,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       rowDivider,
                       _menuRow(
                         icon: LucideIcons.rotateCcw,
-                        iconColor: const Color(0xFFD97706),
+                        iconColor: const Color(0xFF0E6BA8),
                         title: 'Tiếp nhận nút trả tại quán',
                         onTap: () => Navigator.push(
                           context,
@@ -869,7 +855,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       rowDivider,
                       _menuRow(
                         icon: LucideIcons.shieldCheck,
-                        iconColor: const Color(0xFF0E7490),
+                        iconColor: const Color(0xFF0E6BA8),
                         title: 'Phiếu bảo hành đại lý',
                         onTap: () => Navigator.push(
                           context,
@@ -878,32 +864,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                       ),
-                      rowDivider,
-                      _menuRow(
-                        icon: LucideIcons.receiptText,
-                        iconColor: const Color(0xFFD97706),
-                        title: 'Đơn hàng đại lý',
-                        onTap: () => MainLayout.switchToTab(context, 3),
-                      ),
                     ] else if (isSystemStaff) ...[
                       rowDivider,
                       _menuRow(
                         icon: LucideIcons.cpu,
-                        iconColor: const Color(0xFF0E7490),
+                        iconColor: const Color(0xFF0E6BA8),
                         title: 'Kho & cấp phát nút',
                         onTap: () => MainLayout.switchToTab(context, 1),
                       ),
                       rowDivider,
                       _menuRow(
                         icon: LucideIcons.shieldCheck,
-                        iconColor: const Color(0xFF0E7490),
+                        iconColor: const Color(0xFF0E6BA8),
                         title: 'Bảo hành thiết bị',
                         onTap: () => MainLayout.switchToTab(context, 2),
                       ),
                       rowDivider,
                       _menuRow(
                         icon: LucideIcons.rotateCcw,
-                        iconColor: const Color(0xFFD97706),
+                        iconColor: const Color(0xFF0E6BA8),
                         title: 'Nhận nút trả',
                         onTap: () => MainLayout.switchToTab(context, 3),
                       ),
@@ -911,7 +890,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       rowDivider,
                       _menuRow(
                         icon: LucideIcons.shield,
-                        iconColor: const Color(0xFF4338CA),
+                        iconColor: const Color(0xFF0E6BA8),
                         title: 'Trung tâm quản trị sàn (RBAC, PayOS, Gói)',
                         onTap: () => Navigator.push(
                           context,
@@ -923,7 +902,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       rowDivider,
                       _menuRow(
                         icon: LucideIcons.arrowLeftRight,
-                        iconColor: const Color(0xFF4338CA),
+                        iconColor: const Color(0xFF0E6BA8),
                         title: 'Dòng tiền & Đối soát sàn',
                         onTap: () => Navigator.push(
                           context,
@@ -935,7 +914,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       rowDivider,
                       _menuRow(
                         icon: LucideIcons.store,
-                        iconColor: const Color(0xFF4338CA),
+                        iconColor: const Color(0xFF0E6BA8),
                         title: 'Danh sách cửa hàng đối tác',
                         onTap: () => MainLayout.switchToTab(context, 1),
                       ),
@@ -949,14 +928,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       rowDivider,
                       _menuRow(
                         icon: LucideIcons.receiptText,
-                        iconColor: const Color(0xFFD97706),
+                        iconColor: const Color(0xFF0E6BA8),
                         title: 'Đơn hàng toàn hệ thống',
                         onTap: () => MainLayout.switchToTab(context, 3),
                       ),
                       rowDivider,
                       _menuRow(
                         icon: LucideIcons.shieldCheck,
-                        iconColor: const Color(0xFF0E7490),
+                        iconColor: const Color(0xFF0E6BA8),
                         title: 'Phiếu bảo hành thiết bị',
                         onTap: () => Navigator.push(
                           context,
@@ -968,7 +947,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       rowDivider,
                       _menuRow(
                         icon: LucideIcons.rotateCcw,
-                        iconColor: const Color(0xFF7C3AED),
+                        iconColor: const Color(0xFF0E6BA8),
                         title: 'Thu hồi nút & Hoàn cọc',
                         onTap: () => Navigator.push(
                           context,

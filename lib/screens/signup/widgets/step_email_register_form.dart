@@ -6,11 +6,12 @@ import '../../../widgets/app_motion.dart';
 import '../../../widgets/sample_a.dart';
 import 'signup_theme.dart';
 
-/// Step 1: Single-page Email Registration form matching the split teal-header card design.
+/// Step 1: Single-page Email Registration form matching the split blue-header card design & Web role toggle.
 class StepEmailRegisterForm extends StatefulWidget {
   final String initialFullName;
   final String initialEmail;
   final String initialPhone;
+  final String initialRole;
   final bool isLoading;
   final VoidCallback? onBackToLogin;
   final void Function({
@@ -19,6 +20,9 @@ class StepEmailRegisterForm extends StatefulWidget {
     required String email,
     required String password,
     String? phone,
+    String role,
+    String? storeName,
+    String? address,
   })
   onSubmit;
 
@@ -27,6 +31,7 @@ class StepEmailRegisterForm extends StatefulWidget {
     this.initialFullName = '',
     this.initialEmail = '',
     this.initialPhone = '',
+    this.initialRole = 'CUSTOMER',
     required this.onSubmit,
     this.isLoading = false,
     this.onBackToLogin,
@@ -37,7 +42,7 @@ class StepEmailRegisterForm extends StatefulWidget {
 }
 
 class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
-  static const Color _tealAction = Color(0xFF0C7B79);
+  static const Color _brandBlue = Color(0xFF0E6BA8);
   static const Color _inkDark = Color(0xFF0F172A);
   static const Color _inkMuted = Color(0xFF64748B);
   static const Color _borderSoft = Color(0xFFDCE5EC);
@@ -54,7 +59,10 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
   late final TextEditingController _phoneCtrl;
   late final TextEditingController _passwordCtrl;
   late final TextEditingController _confirmPasswordCtrl;
+  late final TextEditingController _storeNameCtrl;
+  late final TextEditingController _storeAddressCtrl;
 
+  late String _selectedRole;
   bool _usernameManuallyEdited = false;
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
@@ -65,18 +73,22 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
   String? _emailError;
   String? _usernameError;
   String? _phoneError;
+  String? _storeNameError;
   String? _passwordError;
   String? _confirmError;
 
   @override
   void initState() {
     super.initState();
+    _selectedRole = widget.initialRole == 'STORE_OWNER' ? 'STORE_OWNER' : 'CUSTOMER';
     _fullNameCtrl = TextEditingController(text: widget.initialFullName);
     _emailCtrl = TextEditingController(text: widget.initialEmail);
     _usernameCtrl = TextEditingController();
     _phoneCtrl = TextEditingController(text: widget.initialPhone);
     _passwordCtrl = TextEditingController();
     _confirmPasswordCtrl = TextEditingController();
+    _storeNameCtrl = TextEditingController();
+    _storeAddressCtrl = TextEditingController();
 
     _fullNameCtrl.addListener(_validate);
     _emailCtrl.addListener(_onEmailChanged);
@@ -84,6 +96,7 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
     _phoneCtrl.addListener(_validate);
     _passwordCtrl.addListener(_validate);
     _confirmPasswordCtrl.addListener(_validate);
+    _storeNameCtrl.addListener(_validate);
   }
 
   @override
@@ -94,6 +107,8 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
     _phoneCtrl.dispose();
     _passwordCtrl.dispose();
     _confirmPasswordCtrl.dispose();
+    _storeNameCtrl.dispose();
+    _storeAddressCtrl.dispose();
     super.dispose();
   }
 
@@ -117,8 +132,10 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
     final email = _emailCtrl.text.trim().toLowerCase();
     final username = _usernameCtrl.text.trim();
     final phone = _phoneCtrl.text.trim();
+    final storeName = _storeNameCtrl.text.trim();
     final password = _passwordCtrl.text;
     final confirm = _confirmPasswordCtrl.text;
+    final isStore = _selectedRole == 'STORE_OWNER';
 
     setState(() {
       _nameError = (_submittedOnce && name.isEmpty)
@@ -139,6 +156,9 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
       _phoneError = phone.isNotEmpty
           ? PhoneValidator.validateContact(phone, required: false)
           : null;
+      _storeNameError = isStore && _submittedOnce && storeName.length < 2
+          ? 'Vui lòng nhập tên cửa hàng / đại lý (tối thiểu 2 ký tự)'
+          : null;
       _passwordError = (_submittedOnce && password.isEmpty)
           ? 'Vui lòng nhập mật khẩu'
           : (password.isNotEmpty && !_passwordRegex.hasMatch(password))
@@ -157,9 +177,12 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
     final email = _emailCtrl.text.trim().toLowerCase();
     final username = _usernameCtrl.text.trim();
     final phone = _phoneCtrl.text.trim();
+    final storeName = _storeNameCtrl.text.trim();
     final password = _passwordCtrl.text;
     final confirm = _confirmPasswordCtrl.text;
+    final storeValid = _selectedRole != 'STORE_OWNER' || storeName.length >= 2;
     return _agreedToTerms &&
+        storeValid &&
         name.length >= 2 &&
         _emailRegex.hasMatch(email) &&
         _usernameRegex.hasMatch(username) &&
@@ -185,12 +208,19 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
     HapticFeedback.mediumImpact();
     FocusScope.of(context).unfocus();
     final phone = _phoneCtrl.text.trim();
+    final storeName = _storeNameCtrl.text.trim();
+    final address = _storeAddressCtrl.text.trim();
     widget.onSubmit(
       fullName: _fullNameCtrl.text.trim(),
       username: _usernameCtrl.text.trim().toLowerCase(),
       email: _emailCtrl.text.trim().toLowerCase(),
       password: _passwordCtrl.text,
       phone: phone.isNotEmpty ? PhoneValidator.normalize(phone) : null,
+      role: _selectedRole,
+      storeName: _selectedRole == 'STORE_OWNER' && storeName.isNotEmpty
+          ? storeName
+          : null,
+      address: address.isNotEmpty ? address : null,
     );
   }
 
@@ -234,7 +264,7 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(26),
-      borderSide: const BorderSide(color: _tealAction, width: 1.6),
+      borderSide: const BorderSide(color: _brandBlue, width: 1.6),
     ),
   );
 
@@ -251,6 +281,7 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
 
   @override
   Widget build(BuildContext context) {
+    final isStore = _selectedRole == 'STORE_OWNER';
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         24,
@@ -274,7 +305,98 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
                   letterSpacing: -0.3,
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
+
+              // Role Selector matching Web (Khách hàng / Cửa hàng)
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE6EEF6),
+                  borderRadius: BorderRadius.circular(26),
+                  border: Border.all(color: const Color(0xFFD2E0EE)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: widget.isLoading
+                            ? null
+                            : () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _selectedRole = 'CUSTOMER');
+                                _validate();
+                              },
+                        child: AnimatedContainer(
+                          duration: AppMotion.fastDuration,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: !isStore ? _brandBlue : Colors.transparent,
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                LucideIcons.user,
+                                size: 15,
+                                color: !isStore ? Colors.white : _inkMuted,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Khách hàng',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: !isStore ? Colors.white : _inkDark,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: widget.isLoading
+                            ? null
+                            : () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _selectedRole = 'STORE_OWNER');
+                                _validate();
+                              },
+                        child: AnimatedContainer(
+                          duration: AppMotion.fastDuration,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: isStore ? _brandBlue : Colors.transparent,
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                LucideIcons.store,
+                                size: 15,
+                                color: isStore ? Colors.white : _inkMuted,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Cửa hàng',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: isStore ? Colors.white : _inkDark,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
 
               _fieldLabel('Họ và tên'),
               TextField(
@@ -366,8 +488,9 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
                 controller: _confirmPasswordCtrl,
                 enabled: !widget.isLoading,
                 obscureText: _obscureConfirm,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _handleSubmit(),
+                textInputAction:
+                    isStore ? TextInputAction.next : TextInputAction.done,
+                onSubmitted: isStore ? null : (_) => _handleSubmit(),
                 decoration: _pillDecoration(
                   'Nhập lại mật khẩu',
                   error: _confirmError,
@@ -383,9 +506,34 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
                 ),
               ),
               _errorText(_confirmError),
+
+              if (isStore) ...[
+                const SizedBox(height: 13),
+                _fieldLabel('Tên cửa hàng / Đại lý *'),
+                TextField(
+                  controller: _storeNameCtrl,
+                  enabled: !widget.isLoading,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  decoration: _pillDecoration(
+                    'VD: Đại lý Nước & Gas An Phú',
+                    error: _storeNameError,
+                  ),
+                ),
+                _errorText(_storeNameError),
+                const SizedBox(height: 13),
+                _fieldLabel('Địa chỉ cửa hàng (tùy chọn)'),
+                TextField(
+                  controller: _storeAddressCtrl,
+                  enabled: !widget.isLoading,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _handleSubmit(),
+                  decoration: _pillDecoration('Số nhà, tên đường, phường/xã'),
+                ),
+              ],
               const SizedBox(height: 12),
 
-              // Agree Terms & Conditions checkbox (matches reference)
+              // Agree Terms & Conditions checkbox
               Row(
                 children: [
                   SizedBox(
@@ -393,7 +541,7 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
                     height: 24,
                     child: Checkbox(
                       value: _agreedToTerms,
-                      activeColor: _tealAction,
+                      activeColor: _brandBlue,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(5),
                       ),
@@ -425,10 +573,10 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
                             TextSpan(
                               text: 'Điều khoản & Chính sách',
                               style: TextStyle(
-                                color: _tealAction,
+                                color: _brandBlue,
                                 fontWeight: FontWeight.w700,
                                 decoration: TextDecoration.underline,
-                                decorationColor: _tealAction,
+                                decorationColor: _brandBlue,
                               ),
                             ),
                           ],
@@ -440,7 +588,7 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
               ),
               const SizedBox(height: 20),
 
-              // Primary Teal Pill Button: Tạo tài khoản
+              // Primary Ocean Blue Pill Button: Tạo tài khoản
               TactilePress(
                 scaleDown: widget.isLoading ? 1.0 : 0.97,
                 borderRadius: BorderRadius.circular(28),
@@ -449,8 +597,8 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
                   child: FilledButton(
                     onPressed: widget.isLoading ? null : _handleSubmit,
                     style: FilledButton.styleFrom(
-                      backgroundColor: _tealAction,
-                      disabledBackgroundColor: _tealAction.withValues(
+                      backgroundColor: _brandBlue,
+                      disabledBackgroundColor: _brandBlue.withValues(
                         alpha: 0.55,
                       ),
                       foregroundColor: Colors.white,
@@ -500,8 +648,8 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
                     onPressed: widget.isLoading ? null : widget.onBackToLogin,
                     style: OutlinedButton.styleFrom(
                       backgroundColor: Colors.transparent,
-                      foregroundColor: _tealAction,
-                      side: const BorderSide(color: _tealAction, width: 1.5),
+                      foregroundColor: _brandBlue,
+                      side: const BorderSide(color: _brandBlue, width: 1.5),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(28),
                       ),
