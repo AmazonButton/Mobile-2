@@ -18,10 +18,18 @@ import '../widgets/sample_a.dart';
 import 'dashboard_screen.dart';
 import 'forgot_info_screen.dart';
 import 'signup_screen.dart';
+import 'welcome_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   final GoogleLoginService? googleService;
-  const LoginScreen({super.key, this.googleService});
+  final bool autoTriggerGoogle;
+  final bool autoTriggerPhone;
+  const LoginScreen({
+    super.key,
+    this.googleService,
+    this.autoTriggerGoogle = false,
+    this.autoTriggerPhone = false,
+  });
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -75,6 +83,20 @@ class _LoginScreenState extends State<LoginScreen> {
 
     _emailController.addListener(_onEmailChanged);
     _passwordController.addListener(_onPasswordChanged);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoTriggerGoogle) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _handleGoogleLogin();
+      });
+    } else if (widget.autoTriggerPhone) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openPhoneLoginSheet();
+      });
+    }
   }
 
   @override
@@ -380,15 +402,22 @@ class _LoginScreenState extends State<LoginScreen> {
             style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -0.3),
           ),
           leading: BackButton(
-            onPressed: _isLoading
-                ? null
-                : () {
-                    if (_step > 0) {
-                      _changeStep(_step - 1);
-                    } else {
-                      Navigator.of(context).maybePop();
-                    }
-                  },
+            onPressed: () {
+              if (_isLoading) {
+                GoogleLoginService.cancelPending();
+                setState(() => _isLoading = false);
+                return;
+              }
+              if (_step > 0) {
+                _changeStep(_step - 1);
+              } else if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              } else {
+                Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+                );
+              }
+            },
           ),
         ),
         body: SafeArea(

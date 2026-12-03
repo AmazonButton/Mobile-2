@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'auth_api_service.dart';
@@ -16,6 +17,16 @@ class GoogleLoginService {
   static const MethodChannel _deepLinkChannel = MethodChannel('smartorder/deep_link');
   static const String _webOAuthBridgeUrl =
       'https://smart-order-button.vercel.app/login?mobile_redirect=smartorder://auth/google';
+
+  static Completer<String?>? _activeWebCompleter;
+
+  static void cancelPending() {
+    final c = _activeWebCompleter;
+    if (c != null && !c.isCompleted) {
+      c.complete(null);
+    }
+    _activeWebCompleter = null;
+  }
 
   final Future<String?> Function() _acquire;
   final AuthApiService _auth;
@@ -93,6 +104,8 @@ class GoogleLoginService {
 
   static Future<String?> _webOAuthFallbackToken() async {
     final completer = Completer<String?>();
+    _activeWebCompleter = completer;
+
     void handleUri(String rawLink) {
       if (completer.isCompleted) return;
       final uri = Uri.tryParse(rawLink);
@@ -106,6 +119,15 @@ class GoogleLoginService {
       completer.complete((token != null && token.isNotEmpty) ? token : null);
     }
 
+    final lifecycleObserver = _ResumeCancelObserver(() {
+      Future<void>.delayed(const Duration(milliseconds: 1500), () {
+        if (!completer.isCompleted) {
+          completer.complete(null);
+        }
+      });
+    });
+
+    WidgetsBinding.instance.addObserver(lifecycleObserver);
     _deepLinkChannel.setMethodCallHandler((call) async {
       if (call.method == 'onDeepLink' && call.arguments is String) {
         handleUri(call.arguments as String);
@@ -115,11 +137,11 @@ class GoogleLoginService {
     try {
       final launched = await launchUrl(
         Uri.parse(_webOAuthBridgeUrl),
-        mode: LaunchMode.externalApplication,
+        mode: LaunchMode.inAppBrowserView,
       );
       if (!launched) {
         throw ApiException(
-          message: 'Không mở được trình duyệt để đăng nhập Google.',
+          message: 'Không mở được giao diện đăng nhập Google.',
           statusCode: 0,
         );
       }
@@ -128,7 +150,11 @@ class GoogleLoginService {
         onTimeout: () => null,
       );
     } finally {
+      WidgetsBinding.instance.removeObserver(lifecycleObserver);
       _deepLinkChannel.setMethodCallHandler(null);
+      if (_activeWebCompleter == completer) {
+        _activeWebCompleter = null;
+      }
     }
   }
 
@@ -147,6 +173,21 @@ class GoogleLoginService {
       return await _auth.googleLogin(token);
     } finally {
       _busy = false;
+    }
+  }
+}
+
+class _ResumeCancelObserver with WidgetsBindingObserver {
+  _ResumeCancelObserver(this.onResumed);
+  final VoidCallback onResumed;
+  bool _sawPause = false;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+      _sawPause = true;
+    } else if (state == AppLifecycleState.resumed && _sawPause) {
+      onResumed();
     }
   }
 }
