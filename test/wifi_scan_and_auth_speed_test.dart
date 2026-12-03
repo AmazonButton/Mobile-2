@@ -173,7 +173,7 @@ void main() {
       await tester.enterText(fields.at(5), 'Password123!');
       await tester.pump();
 
-      final submitBtn = find.text('Đăng ký bằng Email');
+      final submitBtn = find.text('Tạo tài khoản');
       await tester.ensureVisible(submitBtn);
       await tester.tap(submitBtn);
       await tester.pumpAndSettle();

@@ -2,23 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../utils/utils.dart';
-import '../../../widgets/auth_guide.dart';
+import '../../../widgets/app_motion.dart';
+import '../../../widgets/sample_a.dart';
 import 'signup_theme.dart';
-import 'signup_ui_components.dart';
 
-/// Step 1: Email Registration form matching Web FE (`/auth/register`).
+/// Step 1: Single-page Email Registration form matching the split teal-header card design.
 class StepEmailRegisterForm extends StatefulWidget {
   final String initialFullName;
   final String initialEmail;
   final String initialPhone;
   final bool isLoading;
+  final VoidCallback? onBackToLogin;
   final void Function({
     required String fullName,
     required String username,
     required String email,
     required String password,
     String? phone,
-  }) onSubmit;
+  })
+  onSubmit;
 
   const StepEmailRegisterForm({
     super.key,
@@ -27,6 +29,7 @@ class StepEmailRegisterForm extends StatefulWidget {
     this.initialPhone = '',
     required this.onSubmit,
     this.isLoading = false,
+    this.onBackToLogin,
   });
 
   @override
@@ -34,6 +37,11 @@ class StepEmailRegisterForm extends StatefulWidget {
 }
 
 class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
+  static const Color _tealAction = Color(0xFF0C7B79);
+  static const Color _inkDark = Color(0xFF0F172A);
+  static const Color _inkMuted = Color(0xFF64748B);
+  static const Color _borderSoft = Color(0xFFDCE5EC);
+
   static final _emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
   static final _usernameRegex = RegExp(r'^[a-zA-Z0-9_.]{3,30}$');
   static final _passwordRegex = RegExp(
@@ -50,6 +58,8 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
   bool _usernameManuallyEdited = false;
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
+  bool _agreedToTerms = true;
+  bool _submittedOnce = false;
 
   String? _nameError;
   String? _emailError;
@@ -111,22 +121,32 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
     final confirm = _confirmPasswordCtrl.text;
 
     setState(() {
-      _nameError = (name.isNotEmpty && name.length < 2)
+      _nameError = (_submittedOnce && name.isEmpty)
+          ? 'Vui lòng nhập họ và tên'
+          : (name.isNotEmpty && name.length < 2)
           ? 'Họ và tên tối thiểu 2 ký tự'
           : null;
-      _emailError = (email.isNotEmpty && !_emailRegex.hasMatch(email))
+      _emailError = (_submittedOnce && email.isEmpty)
+          ? 'Vui lòng nhập địa chỉ email'
+          : (email.isNotEmpty && !_emailRegex.hasMatch(email))
           ? 'Định dạng email không hợp lệ'
           : null;
-      _usernameError = (username.isNotEmpty && !_usernameRegex.hasMatch(username))
+      _usernameError = (_submittedOnce && username.isEmpty)
+          ? 'Vui lòng nhập tên đăng nhập'
+          : (username.isNotEmpty && !_usernameRegex.hasMatch(username))
           ? '3–30 ký tự (chữ cái, số, _ hoặc .)'
           : null;
       _phoneError = phone.isNotEmpty
           ? PhoneValidator.validateContact(phone, required: false)
           : null;
-      _passwordError = (password.isNotEmpty && !_passwordRegex.hasMatch(password))
+      _passwordError = (_submittedOnce && password.isEmpty)
+          ? 'Vui lòng nhập mật khẩu'
+          : (password.isNotEmpty && !_passwordRegex.hasMatch(password))
           ? 'Tối thiểu 8 ký tự gồm chữ hoa, chữ thường, số và ký tự đặc biệt'
           : null;
-      _confirmError = (confirm.isNotEmpty && confirm != password)
+      _confirmError = (_submittedOnce && confirm.isEmpty)
+          ? 'Vui lòng xác nhận mật khẩu'
+          : (confirm.isNotEmpty && confirm != password)
           ? 'Mật khẩu xác nhận không trùng khớp'
           : null;
     });
@@ -139,7 +159,8 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
     final phone = _phoneCtrl.text.trim();
     final password = _passwordCtrl.text;
     final confirm = _confirmPasswordCtrl.text;
-    return name.length >= 2 &&
+    return _agreedToTerms &&
+        name.length >= 2 &&
         _emailRegex.hasMatch(email) &&
         _usernameRegex.hasMatch(username) &&
         PhoneValidator.validateContact(phone, required: false) == null &&
@@ -148,7 +169,19 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
   }
 
   void _handleSubmit() {
-    if (!_isFormValid || widget.isLoading) return;
+    if (widget.isLoading) return;
+    _submittedOnce = true;
+    _validate();
+    if (!_agreedToTerms) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Vui lòng đồng ý với Điều khoản & Chính sách.'),
+        ),
+      );
+      return;
+    }
+    if (!_isFormValid) return;
+
     HapticFeedback.mediumImpact();
     FocusScope.of(context).unfocus();
     final phone = _phoneCtrl.text.trim();
@@ -162,54 +195,53 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
   }
 
   Widget _fieldLabel(String label) => Padding(
-    padding: const EdgeInsets.only(bottom: 6),
+    padding: const EdgeInsets.only(left: 4, bottom: 6),
     child: Text(
       label,
       style: const TextStyle(
-        fontSize: 13,
+        fontSize: 13.5,
         fontWeight: FontWeight.w700,
-        color: Color(0xFF334155),
-        fontFamily: SignupTheme.fontFamily,
+        color: _inkDark,
       ),
     ),
   );
 
-  InputDecoration _decoration(
+  InputDecoration _pillDecoration(
     String hint, {
     String? error,
     Widget? suffixIcon,
   }) => InputDecoration(
     hintText: hint,
     hintStyle: const TextStyle(
-      color: SignupTheme.figmaMuted,
+      color: Color(0xFF94A3B8),
       fontSize: 14.5,
-      fontWeight: FontWeight.normal,
+      fontWeight: FontWeight.w400,
     ),
     filled: true,
-    fillColor: SignupTheme.figmaInputBg,
+    fillColor: Colors.white,
     suffixIcon: suffixIcon,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
     border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: SignupTheme.figmaBorder, width: 1.2),
+      borderRadius: BorderRadius.circular(26),
+      borderSide: const BorderSide(color: _borderSoft, width: 1.1),
     ),
     enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(26),
       borderSide: BorderSide(
-        color: error != null ? SignupTheme.figmaDanger : SignupTheme.figmaBorder,
-        width: 1.2,
+        color: error != null ? SignupTheme.figmaDanger : _borderSoft,
+        width: 1.1,
       ),
     ),
     focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: SignupTheme.figmaBlue, width: 1.6),
+      borderRadius: BorderRadius.circular(26),
+      borderSide: const BorderSide(color: _tealAction, width: 1.6),
     ),
   );
 
   Widget _errorText(String? err) {
     if (err == null) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(top: 5),
+      padding: const EdgeInsets.only(left: 8, top: 4),
       child: Text(
         err,
         style: const TextStyle(color: SignupTheme.figmaDanger, fontSize: 12),
@@ -220,142 +252,273 @@ class _StepEmailRegisterFormState extends State<StepEmailRegisterForm> {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 6),
-          AuthGuide(
-            message: 'Đăng ký tài khoản bằng Email giống trên Web để đồng bộ ngay.',
-            mood: widget.isLoading ? GuideMood.waiting : GuideMood.guiding,
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Tạo tài khoản mới',
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              color: SignupTheme.figmaDark,
-              fontFamily: SignupTheme.fontFamily,
-            ),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Nhập thông tin email và mật khẩu để bắt đầu sử dụng.',
-            style: TextStyle(
-              fontSize: 14,
-              color: SignupTheme.figmaMuted,
-              fontFamily: SignupTheme.fontFamily,
-            ),
-          ),
-          const SizedBox(height: 18),
+      padding: EdgeInsets.fromLTRB(
+        24,
+        24,
+        24,
+        MediaQuery.paddingOf(context).bottom + 24,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: SampleA.formWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Tạo tài khoản mới',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: _inkDark,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(height: 20),
 
-          _fieldLabel('Họ và tên *'),
-          TextField(
-            controller: _fullNameCtrl,
-            textCapitalization: TextCapitalization.words,
-            decoration: _decoration('Nguyễn Văn A', error: _nameError),
-          ),
-          _errorText(_nameError),
-          const SizedBox(height: 12),
+              _fieldLabel('Họ và tên'),
+              TextField(
+                controller: _fullNameCtrl,
+                enabled: !widget.isLoading,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                decoration: _pillDecoration(
+                  'Nhập họ và tên của bạn',
+                  error: _nameError,
+                ),
+              ),
+              _errorText(_nameError),
+              const SizedBox(height: 13),
 
-          _fieldLabel('Email *'),
-          TextField(
-            controller: _emailCtrl,
-            keyboardType: TextInputType.emailAddress,
-            autocorrect: false,
-            decoration: _decoration('name@example.com', error: _emailError),
-          ),
-          _errorText(_emailError),
-          const SizedBox(height: 12),
+              _fieldLabel('Địa chỉ Email'),
+              TextField(
+                controller: _emailCtrl,
+                enabled: !widget.isLoading,
+                keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
+                textInputAction: TextInputAction.next,
+                decoration: _pillDecoration(
+                  'Nhập email của bạn',
+                  error: _emailError,
+                ),
+              ),
+              _errorText(_emailError),
+              const SizedBox(height: 13),
 
-          _fieldLabel('Tên đăng nhập *'),
-          TextField(
-            controller: _usernameCtrl,
-            autocorrect: false,
-            onChanged: (_) => _usernameManuallyEdited = true,
-            decoration: _decoration('vd: nguyenvana', error: _usernameError),
-          ),
-          _errorText(_usernameError),
-          const SizedBox(height: 12),
+              _fieldLabel('Tên đăng nhập'),
+              TextField(
+                controller: _usernameCtrl,
+                enabled: !widget.isLoading,
+                autocorrect: false,
+                textInputAction: TextInputAction.next,
+                onChanged: (_) => _usernameManuallyEdited = true,
+                decoration: _pillDecoration(
+                  'vd: nguyenvana',
+                  error: _usernameError,
+                ),
+              ),
+              _errorText(_usernameError),
+              const SizedBox(height: 13),
 
-          _fieldLabel('Số điện thoại (tùy chọn)'),
-          TextField(
-            controller: _phoneCtrl,
-            keyboardType: TextInputType.phone,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(10),
+              _fieldLabel('Số điện thoại (tùy chọn)'),
+              TextField(
+                controller: _phoneCtrl,
+                enabled: !widget.isLoading,
+                keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.next,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(10),
+                ],
+                decoration: _pillDecoration(
+                  '0912345678',
+                  error: _phoneError,
+                ),
+              ),
+              _errorText(_phoneError),
+              const SizedBox(height: 13),
+
+              _fieldLabel('Mật khẩu'),
+              TextField(
+                controller: _passwordCtrl,
+                enabled: !widget.isLoading,
+                obscureText: _obscurePassword,
+                textInputAction: TextInputAction.next,
+                decoration: _pillDecoration(
+                  'Ít nhất 8 ký tự (Hoa, thường, số, ký tự đặc biệt)',
+                  error: _passwordError,
+                  suffixIcon: IconButton(
+                    onPressed: () =>
+                        setState(() => _obscurePassword = !_obscurePassword),
+                    icon: Icon(
+                      _obscurePassword ? LucideIcons.eye : LucideIcons.eyeOff,
+                      size: 18,
+                      color: _inkMuted,
+                    ),
+                  ),
+                ),
+              ),
+              _errorText(_passwordError),
+              const SizedBox(height: 13),
+
+              _fieldLabel('Xác nhận mật khẩu'),
+              TextField(
+                controller: _confirmPasswordCtrl,
+                enabled: !widget.isLoading,
+                obscureText: _obscureConfirm,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _handleSubmit(),
+                decoration: _pillDecoration(
+                  'Nhập lại mật khẩu',
+                  error: _confirmError,
+                  suffixIcon: IconButton(
+                    onPressed: () =>
+                        setState(() => _obscureConfirm = !_obscureConfirm),
+                    icon: Icon(
+                      _obscureConfirm ? LucideIcons.eye : LucideIcons.eyeOff,
+                      size: 18,
+                      color: _inkMuted,
+                    ),
+                  ),
+                ),
+              ),
+              _errorText(_confirmError),
+              const SizedBox(height: 12),
+
+              // Agree Terms & Conditions checkbox (matches reference)
+              Row(
+                children: [
+                  SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: Checkbox(
+                      value: _agreedToTerms,
+                      activeColor: _tealAction,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      side: const BorderSide(
+                        color: Color(0xFF94A3B8),
+                        width: 1.4,
+                      ),
+                      onChanged: widget.isLoading
+                          ? null
+                          : (v) => setState(() => _agreedToTerms = v ?? false),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: widget.isLoading
+                          ? null
+                          : () => setState(
+                              () => _agreedToTerms = !_agreedToTerms,
+                            ),
+                      child: const Text.rich(
+                        TextSpan(
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: Color(0xFF334155),
+                          ),
+                          children: [
+                            TextSpan(text: 'Tôi đồng ý với '),
+                            TextSpan(
+                              text: 'Điều khoản & Chính sách',
+                              style: TextStyle(
+                                color: _tealAction,
+                                fontWeight: FontWeight.w700,
+                                decoration: TextDecoration.underline,
+                                decorationColor: _tealAction,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+
+              // Primary Teal Pill Button: Tạo tài khoản
+              TactilePress(
+                scaleDown: widget.isLoading ? 1.0 : 0.97,
+                borderRadius: BorderRadius.circular(28),
+                child: SizedBox(
+                  height: 52,
+                  child: FilledButton(
+                    onPressed: widget.isLoading ? null : _handleSubmit,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _tealAction,
+                      disabledBackgroundColor: _tealAction.withValues(
+                        alpha: 0.55,
+                      ),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(28),
+                      ),
+                    ),
+                    child: widget.isLoading
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.4,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            'Tạo tài khoản',
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Already have an account? + Back to Login Outlined Pill
+              const Text(
+                'Đã có tài khoản?',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: _inkMuted,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 10),
+              TactilePress(
+                scaleDown: widget.isLoading ? 1.0 : 0.97,
+                borderRadius: BorderRadius.circular(28),
+                child: SizedBox(
+                  height: 48,
+                  child: OutlinedButton(
+                    onPressed: widget.isLoading ? null : widget.onBackToLogin,
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      foregroundColor: _tealAction,
+                      side: const BorderSide(color: _tealAction, width: 1.5),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(28),
+                      ),
+                    ),
+                    child: const Text(
+                      'Quay lại đăng nhập',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ],
-            decoration: _decoration('0912345678', error: _phoneError),
           ),
-          _errorText(_phoneError),
-          const SizedBox(height: 12),
-
-          _fieldLabel('Mật khẩu *'),
-          TextField(
-            controller: _passwordCtrl,
-            obscureText: _obscurePassword,
-            decoration: _decoration(
-              'Ít nhất 8 ký tự (Hoa, thường, số, ký tự đặc biệt)',
-              error: _passwordError,
-              suffixIcon: IconButton(
-                onPressed: () =>
-                    setState(() => _obscurePassword = !_obscurePassword),
-                icon: Icon(
-                  _obscurePassword ? LucideIcons.eye : LucideIcons.eyeOff,
-                  size: 18,
-                  color: SignupTheme.figmaMuted,
-                ),
-              ),
-            ),
-          ),
-          _errorText(_passwordError),
-          const SizedBox(height: 12),
-
-          _fieldLabel('Xác nhận mật khẩu *'),
-          TextField(
-            controller: _confirmPasswordCtrl,
-            obscureText: _obscureConfirm,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _handleSubmit(),
-            decoration: _decoration(
-              'Nhập lại mật khẩu',
-              error: _confirmError,
-              suffixIcon: IconButton(
-                onPressed: () =>
-                    setState(() => _obscureConfirm = !_obscureConfirm),
-                icon: Icon(
-                  _obscureConfirm ? LucideIcons.eye : LucideIcons.eyeOff,
-                  size: 18,
-                  color: SignupTheme.figmaMuted,
-                ),
-              ),
-            ),
-          ),
-          _errorText(_confirmError),
-
-          const SizedBox(height: 24),
-          SignupPrimaryButton(
-            label: widget.isLoading ? 'Đang tạo tài khoản...' : 'Đăng ký bằng Email',
-            isEnabled: _isFormValid && !widget.isLoading,
-            isLoading: widget.isLoading,
-            onTap: _handleSubmit,
-          ),
-          const SizedBox(height: 12),
-          const Center(
-            child: Text(
-              'Bằng việc tiếp tục, bạn đồng ý với Điều khoản và Chính sách bảo mật.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                color: SignupTheme.figmaMuted,
-                fontFamily: SignupTheme.fontFamily,
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-        ],
+        ),
       ),
     );
   }

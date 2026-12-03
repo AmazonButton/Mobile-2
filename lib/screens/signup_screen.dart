@@ -23,6 +23,7 @@ class SignUpScreen extends StatefulWidget {
   final AuthApiService? authApiService;
   final String initialPhone;
   final bool pairAfterRegister;
+  final bool fromLogin;
 
   const SignUpScreen({
     super.key,
@@ -31,6 +32,7 @@ class SignUpScreen extends StatefulWidget {
     this.authApiService,
     this.initialPhone = '',
     this.pairAfterRegister = false,
+    this.fromLogin = false,
   });
 
   @override
@@ -205,8 +207,92 @@ class _SignUpScreenState extends State<SignUpScreen> {
     );
   }
 
+  void _goBackToLogin() {
+    if (_registering) return;
+    if (widget.fromLogin && Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isSplitSignupForm = _currentStep == 1;
+    final topPadding = MediaQuery.paddingOf(context).top;
+
+    final pageView = PageView(
+      controller: _pageController,
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        // Step 0: Welcome
+        StepWelcomeView(
+          onStart: () => _goToStep(_registered ? 3 : 1),
+          onLogin: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const LoginScreen()),
+          ),
+        ),
+
+        // Step 1: Email Registration (split teal-header card form)
+        StepEmailRegisterForm(
+          initialFullName: _confirmedFullName,
+          initialEmail: _confirmedEmail,
+          initialPhone: widget.initialPhone,
+          isLoading: _registering,
+          onBackToLogin: _goBackToLogin,
+          onSubmit: _handleEmailRegister,
+        ),
+
+        // Step 2: Reserved (skipped — email registration logs in directly)
+        const SizedBox.shrink(),
+
+        // Step 3: BLE Discovery & Pairing
+        StepBlePairingView(
+          key: _bleStepKey,
+          onDevicePaired: ({
+            required String deviceId,
+            required String deviceName,
+            BluetoothDevice? bleDevice,
+            String? sessionId,
+          }) {
+            setState(() {
+              _pairedDeviceId = deviceId;
+              _pairedDeviceName = deviceName;
+              _pairedBleDevice = bleDevice;
+              _provisioningSessionId = sessionId;
+            });
+          },
+          onPairingComplete: () => _goToStep(4),
+          onSkip: _finishAndGoToApp,
+        ),
+
+        // Step 4: WiFi Setup
+        StepWifiSetupView(
+          key: _wifiStepKey,
+          deviceId: _pairedDeviceId,
+          selectedDeviceName: _pairedDeviceName,
+          bleDevice: _pairedBleDevice,
+          sessionId: _provisioningSessionId,
+          onWifiProvisioned: (ssid) {
+            setState(() => _configuredWifiSsid = ssid);
+          },
+          onWifiConnected: () => _goToStep(5),
+          onSkip: _finishAndGoToApp,
+        ),
+
+        // Step 5: Success & Completion
+        StepSuccessView(
+          fullName: _confirmedFullName,
+          deviceName: _pairedDeviceName,
+          wifiSsid: _configuredWifiSsid,
+          onFinish: _finishAndGoToApp,
+          onAddAnotherDevice: () => _goToStep(3),
+        ),
+      ],
+    );
+
     return PopScope(
       canPop:
           !_registering &&
@@ -214,90 +300,85 @@ class _SignUpScreenState extends State<SignUpScreen> {
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) _handleBack();
       },
-      child: Scaffold(
-        backgroundColor: SignupTheme.figmaBg,
-        body: SafeArea(
-          child: Column(
-            children: [
-              SignupTopStepper(
-                currentStep: _currentStep,
-                onBack: _handleBack,
-                onHelp: () => showSignupHelpBottomSheet(context),
-              ),
-              Expanded(
-                child: PageView(
-                  controller: _pageController,
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: [
-                    // Step 0: Welcome
-                    StepWelcomeView(
-                      onStart: () => _goToStep(_registered ? 3 : 1),
-                      onLogin: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const LoginScreen()),
+      child: isSplitSignupForm
+          ? AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle.light,
+              child: Scaffold(
+                backgroundColor: const Color(0xFFF2F6F8),
+                body: Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF1BB7B0), Color(0xFF0E8F8E)],
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(8, topPadding + 6, 8, 12),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              onPressed: _handleBack,
+                              icon: const Icon(
+                                Icons.arrow_back,
+                                color: Colors.white,
+                              ),
+                              tooltip: 'Quay lại',
+                            ),
+                            const Expanded(
+                              child: Text(
+                                'Đăng ký',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 48),
+                          ],
+                        ),
                       ),
+                      Expanded(
+                        child: Container(
+                          width: double.infinity,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFF2F6F8),
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(32),
+                            ),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(32),
+                            ),
+                            child: pageView,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          : Scaffold(
+              backgroundColor: SignupTheme.figmaBg,
+              body: SafeArea(
+                child: Column(
+                  children: [
+                    SignupTopStepper(
+                      currentStep: _currentStep,
+                      onBack: _handleBack,
+                      onHelp: () => showSignupHelpBottomSheet(context),
                     ),
-
-                    // Step 1: Email Registration (matching Web)
-                    StepEmailRegisterForm(
-                      initialFullName: _confirmedFullName,
-                      initialEmail: _confirmedEmail,
-                      initialPhone: widget.initialPhone,
-                      isLoading: _registering,
-                      onSubmit: _handleEmailRegister,
-                    ),
-
-                    // Step 2: Reserved (skipped — email registration logs in directly)
-                    const SizedBox.shrink(),
-
-                    // Step 3: BLE Discovery & Pairing
-                    StepBlePairingView(
-                      key: _bleStepKey,
-                      onDevicePaired: ({
-                        required String deviceId,
-                        required String deviceName,
-                        BluetoothDevice? bleDevice,
-                        String? sessionId,
-                      }) {
-                        setState(() {
-                          _pairedDeviceId = deviceId;
-                          _pairedDeviceName = deviceName;
-                          _pairedBleDevice = bleDevice;
-                          _provisioningSessionId = sessionId;
-                        });
-                      },
-                      onPairingComplete: () => _goToStep(4),
-                      onSkip: _finishAndGoToApp,
-                    ),
-
-                    // Step 4: WiFi Setup
-                    StepWifiSetupView(
-                      key: _wifiStepKey,
-                      deviceId: _pairedDeviceId,
-                      selectedDeviceName: _pairedDeviceName,
-                      bleDevice: _pairedBleDevice,
-                      sessionId: _provisioningSessionId,
-                      onWifiProvisioned: (ssid) {
-                        setState(() => _configuredWifiSsid = ssid);
-                      },
-                      onWifiConnected: () => _goToStep(5),
-                      onSkip: _finishAndGoToApp,
-                    ),
-
-                    // Step 5: Success & Completion
-                    StepSuccessView(
-                      fullName: _confirmedFullName,
-                      deviceName: _pairedDeviceName,
-                      wifiSsid: _configuredWifiSsid,
-                      onFinish: _finishAndGoToApp,
-                      onAddAnotherDevice: () => _goToStep(3),
-                    ),
+                    Expanded(child: pageView),
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 }
