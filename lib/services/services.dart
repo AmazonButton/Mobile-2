@@ -14,3 +14,4 @@ export 'address_api_service.dart';
 export 'address_service.dart';
 export 'phone_auth_service.dart';
 export 'socket_service.dart';
+export 'financial_analytics_service.dart';
