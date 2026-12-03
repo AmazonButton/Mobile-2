@@ -143,6 +143,7 @@ class _MainLayoutState extends State<MainLayout> {
     final isAdmin = userProv?.isAdmin ?? false;
     final isSystemStaff = userProv?.isSystemStaff ?? false;
     final isStoreOwner = userProv?.isStoreOwner ?? false;
+    final isDeprecatedStoreRole = userProv?.isDeprecatedStoreRole ?? false;
     final pendingStoreOrders = isStoreOwner
         ? context.select<OrderProvider?, int>(
             (p) =>
@@ -259,6 +260,40 @@ class _MainLayoutState extends State<MainLayout> {
         : isStoreOwner
         ? const Color(0xFFECFDF5)
         : const Color(0xFFE0F2FE);
+
+    if (isDeprecatedStoreRole) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFF4F7FB),
+        body: SafeArea(
+          child: Column(
+            children: [
+              Container(
+                margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFFDE68A)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(LucideIcons.triangleAlert, color: Color(0xFFD97706), size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Vai trò $role đã ngừng hỗ trợ. Vui lòng đăng xuất để chuyển sang tài khoản hợp lệ.',
+                        style: const TextStyle(fontSize: 12.5, color: Color(0xFF92400E), fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(child: ProfileScreen(showBackButton: false, tour: _tour)),
+            ],
+          ),
+        ),
+      );
+    }
 
     return PopScope(
       onPopInvokedWithResult: (_, _) => _tour.dismiss(),

@@ -51,6 +51,7 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
   bool _loading = true;
   bool _syncingWithdrawal = false;
   String? _error;
+  String? _lastFullBankAccountNumber;
 
   String? _bankField(String key) {
     final nested = _wallet?['bankAccount'];
@@ -359,6 +360,7 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
                                 bankAccountNumber: accNum,
                                 bankAccountHolder: holder,
                               );
+                              _lastFullBankAccountNumber = accNum;
                               if (ctx.mounted) Navigator.pop(ctx, true);
                             } catch (e) {
                               if (ctx.mounted) {
@@ -408,7 +410,11 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
     final storeId = context.read<UserProvider?>()?.storeId ?? '';
     final bin = _bankField('bankBin') ?? '';
     final name = _bankField('bankName') ?? '';
-    final number = _bankField('bankAccountNumber') ?? '';
+    final rawNumber = _bankField('bankAccountNumber') ?? '';
+    final number =
+        (rawNumber.isEmpty || rawNumber.contains('*'))
+            ? (_lastFullBankAccountNumber ?? '')
+            : rawNumber;
     final holder = _bankField('bankAccountHolder') ?? '';
     if (storeId.isEmpty || bin.isEmpty || number.isEmpty || number.contains('*')) {
       _snack('Vui lòng cập nhật đầy đủ số tài khoản ngân hàng trước khi xác minh.', error: true);

@@ -35,7 +35,19 @@ class UserProvider extends ChangeNotifier {
       _role == 'SUPER_ADMIN' || _role == 'SYSTEM_ADMIN' || _role == 'ADMIN';
   bool get isSystemStaff => _role == 'SYSTEM_STAFF';
   bool get isStoreOwner => _role == 'STORE_OWNER';
-  bool get isCustomer => !isAdmin && !isStoreOwner && !isSystemStaff;
+  bool get isDeprecatedStoreRole => const {
+    'STORE_MANAGER',
+    'STORE_STAFF',
+    'STAFF_ORDER',
+    'STAFF_INVENTORY',
+    'STAFF_BUTTON',
+    'STAFF_DELIVERY',
+    'DRIVER',
+    'TECHNICIAN',
+    'STAFF',
+  }.contains(_role);
+  bool get isCustomer =>
+      !isAdmin && !isStoreOwner && !isSystemStaff && !isDeprecatedStoreRole;
   String get roleLabel => isAdmin
       ? 'Quản trị viên'
       : isSystemStaff
