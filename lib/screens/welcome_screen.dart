@@ -52,7 +52,7 @@ class WelcomeScreen extends StatelessWidget {
                     ),
                   );
                 },
-                icon: const Icon(LucideIcons.mailPlus, size: 18),
+                icon: const Icon(LucideIcons.sparkles, size: 18),
                 label: const Text(
                   'Đăng ký tài khoản mới bằng Email',
                   style: TextStyle(fontWeight: FontWeight.w700),
@@ -73,7 +73,7 @@ class WelcomeScreen extends StatelessWidget {
                     MaterialPageRoute(builder: (_) => const LoginScreen()),
                   );
                 },
-                icon: const Icon(LucideIcons.logIn, size: 18),
+                icon: const Icon(LucideIcons.userCheck, size: 18),
                 label: const Text(
                   'Đăng nhập bằng Email',
                   style: TextStyle(
@@ -99,7 +99,7 @@ class WelcomeScreen extends StatelessWidget {
                     ),
                   );
                 },
-                icon: const Icon(LucideIcons.circleUserRound, size: 18),
+                icon: const Icon(LucideIcons.userRound, size: 18),
                 label: const Text(
                   'Tiếp tục với Google',
                   style: TextStyle(
