@@ -58,7 +58,11 @@ class GoogleLoginService {
         statusCode: 0,
       );
     }
-    const serverId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+    const serverId = String.fromEnvironment(
+      'GOOGLE_SERVER_CLIENT_ID',
+      defaultValue:
+          '67392214821-q1pkquskn9qk4muoinbfe10pckhsqnp0.apps.googleusercontent.com',
+    );
     const clientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
     final signIn = GoogleSignIn.instance;
     try {

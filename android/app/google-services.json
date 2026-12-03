@@ -12,7 +12,20 @@
           "package_name": "com.example.smart_order_button"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "67392214821-uvvn6qi00lu0h469u27tfnvmi0r6ff08.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.smart_order_button",
+            "certificate_hash": "eee5859c690b91c08036f2cdadfd72a51266233d"
+          }
+        },
+        {
+          "client_id": "67392214821-q1pkquskn9qk4muoinbfe10pckhsqnp0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDBVXb6vn_Og83r8fZBubIqsD1kfVOuJJ0"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "67392214821-q1pkquskn9qk4muoinbfe10pckhsqnp0.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
