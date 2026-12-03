@@ -48,7 +48,8 @@ class ApiConfig {
   static const String devicesConfigureByCode = '/devices/configure-by-code';
   static const String devicesFleetStats = '/devices/fleet/stats';
   static const String devicesOtaReleases = '/devices/ota/releases';
-  static String deviceOtaReleaseRevoke(String id) => '/devices/ota/releases/$id';
+  static String deviceOtaReleaseRevoke(String id) =>
+      '/devices/ota/releases/$id';
   static String deviceDetail(String id) => '/devices/$id';
   static String deviceStoreInventory(String storeId) =>
       '/devices/stores/$storeId/inventory';
@@ -193,11 +194,17 @@ class ApiConfig {
       '/analytics/cashflow/withdrawals';
   static const String analyticsCashflowStoreCash =
       '/analytics/cashflow/store-cash';
+  static const String storeCashflow = analyticsCashflow;
+  static const String storeCashflowLedger = analyticsCashflowLedger;
+  static const String storeCashflowWithdrawals = analyticsCashflowWithdrawals;
+  static const String storeCashflowStoreCash = analyticsCashflowStoreCash;
 
   // Customer analytics & stores
   static const String customerDashboard = '/customers/me/dashboard';
-  static const String customerAnalyticsOrders = '/customers/me/analytics/orders';
-  static const String customerOrdersAnalytics = '/customers/me/analytics/orders';
+  static const String customerAnalyticsOrders =
+      '/customers/me/analytics/orders';
+  static const String customerOrdersAnalytics =
+      '/customers/me/analytics/orders';
   static const String customerDevicesAnalytics =
       '/customers/me/analytics/devices';
   static const String customerRentalsAnalytics =
@@ -253,6 +260,10 @@ class ApiConfig {
   static const String adminAnalyticsCashflow = '/admin/analytics/cashflow';
   static const String adminAnalyticsReconciliation =
       '/admin/analytics/reconciliation';
+  static const String adminCashflow = adminAnalyticsCashflow;
+  static const String adminReconciliation = adminAnalyticsReconciliation;
+  static const String adminStoreSubscriptionsOverview =
+      '/admin/store-subscriptions/overview';
 
   // Addresses endpoints
   static const String addresses = '/customer-addresses';
