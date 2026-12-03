@@ -12,5 +12,6 @@ export 'notifications_api_service.dart';
 export 'notification_service.dart';
 export 'address_api_service.dart';
 export 'address_service.dart';
+export 'location_guard_service.dart';
 export 'phone_auth_service.dart';
 export 'socket_service.dart';

@@ -294,13 +294,15 @@ class OrdersApiService {
     return Map<String, dynamic>.from(response['data'] ?? response);
   }
 
-  /// Xác nhận đã giao hàng kèm ảnh POD (khớp DeliverOrderDto)
+  /// Xác nhận đã giao hàng kèm ảnh POD & GPS (khớp DeliverOrderDto)
   Future<Map<String, dynamic>> deliverOrder(
     String id, {
     required String paymentMethod,
     num? collectedAmount,
     String? podImageUrl,
     String? podObjectKey,
+    double? driverLatitude,
+    double? driverLongitude,
   }) async {
     final response = await _client.post(
       ApiConfig.orderDeliver(id),
@@ -312,6 +314,8 @@ class OrdersApiService {
           'podImageUrl': podImageUrl.trim(),
         if (podObjectKey != null && podObjectKey.trim().isNotEmpty)
           'podObjectKey': podObjectKey.trim(),
+        if (driverLatitude != null) 'driverLatitude': driverLatitude,
+        if (driverLongitude != null) 'driverLongitude': driverLongitude,
         'deliveredAt': DateTime.now().toUtc().toIso8601String(),
       },
     );

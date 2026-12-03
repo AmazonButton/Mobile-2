@@ -42,6 +42,8 @@ class OrderModel {
   final Map<String, dynamic>? rawJson;
   final List<OrderItemInfo> items;
   final String? failureNote;
+  final double? shippingLatitude;
+  final double? shippingLongitude;
 
   const OrderModel({
     required this.id,
@@ -66,6 +68,8 @@ class OrderModel {
     this.rawJson,
     this.items = const [],
     this.failureNote,
+    this.shippingLatitude,
+    this.shippingLongitude,
   });
 
   String get displayTitle => title.isNotEmpty ? title : product;
@@ -454,6 +458,18 @@ class OrderModel {
             ?.toString()
             .trim();
         return (raw != null && raw.isNotEmpty) ? raw : null;
+      }(),
+      shippingLatitude: () {
+        final v = json['shippingLatitude'] ??
+            json['deliveryLatitude'] ??
+            json['address']?['latitude'];
+        return v is num ? v.toDouble() : double.tryParse(v?.toString() ?? '');
+      }(),
+      shippingLongitude: () {
+        final v = json['shippingLongitude'] ??
+            json['deliveryLongitude'] ??
+            json['address']?['longitude'];
+        return v is num ? v.toDouble() : double.tryParse(v?.toString() ?? '');
       }(),
     );
   }

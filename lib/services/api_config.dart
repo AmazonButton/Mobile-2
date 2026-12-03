@@ -147,6 +147,7 @@ class ApiConfig {
 
   // Media endpoints
   static const String mediaUpload = '/media/upload';
+  static const String mediaUploadPod = '/media/upload-pod';
   static const String mediaSignature = '/media/signature';
 
   // Stores & Rentals & Wallet & Merchant modules

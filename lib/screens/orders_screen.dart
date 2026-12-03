@@ -1,7 +1,9 @@
 import '../widgets/app_motion.dart';
 import '../widgets/smart_order_tour.dart';
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../widgets/sample_a.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -62,6 +64,10 @@ class _OrdersScreenState extends State<OrdersScreen>
     String nextStatus,
     String actionLabel,
   ) async {
+    if (nextStatus == 'DELIVERED') {
+      await _openDeliverPodSheet(order);
+      return;
+    }
     if (!_updatingOrders.add(order.id)) return;
     if (mounted) setState(() {});
     try {
@@ -80,6 +86,331 @@ class _OrdersScreenState extends State<OrdersScreen>
       _updatingOrders.remove(order.id);
       if (mounted) setState(() {});
     }
+  }
+
+  Future<void> _openDeliverPodSheet(OrderModel order) async {
+    final hasShippingCoords =
+        order.shippingLatitude != null && order.shippingLongitude != null;
+    final isCod = order.paymentMethod.toUpperCase() == 'COD';
+    final amountCtrl = TextEditingController(
+      text: order.rawAmount > 0 ? order.rawAmount.round().toString() : '',
+    );
+
+    VerifiedGpsPosition? gpsPos;
+    double? distanceMeters;
+    String? gpsError;
+    bool checkingGps = true;
+    bool initialized = false;
+    File? podFile;
+    bool submitting = false;
+    String? submitError;
+
+    try {
+      final delivered = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setSheet) {
+            Future<void> checkLocation() async {
+              setSheet(() {
+                checkingGps = true;
+                gpsError = null;
+                distanceMeters = null;
+              });
+              try {
+                final pos = await LocationGuardService.getVerifiedLocation();
+                double? dist;
+                if (hasShippingCoords) {
+                  dist = LocationGuardService.haversineMeters(
+                    pos.latitude,
+                    pos.longitude,
+                    order.shippingLatitude!,
+                    order.shippingLongitude!,
+                  );
+                }
+                if (!ctx.mounted) return;
+                setSheet(() {
+                  gpsPos = pos;
+                  distanceMeters = dist;
+                  checkingGps = false;
+                });
+              } catch (e) {
+                if (!ctx.mounted) return;
+                setSheet(() {
+                  gpsPos = null;
+                  distanceMeters = null;
+                  gpsError = e is ApiException
+                      ? e.message
+                      : 'Không thể kiểm tra vị trí GPS.';
+                  checkingGps = false;
+                });
+              }
+            }
+
+            if (!initialized) {
+              initialized = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (ctx.mounted) voidCall(checkLocation());
+              });
+            }
+
+            final outOfRange =
+                hasShippingCoords &&
+                distanceMeters != null &&
+                distanceMeters! > LocationGuardService.geofenceRadiusMeters;
+            final gpsReady = !checkingGps && gpsError == null && gpsPos != null && !outOfRange;
+            final canSubmit = gpsReady && podFile != null && !submitting;
+
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                4,
+                20,
+                MediaQuery.of(ctx).viewInsets.bottom + 20,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Xác nhận giao hàng ${order.orderCode}',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${order.customerName} • ${order.apartment}',
+                      style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: gpsError != null || outOfRange
+                            ? const Color(0xFFFEF2F2)
+                            : gpsReady
+                                ? const Color(0xFFECFDF5)
+                                : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: gpsError != null || outOfRange
+                              ? const Color(0xFFFECACA)
+                              : gpsReady
+                                  ? const Color(0xFFA7F3D0)
+                                  : const Color(0xFFE2E8F0),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                checkingGps
+                                    ? LucideIcons.loader
+                                    : gpsError != null || outOfRange
+                                        ? LucideIcons.triangleAlert
+                                        : LucideIcons.mapPinCheck,
+                                size: 18,
+                                color: gpsError != null || outOfRange
+                                    ? const Color(0xFFDC2626)
+                                    : gpsReady
+                                        ? const Color(0xFF047857)
+                                        : const Color(0xFF0E6BA8),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  checkingGps
+                                      ? 'Đang kiểm tra GPS thực tế...'
+                                      : gpsError != null
+                                          ? gpsError!
+                                          : outOfRange
+                                              ? 'Bạn đang ở cách điểm giao hàng ${distanceMeters!.round()}m (vượt quá phạm vi 500m). Vui lòng di chuyển tới đúng địa chỉ giao hàng để chụp ảnh POD và xác nhận.'
+                                              : hasShippingCoords && distanceMeters != null
+                                                  ? 'Vị trí hợp lệ (cách điểm giao ${distanceMeters!.round()}m ≤ 500m).'
+                                                  : 'Đã ghi nhận GPS thiết bị (đơn chưa có tọa độ điểm giao).',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: gpsError != null || outOfRange
+                                        ? const Color(0xFF991B1B)
+                                        : gpsReady
+                                            ? const Color(0xFF065F46)
+                                            : const Color(0xFF334155),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (!checkingGps) ...[
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton.icon(
+                                onPressed: submitting ? null : checkLocation,
+                                icon: const Icon(LucideIcons.refreshCw, size: 14),
+                                label: const Text('Kiểm tra lại vị trí'),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    if (isCod) ...[
+                      TextField(
+                        controller: amountCtrl,
+                        keyboardType: TextInputType.number,
+                        enabled: !submitting,
+                        decoration: InputDecoration(
+                          labelText: 'Số tiền COD đã thu (VND)',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(50),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      onPressed: (!gpsReady || submitting)
+                          ? null
+                          : () async {
+                              final picked = await ImagePicker().pickImage(
+                                source: ImageSource.camera,
+                                imageQuality: 80,
+                                maxWidth: 1600,
+                              );
+                              if (picked != null && ctx.mounted) {
+                                setSheet(() {
+                                  podFile = File(picked.path);
+                                  submitError = null;
+                                });
+                              }
+                            },
+                      icon: const Icon(LucideIcons.camera, size: 18),
+                      label: Text(
+                        podFile == null
+                            ? 'Chụp ảnh bằng chứng giao hàng (POD)'
+                            : 'Chụp lại ảnh POD khác',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    if (podFile != null) ...[
+                      const SizedBox(height: 10),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.file(
+                          podFile!,
+                          height: 150,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ],
+                    if (submitError != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        submitError!,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: Color(0xFFDC2626),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF047857),
+                        minimumSize: const Size.fromHeight(48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      onPressed: !canSubmit
+                          ? null
+                          : () async {
+                              num? collected;
+                              if (isCod) {
+                                collected = num.tryParse(amountCtrl.text.trim());
+                                if (collected == null || collected < 0) {
+                                  setSheet(() {
+                                    submitError = 'Vui lòng nhập số tiền COD đã thu hợp lệ.';
+                                  });
+                                  return;
+                                }
+                              }
+                              setSheet(() {
+                                submitting = true;
+                                submitError = null;
+                              });
+                              try {
+                                final uploaded = await MediaApiService().uploadPodImage(
+                                  podFile!,
+                                  orderId: order.id,
+                                );
+                                await OrdersApiService().deliverOrder(
+                                  order.id,
+                                  paymentMethod: order.paymentMethod.toUpperCase(),
+                                  collectedAmount: collected,
+                                  podImageUrl: uploaded.url,
+                                  podObjectKey: uploaded.objectKey,
+                                  driverLatitude: gpsPos!.latitude,
+                                  driverLongitude: gpsPos!.longitude,
+                                );
+                                if (ctx.mounted) Navigator.pop(ctx, true);
+                              } catch (e) {
+                                if (ctx.mounted) {
+                                  setSheet(() {
+                                    submitting = false;
+                                    submitError = e is ApiException
+                                        ? e.message
+                                        : 'Không thể xác nhận giao hàng.';
+                                  });
+                                }
+                              }
+                            },
+                      child: Text(
+                        submitting ? 'Đang gửi xác nhận...' : 'Xác nhận đã giao hàng',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      );
+      if (delivered == true && mounted) {
+        await _ordersProvider().loadOrders();
+        if (mounted) {
+          _showFloatingToast('Đã xác nhận giao hàng ${order.orderCode} kèm POD & GPS!');
+        }
+      }
+    } finally {
+      amountCtrl.dispose();
+    }
+  }
+
+  void voidCall(Future<void> future) {
+    unawaited(future);
   }
   OrderProvider _ordersProvider({bool listen = false}) {
     try {

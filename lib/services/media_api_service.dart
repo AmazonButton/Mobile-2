@@ -39,6 +39,40 @@ class MediaApiService {
     );
   }
 
+  /// Tải ảnh bằng chứng giao hàng (POD) lên Backend (/media/upload-pod)
+  Future<({String? url, String? objectKey})> uploadPodImage(
+    File file, {
+    String? orderId,
+  }) async {
+    final fields = <String, String>{};
+    if (orderId != null && orderId.trim().isNotEmpty) {
+      fields['orderId'] = orderId.trim();
+    }
+
+    final response = await _client.uploadFile(
+      ApiConfig.mediaUploadPod,
+      file: file,
+      fileField: 'file',
+      fields: fields,
+    );
+
+    final data = response['data'] ?? response;
+    final url =
+        (data['secureUrl'] ?? data['secure_url'] ?? data['url'] ?? data['fileUrl'])
+            ?.toString();
+    final objectKey =
+        (data['objectKey'] ?? data['publicId'] ?? data['public_id'])?.toString();
+
+    if ((url == null || url.isEmpty) && (objectKey == null || objectKey.isEmpty)) {
+      throw ApiException(
+        message: 'Không nhận được kết quả tải ảnh POD từ máy chủ.',
+        statusCode: 500,
+      );
+    }
+
+    return (url: url, objectKey: objectKey);
+  }
+
   /// Lấy Presigned Signature để upload trực tiếp lên Cloudinary
   Future<Map<String, dynamic>> getSignature({String? folder}) async {
     final query = folder != null ? {'folder': folder} : null;
