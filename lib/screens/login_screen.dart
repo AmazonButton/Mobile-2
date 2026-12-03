@@ -83,11 +83,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     _emailController.addListener(_onEmailChanged);
     _passwordController.addListener(_onPasswordChanged);
-  }
 
-  @override
-  void initState() {
-    super.initState();
     if (widget.autoTriggerGoogle) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _handleGoogleLogin();
