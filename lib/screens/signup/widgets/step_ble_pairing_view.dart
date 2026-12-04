@@ -5,11 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
+import '../../../models/device_model.dart';
 import '../../../providers/device_provider.dart';
+import '../../../providers/user_provider.dart';
 import '../../../services/api_client.dart';
 import '../../../services/ble_pairing_bridge.dart';
 import '../../../services/devices_api_service.dart';
 import '../../../services/provisioning_api_service.dart';
+import '../../../services/stores_api_service.dart';
 import '../../../widgets/auth_guide.dart';
 import 'signup_theme.dart';
 import 'signup_ui_components.dart';
@@ -46,6 +50,89 @@ class StepBlePairingViewState extends State<StepBlePairingView> {
   final List<Map<String, dynamic>> _discoveredDevices = [];
   int _selectedIndex = -1;
   StreamSubscription<List<ScanResult>>? _scanSub;
+  bool? _hasEligibleDeposit;
+  int _depositedQuota = 0;
+  List<String> _ownedDeviceIds = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadDepositEligibility();
+    });
+  }
+
+  Future<bool> _loadDepositEligibility() async {
+    if (!ApiClient().isAuthenticated) {
+      if (mounted) setState(() => _hasEligibleDeposit = false);
+      return false;
+    }
+    final userProv = context.read<UserProvider?>();
+    if (userProv?.isAdmin ?? false) {
+      if (mounted) setState(() => _hasEligibleDeposit = true);
+      return true;
+    }
+    try {
+      if (userProv?.isStoreOwner ?? false) {
+        final storeDevices = await DevicesApiService()
+            .getDevices()
+            .catchError((_) => <DeviceModel>[]);
+        final ok = storeDevices.isNotEmpty;
+        if (mounted) {
+          setState(() {
+            _hasEligibleDeposit = ok;
+          });
+        }
+        return ok;
+      }
+      final rentals = await StoresApiService()
+          .getMyRentals()
+          .catchError((_) => <dynamic>[]);
+      final ownedDevices = await DevicesApiService()
+          .getDevices()
+          .catchError((_) => <DeviceModel>[]);
+      final activeRentals = rentals.where((r) =>
+          r is Map &&
+          ['PENDING_HANDOVER', 'ACTIVE']
+              .contains((r['status'] ?? '').toString().toUpperCase()));
+      var quota = 0;
+      for (final r in activeRentals) {
+        final rawQty = (r['buttonQuantity'] ?? r['package']?['buttonQuantity'] ?? 1);
+        quota += int.tryParse(rawQty.toString()) ?? 1;
+      }
+      final ok = activeRentals.isNotEmpty;
+      if (mounted) {
+        setState(() {
+          _hasEligibleDeposit = ok;
+          _depositedQuota = quota;
+          _ownedDeviceIds = ownedDevices
+              .map((d) => d.id.trim().toUpperCase())
+              .where((id) => id.isNotEmpty)
+              .toList();
+        });
+      }
+      return ok;
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _hasEligibleDeposit = false;
+        });
+      }
+      return false;
+    }
+  }
+
+  Future<bool> _ensureDepositEligible() async {
+    if (_hasEligibleDeposit == true) return true;
+    final ok = await _loadDepositEligibility();
+    if (!ok && mounted) {
+      setState(() {
+        _error =
+            'Bạn cần mua và thanh toán gói cọc nút bấm (trạng thái Chờ nhận nút hoặc Đang hoạt động) trước khi quét và ghép nối nút.';
+      });
+    }
+    return ok;
+  }
 
   @override
   void dispose() {
@@ -83,6 +170,7 @@ class StepBlePairingViewState extends State<StepBlePairingView> {
   }
 
   Future<void> _startBleDiscovery() async {
+    if (!await _ensureDepositEligible()) return;
     HapticFeedback.lightImpact();
     _stopScanQuietly();
     setState(() {
@@ -184,6 +272,7 @@ class StepBlePairingViewState extends State<StepBlePairingView> {
   }
 
   Future<void> _connectSelectedOrManual() async {
+    if (!await _ensureDepositEligible()) return;
     final manualCode = _manualCodeCtrl.text.trim();
     final hasSelected =
         _selectedIndex >= 0 && _selectedIndex < _discoveredDevices.length;
@@ -247,7 +336,21 @@ class StepBlePairingViewState extends State<StepBlePairingView> {
 
       // Đối chiếu mã nút trên Backend nếu đã đăng nhập
       String? sessionId;
-      if (ApiClient().isAuthenticated) {
+      if (ApiClient().isAuthenticated && mounted) {
+        final userProv = context.read<UserProvider?>();
+        if (userProv?.isCustomer ?? true) {
+          final codeUpper = resolvedDeviceId.trim().toUpperCase();
+          final alreadyOwned = _ownedDeviceIds.contains(codeUpper);
+          if (!alreadyOwned &&
+              (_depositedQuota <= 0 ||
+                  _ownedDeviceIds.length >= _depositedQuota)) {
+            throw ApiException(
+              message:
+                  'Bạn đã dùng hết ${_ownedDeviceIds.length}/$_depositedQuota suất nút đã đặt cọc. Vui lòng đặt cọc thêm gói nút mới để ghép nối nút khác.',
+              statusCode: 403,
+            );
+          }
+        }
         try {
           final lookup = await DevicesApiService().lookupCode(resolvedDeviceId);
           final serverId = lookup['deviceId']?.toString().trim();
@@ -341,6 +444,57 @@ class StepBlePairingViewState extends State<StepBlePairingView> {
             ),
           ),
           const SizedBox(height: 24),
+          if (_hasEligibleDeposit == false) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFFDE68A)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Chưa có gói cọc nút bấm đủ điều kiện',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF92400E),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Bạn cần mua và thanh toán gói cọc nút bấm trước khi quét Bluetooth và ghép nối nút. Hãy bỏ qua bước này để vào app đăng ký gói cọc nút nhé.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: Color(0xFF78350F),
+                      height: 1.4,
+                    ),
+                  ),
+                  if (widget.onSkip != null) ...[
+                    const SizedBox(height: 10),
+                    ElevatedButton(
+                      onPressed: widget.onSkip,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: SignupTheme.figmaBlue,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      child: const Text(
+                        'Vào app mua gói cọc nút',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
 
           // Signal Info Card
           Container(

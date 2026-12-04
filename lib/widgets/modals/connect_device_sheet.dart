@@ -253,13 +253,30 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
       }
     }
     try {
-      final rentals = await StoresApiService().getMyRentals();
-      final eligible = rentals.any((r) =>
+      final rentalsFuture = StoresApiService().getMyRentals();
+      final devicesFuture =
+          DevicesApiService().getDevices().catchError((_) => <DeviceModel>[]);
+      final rentals = await rentalsFuture;
+      final ownedDevices = await devicesFuture;
+      final activeRentals = rentals.where((r) =>
           r is Map &&
           ['PENDING_HANDOVER', 'ACTIVE']
               .contains((r['status'] ?? '').toString().toUpperCase()));
+      var quota = 0;
+      for (final r in activeRentals) {
+        final rawQty = (r['buttonQuantity'] ?? r['package']?['buttonQuantity'] ?? 1);
+        quota += int.tryParse(rawQty.toString()) ?? 1;
+      }
+      final eligible = activeRentals.isNotEmpty;
       if (!mounted) return false;
-      setState(() => _hasEligibleDeposit = eligible);
+      setState(() {
+        _hasEligibleDeposit = eligible;
+        _depositedButtonQuota = quota;
+        _ownedDeviceIds = ownedDevices
+            .map((d) => d.id.trim().toUpperCase())
+            .where((id) => id.isNotEmpty)
+            .toList();
+      });
       if (!eligible) {
         setState(() {
           _busy = false;
@@ -687,14 +704,21 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
       Map<String, dynamic> lookup;
       try {
         lookup = await DevicesApiService().lookupCode(code);
-        if (mounted) {
+      } catch (e) {
+        if (e is ApiException && e.statusCode == 403) {
+          rethrow;
+        }
+        // Nếu đã đọc thật qua Bluetooth nhưng nút chưa đăng ký hoặc lỗi lookup,
+        // vẫn kiểm tra hạn mức cọc của khách trước khi cho nạp Wi-Fi.
+        if (viaBle) {
+          if (!mounted) return;
           final userProv = context.read<UserProvider?>();
           if (userProv?.isCustomer ?? true) {
             final codeUpper = code.trim().toUpperCase();
             final alreadyOwned = _ownedDeviceIds.contains(codeUpper);
             if (!alreadyOwned &&
-                _depositedButtonQuota > 0 &&
-                _ownedDeviceIds.length >= _depositedButtonQuota) {
+                (_depositedButtonQuota <= 0 ||
+                    _ownedDeviceIds.length >= _depositedButtonQuota)) {
               throw ApiException(
                 message:
                     'Bạn đã dùng hết ${_ownedDeviceIds.length}/$_depositedButtonQuota suất nút đã đặt cọc. Vui lòng đặt cọc thêm gói nút mới để ghép nối nút khác.',
@@ -702,26 +726,6 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
               );
             }
           }
-          if (userProv?.isStoreOwner == true) {
-            final myStoreId = userProv?.storeId?.trim() ?? '';
-            final devStoreId =
-                (lookup['storeId'] ?? lookup['store']?['storeId'] ?? '')
-                    .toString()
-                    .trim();
-            if (myStoreId.isNotEmpty && devStoreId != myStoreId) {
-              throw ApiException(
-                message:
-                    'Nút $code chưa được Admin cấp phát cho cửa hàng của bạn.',
-                statusCode: 403,
-              );
-            }
-          }
-        }
-      } catch (e) {
-        // Nếu đã đọc thật qua Bluetooth nhưng nút chưa đăng ký hoặc lỗi lookup,
-        // vẫn báo rõ cho người dùng biết mã thật vừa đọc được từ phần cứng.
-        if (viaBle) {
-          if (!mounted) return;
           widget.tour?.setBusy(false);
           setState(() {
             _busy = false;
@@ -736,6 +740,37 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
           return;
         }
         rethrow;
+      }
+
+      if (mounted) {
+        final userProv = context.read<UserProvider?>();
+        if (userProv?.isCustomer ?? true) {
+          final codeUpper = code.trim().toUpperCase();
+          final alreadyOwned = _ownedDeviceIds.contains(codeUpper);
+          if (!alreadyOwned &&
+              (_depositedButtonQuota <= 0 ||
+                  _ownedDeviceIds.length >= _depositedButtonQuota)) {
+            throw ApiException(
+              message:
+                  'Bạn đã dùng hết ${_ownedDeviceIds.length}/$_depositedButtonQuota suất nút đã đặt cọc. Vui lòng đặt cọc thêm gói nút mới để ghép nối nút khác.',
+              statusCode: 403,
+            );
+          }
+        }
+        if (userProv?.isStoreOwner == true) {
+          final myStoreId = userProv?.storeId?.trim() ?? '';
+          final devStoreId =
+              (lookup['storeId'] ?? lookup['store']?['storeId'] ?? '')
+                  .toString()
+                  .trim();
+          if (myStoreId.isNotEmpty && devStoreId != myStoreId) {
+            throw ApiException(
+              message:
+                  'Nút $code chưa được Admin cấp phát cho cửa hàng của bạn.',
+              statusCode: 403,
+            );
+          }
+        }
       }
 
       final verifiedId = lookup['deviceId']?.toString().trim().isNotEmpty == true
@@ -1229,7 +1264,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                       SizedBox(
                         height: 48,
                         child: ElevatedButton.icon(
-                          onPressed: (_busy || _bleScanning || _checkingDeposit || _hasEligibleDeposit == false)
+                          onPressed: (_busy || _bleScanning || _checkingDeposit || _hasEligibleDeposit != true)
                               ? null
                               : _startBluetoothConnect,
                           icon: (_busy || _bleScanning)
@@ -1265,7 +1300,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                       ),
                       const SizedBox(height: 8),
                       OutlinedButton(
-                        onPressed: (_busy || _checkingDeposit || _hasEligibleDeposit == false)
+                        onPressed: (_busy || _checkingDeposit || _hasEligibleDeposit != true)
                             ? null
                             : _restoreOrCheckPairing,
                         style: OutlinedButton.styleFrom(
@@ -1398,7 +1433,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                   key: widget.tour?.key(TourStep.code),
                   controller: _code,
                   onChanged: (value) => widget.tour?.codeChanged(value),
-                  enabled: !_busy && _hasEligibleDeposit != false,
+                  enabled: !_busy && _hasEligibleDeposit == true,
                   textInputAction: TextInputAction.done,
                   onSubmitted: (val) => _verifyCodeOnServer(val, viaBle: false),
                   decoration: InputDecoration(
@@ -1425,7 +1460,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                   height: 46,
                   child: OutlinedButton(
                     key: widget.tour?.key(TourStep.connect),
-                    onPressed: (_busy || _checkingDeposit || _hasEligibleDeposit == false)
+                    onPressed: (_busy || _checkingDeposit || _hasEligibleDeposit != true)
                         ? null
                         : () => _verifyCodeOnServer(_code.text, viaBle: false),
                     style: OutlinedButton.styleFrom(
