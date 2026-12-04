@@ -175,8 +175,8 @@ class HomeGrabServicesGrid extends StatelessWidget {
                   child: _GrabServiceItem(
                     icon: LucideIcons.package,
                     label: 'Sản phẩm',
-                    iconColor: const Color(0xFF047857),
-                    bgColor: const Color(0xFFECFDF5),
+                    iconColor: const Color(0xFF0E6BA8),
+                    bgColor: const Color(0xFFE0F2FE),
                     onTap: () {
                       HapticFeedback.lightImpact();
                       MainLayout.switchToTab(context, 1);
@@ -199,10 +199,10 @@ class HomeGrabServicesGrid extends StatelessWidget {
                   child: _GrabServiceItem(
                     icon: LucideIcons.wallet,
                     label: 'Ví quán',
-                    iconColor: const Color(0xFF0D9488),
-                    bgColor: const Color(0xFFF0FDFA),
+                    iconColor: const Color(0xFF0E6BA8),
+                    bgColor: const Color(0xFFE0F2FE),
                     badgeText: 'VNĐ',
-                    badgeColor: const Color(0xFF047857),
+                    badgeColor: const Color(0xFF0E6BA8),
                     onTap: () {
                       HapticFeedback.lightImpact();
                       Navigator.of(context).push(

@@ -116,9 +116,9 @@ class HomeHeaderCard extends StatelessWidget {
           ]
         : isStoreOwner
         ? const [
-            Color(0xFF064E3B),
-            Color(0xFF047857),
-            Color(0xFF0D9488),
+            Color(0xFF0E6BA8),
+            Color(0xFF287DA8),
+            Color(0xFF3894C4),
           ]
         : const [
             Color(0xFF0E6BA8),

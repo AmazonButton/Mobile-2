@@ -541,15 +541,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      Color(0xFF0F172A),
-                      Color(0xFF115E59),
-                      Color(0xFF0E7490),
+                      Color(0xFF0B5586),
+                      Color(0xFF0E6BA8),
+                      Color(0xFF1D4ED8),
                     ],
                   ),
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF0E7490).withValues(alpha: 0.22),
+                      color: const Color(0xFF0E6BA8).withValues(alpha: 0.22),
                       blurRadius: 18,
                       offset: const Offset(0, 7),
                     ),
@@ -573,7 +573,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                           Icon(
                             LucideIcons.cpu,
                             size: 13,
-                            color: Color(0xFF99F6E4),
+                            color: Color(0xFFBAE6FD),
                           ),
                           SizedBox(width: 6),
                           Flexible(
@@ -637,7 +637,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                               ),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.white,
-                                foregroundColor: const Color(0xFF0F766E),
+                                foregroundColor: const Color(0xFF0E6BA8),
                                 elevation: 0,
                                 padding: const EdgeInsets.symmetric(vertical: 11),
                                 shape: RoundedRectangleBorder(
@@ -2201,8 +2201,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         ? const Color(0xFF4338CA)
         : isSystemStaff
         ? const Color(0xFF0E7490)
-        : isStoreOwner
-        ? const Color(0xFF047857)
         : const Color(0xFF0E6BA8);
 
     return Scaffold(

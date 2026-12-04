@@ -248,9 +248,7 @@ class HomeAccountSheet extends StatelessWidget {
                                   ? const Color(0xFFEEF2FF)
                                   : isSystemStaff
                                       ? const Color(0xFFECFEFF)
-                                      : isStoreOwner
-                                          ? const Color(0xFFECFDF5)
-                                          : const Color(0xFFE0F2FE),
+                                      : const Color(0xFFE0F2FE),
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
@@ -263,7 +261,7 @@ class HomeAccountSheet extends StatelessWidget {
                                     : isSystemStaff
                                         ? const Color(0xFF0E7490)
                                         : isStoreOwner
-                                            ? const Color(0xFF047857)
+                                            ? const Color(0xFF0E6BA8)
                                             : const Color(0xFF0369A1),
                               ),
                             ),
