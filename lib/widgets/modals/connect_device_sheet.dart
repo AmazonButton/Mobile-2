@@ -181,6 +181,10 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
         if (!mounted) return;
         setState(() {
           _hasEligibleDeposit = storeDevices.isNotEmpty;
+          _ownedDeviceIds = storeDevices
+              .map((d) => d.id.trim().toUpperCase())
+              .where((id) => id.isNotEmpty)
+              .toList();
         });
       } finally {
         if (mounted) setState(() => _checkingDeposit = false);
@@ -792,11 +796,28 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
         }
         if (userProv?.isStoreOwner == true) {
           final myStoreId = userProv?.storeId?.trim() ?? '';
-          final devStoreId =
-              (lookup['storeId'] ?? lookup['store']?['storeId'] ?? '')
-                  .toString()
-                  .trim();
-          if (myStoreId.isNotEmpty && devStoreId != myStoreId) {
+          final devStoreId = (lookup['custodyStoreId'] ??
+                  lookup['storeId'] ??
+                  lookup['store']?['storeId'] ??
+                  '')
+              .toString()
+              .trim();
+          final codeUpper = code.trim().toUpperCase();
+          final lookupIdUpper =
+              (lookup['deviceId'] ?? '').toString().trim().toUpperCase();
+          final lookupCodeUpper =
+              (lookup['buttonCode'] ?? '').toString().trim().toUpperCase();
+          final inMyStoreDevices =
+              _ownedDeviceIds.contains(codeUpper) ||
+              (lookupIdUpper.isNotEmpty &&
+                  _ownedDeviceIds.contains(lookupIdUpper)) ||
+              (lookupCodeUpper.isNotEmpty &&
+                  _ownedDeviceIds.contains(lookupCodeUpper));
+          if (!inMyStoreDevices &&
+              ((devStoreId.isNotEmpty &&
+                      myStoreId.isNotEmpty &&
+                      devStoreId != myStoreId) ||
+                  (devStoreId.isEmpty && _ownedDeviceIds.isNotEmpty))) {
             throw ApiException(
               message:
                   'Nút $code chưa được Admin cấp phát cho cửa hàng của bạn.',
