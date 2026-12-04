@@ -275,115 +275,178 @@ class _OrderDetailBottomSheetState extends State<OrderDetailBottomSheet>
     String reasonCode = 'CUSTOMER_UNREACHABLE';
     final noteCtrl = TextEditingController();
     String? evidenceUrl;
+    File? previewFile;
+    String? uploadError;
     bool uploading = false;
 
     try {
       final confirm = await showModalBottomSheet<bool>(
         context: context,
         isScrollControlled: true,
+        showDragHandle: true,
         backgroundColor: Colors.white,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         builder: (ctx) => StatefulBuilder(
-          builder: (ctx, setSheet) => Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              16,
-              20,
-              MediaQuery.of(ctx).viewInsets.bottom + 24,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Báo cáo giao hàng thất bại',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: reasonCode,
-                    decoration: const InputDecoration(
-                      labelText: 'Lý do thất bại *',
-                      isDense: true,
-                      border: OutlineInputBorder(),
-                    ),
-                    items: const [
-                      DropdownMenuItem(value: 'CUSTOMER_UNREACHABLE', child: Text('Không liên lạc được khách')),
-                      DropdownMenuItem(value: 'WRONG_ADDRESS', child: Text('Sai địa chỉ giao hàng')),
-                      DropdownMenuItem(value: 'CUSTOMER_REJECTED', child: Text('Khách từ chối nhận')),
-                      DropdownMenuItem(value: 'GOODS_DAMAGED_IN_TRANSIT', child: Text('Hàng hư hại khi giao')),
+          builder: (ctx, setSheet) {
+            Future<void> pickAndUpload(ImageSource source) async {
+              try {
+                final picked = await ImagePicker().pickImage(
+                  source: source,
+                  maxWidth: 1280,
+                  imageQuality: 80,
+                );
+                if (picked == null || !ctx.mounted) return;
+                final file = File(picked.path);
+                setSheet(() {
+                  uploading = true;
+                  uploadError = null;
+                });
+                final url = await MediaApiService().uploadImage(file);
+                if (!ctx.mounted) return;
+                setSheet(() {
+                  previewFile = file;
+                  evidenceUrl = url;
+                  uploading = false;
+                  uploadError = null;
+                });
+              } catch (e) {
+                if (!ctx.mounted) return;
+                setSheet(() {
+                  uploading = false;
+                  uploadError = e is ApiException
+                      ? e.message
+                      : 'Không thể chụp hoặc tải ảnh bằng chứng. Vui lòng kiểm tra quyền camera/ảnh.';
+                });
+              }
+            }
+
+            return SafeArea(
+              top: false,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  4,
+                  20,
+                  MediaQuery.of(ctx).viewInsets.bottom + 20,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Báo cáo giao hàng thất bại',
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        initialValue: reasonCode,
+                        decoration: const InputDecoration(
+                          labelText: 'Lý do thất bại *',
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: 'CUSTOMER_UNREACHABLE', child: Text('Không liên lạc được khách')),
+                          DropdownMenuItem(value: 'WRONG_ADDRESS', child: Text('Sai địa chỉ giao hàng')),
+                          DropdownMenuItem(value: 'CUSTOMER_REJECTED', child: Text('Khách từ chối nhận')),
+                          DropdownMenuItem(value: 'GOODS_DAMAGED_IN_TRANSIT', child: Text('Hàng hư hại khi giao')),
+                        ],
+                        onChanged: (v) => setSheet(() => reasonCode = v ?? 'CUSTOMER_UNREACHABLE'),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: noteCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Ghi chú chi tiết',
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: uploading
+                                  ? null
+                                  : () => pickAndUpload(ImageSource.camera),
+                              icon: const Icon(LucideIcons.camera, size: 17),
+                              label: Text(
+                                uploading
+                                    ? 'Đang tải...'
+                                    : (evidenceUrl == null
+                                        ? 'Chụp ảnh *'
+                                        : 'Chụp lại'),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: uploading
+                                  ? null
+                                  : () => pickAndUpload(ImageSource.gallery),
+                              icon: const Icon(LucideIcons.image, size: 17),
+                              label: const Text('Thư viện'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (uploading) ...[
+                        const SizedBox(height: 8),
+                        const LinearProgressIndicator(minHeight: 2.5),
+                      ],
+                      if (previewFile != null && evidenceUrl != null) ...[
+                        const SizedBox(height: 10),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.file(
+                            previewFile!,
+                            height: 140,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ],
+                      if (uploadError != null) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFFECACA)),
+                          ),
+                          child: Text(
+                            uploadError!,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: Color(0xFFDC2626),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFDC2626),
+                          minimumSize: const Size(double.infinity, 48),
+                        ),
+                        onPressed: (uploading || evidenceUrl == null)
+                            ? null
+                            : () => Navigator.pop(ctx, true),
+                        child: const Text('Gửi báo cáo giao thất bại'),
+                      ),
                     ],
-                    onChanged: (v) => setSheet(() => reasonCode = v ?? 'CUSTOMER_UNREACHABLE'),
                   ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: noteCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Ghi chú chi tiết',
-                      isDense: true,
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: uploading
-                        ? null
-                        : () async {
-                            final picked = await ImagePicker().pickImage(
-                              source: ImageSource.camera,
-                              maxWidth: 1280,
-                              imageQuality: 80,
-                            );
-                            if (picked == null) return;
-                            setSheet(() => uploading = true);
-                            try {
-                              final url = await MediaApiService().uploadImage(
-                                File(picked.path),
-                                folder: 'delivery-failures',
-                              );
-                              setSheet(() {
-                                evidenceUrl = url;
-                                uploading = false;
-                              });
-                            } catch (e) {
-                              setSheet(() => uploading = false);
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    backgroundColor: const Color(0xFFDC2626),
-                                    content: Text(
-                                      e is ApiException ? e.message : 'Tải ảnh bằng chứng thất bại.',
-                                    ),
-                                  ),
-                                );
-                              }
-                            }
-                          },
-                    icon: const Icon(LucideIcons.camera, size: 17),
-                    label: Text(
-                      uploading
-                          ? 'Đang tải ảnh...'
-                          : (evidenceUrl == null ? 'Chụp ảnh bằng chứng *' : 'Đã có ảnh bằng chứng'),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFDC2626),
-                      minimumSize: const Size(double.infinity, 48),
-                    ),
-                    onPressed: (uploading || evidenceUrl == null)
-                        ? null
-                        : () => Navigator.pop(ctx, true),
-                    child: const Text('Gửi báo cáo giao thất bại'),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       );
       if (confirm != true || evidenceUrl == null || !mounted) return;
