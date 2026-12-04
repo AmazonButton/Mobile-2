@@ -28,7 +28,6 @@ import 'store_wallet_screen.dart';
 import 'system_staff/system_staff_returns_screen.dart';
 import 'system_staff/system_staff_warranty_screen.dart';
 import 'change_password_screen.dart';
-import 'identity_verification_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   final bool showBackButton;
@@ -683,25 +682,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         iconColor: const Color(0xFF0E6BA8),
                         title: 'Địa chỉ giao hàng',
                         onTap: _openEditAddressModal,
-                      ),
-                      rowDivider,
-                      _menuRow(
-                        key: widget.tour?.key(TourStep.identity),
-                        icon: LucideIcons.shieldCheck,
-                        iconColor: const Color(0xFF0E6BA8),
-                        title: 'Xác minh danh tính (eKYC)',
-                        onTap: () async {
-                          final tour = widget.tour;
-                          tour?.openIdentity();
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  IdentityVerificationScreen(tour: tour),
-                            ),
-                          );
-                          tour?.identityClosed();
-                        },
                       ),
                       rowDivider,
                       _menuRow(

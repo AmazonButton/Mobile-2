@@ -24,9 +24,9 @@ class _AdminHubScreenState extends State<AdminHubScreen>
     with SingleTickerProviderStateMixin {
   final _api = AdminApiService();
   late final TabController _tabs = TabController(
-    length: 6,
+    length: 5,
     vsync: this,
-    initialIndex: widget.initialTab.clamp(0, 5),
+    initialIndex: widget.initialTab.clamp(0, 4),
   );
 
   bool _loading = true;
@@ -38,7 +38,6 @@ class _AdminHubScreenState extends State<AdminHubScreen>
   List<Map<String, dynamic>> _rentals = [];
   List<Map<String, dynamic>> _packages = [];
   List<Map<String, dynamic>> _plans = [];
-  List<Map<String, dynamic>> _ekycSessions = [];
   List<Map<String, dynamic>> _stores = [];
 
   @override
@@ -78,7 +77,6 @@ class _AdminHubScreenState extends State<AdminHubScreen>
         _api.listRentals().catchError((_) => <Map<String, dynamic>>[]),
         _api.listRentalPackages().catchError((_) => <Map<String, dynamic>>[]),
         _api.listPlans().catchError((_) => <Map<String, dynamic>>[]),
-        _api.listIdentitySessions().catchError((_) => <Map<String, dynamic>>[]),
         _api.listStores().catchError((_) => <Map<String, dynamic>>[]),
       ]);
       if (!mounted) return;
@@ -91,8 +89,7 @@ class _AdminHubScreenState extends State<AdminHubScreen>
         _rentals = results[5] as List<Map<String, dynamic>>;
         _packages = results[6] as List<Map<String, dynamic>>;
         _plans = results[7] as List<Map<String, dynamic>>;
-        _ekycSessions = results[8] as List<Map<String, dynamic>>;
-        _stores = results[9] as List<Map<String, dynamic>>;
+        _stores = results[8] as List<Map<String, dynamic>>;
         _loading = false;
       });
     } catch (_) {
@@ -444,7 +441,6 @@ class _AdminHubScreenState extends State<AdminHubScreen>
             Tab(text: 'Rút tiền PayOS'),
             Tab(text: 'HĐ thuê & Cọc'),
             Tab(text: 'Gói & Cước'),
-            Tab(text: 'eKYC'),
           ],
         ),
       ),
@@ -458,7 +454,6 @@ class _AdminHubScreenState extends State<AdminHubScreen>
                 _buildWithdrawalsTab(),
                 _buildRentalsTab(),
                 _buildPackagesAndPlansTab(),
-                _buildEkycTab(),
               ],
             ),
     );
@@ -963,48 +958,6 @@ class _AdminHubScreenState extends State<AdminHubScreen>
               ),
             ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildEkycTab() {
-    return RefreshIndicator(
-      onRefresh: _loadAll,
-      child: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: _ekycSessions.isEmpty ? 1 : _ekycSessions.length,
-        itemBuilder: (_, idx) {
-          if (_ekycSessions.isEmpty) {
-            return const ACard(child: Text('Chưa có phiên xác minh danh tính Didit nào.', style: SampleA.caption));
-          }
-          final s = _ekycSessions[idx];
-          final sid = (s['sessionId'] ?? s['id'] ?? '').toString();
-          final status = (s['status'] ?? s['decision'] ?? 'PENDING').toString();
-          return Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-            ),
-            child: ListTile(
-              title: Text('Phiên eKYC #$sid', style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text('Trạng thái: $status · User: ${s['userId'] ?? ''}'),
-              trailing: IconButton(
-                icon: const Icon(LucideIcons.trash2, size: 17, color: Color(0xFFDC2626)),
-                onPressed: () async {
-                  try {
-                    await _api.deleteIdentitySession(sid);
-                    _snack('Đã xóa phiên eKYC #$sid');
-                    _loadAll();
-                  } catch (e) {
-                    _snack(e is ApiException ? e.message : 'Xóa phiên thất bại.', error: true);
-                  }
-                },
-              ),
-            ),
-          );
-        },
       ),
     );
   }
