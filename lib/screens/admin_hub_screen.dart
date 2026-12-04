@@ -11,7 +11,7 @@ import '../widgets/sample_a.dart';
 /// 3. Rút tiền PayOS & Nghĩa vụ hoàn tiền
 /// 4. Hợp đồng thuê nút & Duyệt hoàn cọc
 /// 5. Gói thuê nút & Gói cước gian hàng (CRUD)
-/// 6. Kiểm duyệt phiên eKYC Didit
+/// 5. Quản lý gói cọc & cước cửa hàng
 class AdminHubScreen extends StatefulWidget {
   final int initialTab;
   const AdminHubScreen({super.key, this.initialTab = 0});
