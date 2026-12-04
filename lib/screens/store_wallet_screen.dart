@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../providers/user_provider.dart';
@@ -54,6 +55,7 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
   bool _loading = true;
   bool _syncingWithdrawal = false;
   bool _processingRefund = false;
+  bool _bankVerified = false;
   String? _error;
   String? _lastFullBankAccountNumber;
 
@@ -80,11 +82,16 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
       _error = null;
     });
     try {
+      final storeId = context.read<UserProvider?>()?.storeId ?? '';
       final results = await Future.wait([
         _storesApi.getStoreWallet(),
         _storesApi.getStoreTransactions().catchError((_) => <dynamic>[]),
         _storesApi.getStoreWithdrawals().catchError((_) => <Map<String, dynamic>>[]),
         MerchantApiService().listRefundObligations().catchError((_) => <Map<String, dynamic>>[]),
+        if (storeId.isNotEmpty)
+          MerchantApiService().listStoreBankAccounts(storeId).catchError((_) => <Map<String, dynamic>>[])
+        else
+          Future.value(<Map<String, dynamic>>[]),
       ]);
       if (!mounted) return;
       final wallet = results[0] is Map
@@ -102,11 +109,43 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
+      final bankAccounts = (results[4] as List)
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+
+      final nestedBank = wallet['bankAccount'];
+      final bin = (nestedBank is Map ? nestedBank['bankBin'] : wallet['bankBin'])?.toString().trim() ?? '';
+      final masked = (nestedBank is Map ? nestedBank['bankAccountNumber'] : wallet['bankAccountNumber'])?.toString().trim() ?? '';
+      final isVerified = bankAccounts.any((acc) {
+        final accSt = (acc['verificationStatus'] ?? '').toString().toUpperCase();
+        if (accSt != 'VERIFIED') return false;
+        final accBin = (acc['bankBin'] ?? '').toString().trim();
+        return bin.isEmpty || accBin == bin;
+      });
+
+      String? restoredNumber = _lastFullBankAccountNumber;
+      if ((restoredNumber == null || restoredNumber.isEmpty) && storeId.isNotEmpty && bin.isNotEmpty) {
+        final prefs = await SharedPreferences.getInstance();
+        final cached = prefs.getString('store_bank_acc_${storeId}_$bin')?.trim();
+        if (cached != null && RegExp(r'^[0-9]{6,19}$').hasMatch(cached)) {
+          final tail = masked.replaceAll('*', '');
+          if (tail.isEmpty || cached.endsWith(tail)) {
+            restoredNumber = cached;
+          }
+        }
+      }
+
+      if (!mounted) return;
       setState(() {
         _wallet = wallet;
         _transactions = txList;
         _withdrawals = wdList;
         _refundObligations = oblList;
+        _bankVerified = isVerified;
+        if (restoredNumber != null && restoredNumber.isNotEmpty) {
+          _lastFullBankAccountNumber = restoredNumber;
+        }
         _loading = false;
       });
     } catch (e) {
@@ -223,6 +262,8 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
 
   Future<void> _openBankAccountSheet() async {
     HapticFeedback.lightImpact();
+    final storeId = context.read<UserProvider?>()?.storeId ?? '';
+    final existingNumber = _lastFullBankAccountNumber ?? (_bankField('bankAccountNumber') ?? '');
     final savedAccNum = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -236,14 +277,24 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
         storesApi: _storesApi,
         existingBin: _bankField('bankBin') ?? '',
         existingName: _bankField('bankName') ?? '',
-        existingNumber: _bankField('bankAccountNumber') ?? '',
+        existingNumber: existingNumber,
         existingHolder: _bankField('bankAccountHolder') ?? '',
       ),
     );
     if (savedAccNum != null && savedAccNum.isNotEmpty) {
       _lastFullBankAccountNumber = savedAccNum;
+      _bankVerified = false;
+      if (storeId.isNotEmpty) {
+        await _load();
+        final bin = _bankField('bankBin') ?? '';
+        if (bin.isNotEmpty) {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString('store_bank_acc_${storeId}_$bin', savedAccNum);
+        }
+      } else {
+        _load();
+      }
       _snack('Đã lưu tài khoản ngân hàng nhận tiền!');
-      _load();
     }
   }
 
@@ -781,14 +832,49 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
                 ),
 
                 const SizedBox(height: 10),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: _verifyStoreBankAccount,
-                    icon: const Icon(LucideIcons.badgeCheck, size: 16),
-                    label: const Text('Xác minh chính chủ TK (2.000đ)'),
+                if (_bankVerified)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFECFDF5),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: const Color(0xFFA7F3D0)),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            LucideIcons.badgeCheck,
+                            size: 16,
+                            color: Color(0xFF059669),
+                          ),
+                          SizedBox(width: 6),
+                          Text(
+                            'Đã xác minh chính chủ',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF065F46),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else if (bankName != null && bankName.isNotEmpty)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: _verifyStoreBankAccount,
+                      icon: const Icon(LucideIcons.badgeCheck, size: 16),
+                      label: const Text('Xác minh chính chủ TK (2.000đ)'),
+                    ),
                   ),
-                ),
 
                 if (_withdrawals.isNotEmpty) ...[
                   const SizedBox(height: 12),
