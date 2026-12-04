@@ -1124,7 +1124,14 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
         payment['amount'],
         fallback: contract.depositAmount,
       );
-      final txCode = payment['transactionCode']?.toString().trim() ?? '';
+      final txCode = (payment['transactionCode'] ??
+                  payment['paymentLinkId'] ??
+                  payment['orderCode'] ??
+                  payment['paymentRequestId'] ??
+                  payment['id'] ??
+                  '')
+              .toString()
+              .trim();
 
       final paid = await showModalBottomSheet<bool>(
         context: context,
@@ -1134,6 +1141,7 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
         builder: (_) => _DepositPayosSheet(
+          contractId: contract.id,
           contractCode: contract.code,
           amount: amount,
           txCode: txCode,
@@ -2364,6 +2372,7 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
 }
 
 class _DepositPayosSheet extends StatefulWidget {
+  final String contractId;
   final String contractCode;
   final num amount;
   final String txCode;
@@ -2371,6 +2380,7 @@ class _DepositPayosSheet extends StatefulWidget {
   final String? checkoutUrl;
 
   const _DepositPayosSheet({
+    required this.contractId,
     required this.contractCode,
     required this.amount,
     required this.txCode,
@@ -2412,7 +2422,6 @@ class _DepositPayosSheetState extends State<_DepositPayosSheet>
   }
 
   void _startPolling() {
-    if (widget.txCode.isEmpty) return;
     _pollTimer?.cancel();
     _attempts = 0;
     _pollTimer = Timer.periodic(const Duration(seconds: 4), (timer) {
@@ -2425,7 +2434,7 @@ class _DepositPayosSheetState extends State<_DepositPayosSheet>
   }
 
   Future<void> _checkNow({bool silent = false}) async {
-    if (widget.txCode.isEmpty || _checking || _paid) return;
+    if (_checking || _paid) return;
     if (!silent && mounted) {
       setState(() {
         _checking = true;
@@ -2435,19 +2444,40 @@ class _DepositPayosSheetState extends State<_DepositPayosSheet>
       _checking = true;
     }
     try {
-      final res = await PaymentsApiService().getPaymentRequestInfo(
-        widget.txCode,
-      );
-      final data = res['data'] is Map ? res['data'] as Map : res;
-      final status =
-          (data['status'] ?? res['status'] ?? '').toString().toUpperCase();
-      final amountPaid =
-          num.tryParse((data['amountPaid'] ?? '').toString()) ?? 0;
-      final isPaid = status == 'PAID' ||
-          (widget.amount > 0 &&
-              amountPaid >= widget.amount &&
-              status != 'CANCELLED' &&
-              status != 'EXPIRED');
+      var isPaid = false;
+      if (widget.txCode.isNotEmpty) {
+        try {
+          final res = await PaymentsApiService().getPaymentRequestInfo(
+            widget.txCode,
+          );
+          final data = res['data'] is Map ? res['data'] as Map : res;
+          final status =
+              (data['status'] ?? res['status'] ?? '').toString().toUpperCase();
+          final amountPaid =
+              num.tryParse((data['amountPaid'] ?? '').toString()) ?? 0;
+          isPaid = status == 'PAID' ||
+              (widget.amount > 0 &&
+                  amountPaid >= widget.amount &&
+                  status != 'CANCELLED' &&
+                  status != 'EXPIRED');
+        } catch (_) {}
+      }
+
+      if (!isPaid && widget.contractId.isNotEmpty) {
+        try {
+          final detail = await CustomerButtonsApiService().getRentalDetail(
+            widget.contractId,
+          );
+          final rentalStatus =
+              (detail['status'] ?? '').toString().toUpperCase();
+          if (rentalStatus == 'PENDING_HANDOVER' ||
+              rentalStatus == 'ACTIVE' ||
+              rentalStatus == 'PAID') {
+            isPaid = true;
+          }
+        } catch (_) {}
+      }
+
       if (!mounted) return;
       if (isPaid) {
         _pollTimer?.cancel();
