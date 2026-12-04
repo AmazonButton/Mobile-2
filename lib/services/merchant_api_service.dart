@@ -223,19 +223,28 @@ class MerchantApiService {
   Future<Map<String, dynamic>> createBankVerification({
     required String storeId,
     required String bankBin,
-    required String bankName,
+    String? bankName,
     required String accountNumber,
     required String accountHolder,
   }) async {
+    final cleanHolder = accountHolder.trim();
     final res = await _client.post(
       ApiConfig.storeBankAccountVerification,
       body: {
-        'storeId': int.tryParse(storeId) ?? storeId,
+        'storeId': storeId.trim(),
         'bankBin': bankBin.trim(),
-        'bankName': bankName.trim(),
         'accountNumber': accountNumber.trim(),
-        'accountHolder': accountHolder.trim(),
+        if (cleanHolder.isNotEmpty) 'accountName': cleanHolder.toUpperCase(),
       },
+    );
+    return _extractMap(res);
+  }
+
+  Future<Map<String, dynamic>> getBankVerificationDetail(
+    String verificationId,
+  ) async {
+    final res = await _client.get(
+      ApiConfig.bankAccountVerificationDetail(verificationId),
     );
     return _extractMap(res);
   }

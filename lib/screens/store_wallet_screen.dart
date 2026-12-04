@@ -284,14 +284,20 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
         accountNumber: number,
         accountHolder: holder,
       );
-      final url = (res['checkoutUrl'] ?? res['paymentUrl'] ?? '').toString().trim();
-      if (url.isNotEmpty) {
-        final uri = Uri.tryParse(url);
-        if (uri != null && await canLaunchUrl(uri)) {
-          await launchUrl(uri, mode: LaunchMode.externalApplication);
-        }
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (_) => _StoreBankVerificationSheet(initialSession: res),
+      );
+      if (mounted) {
+        await _load();
       }
-      _snack('Đã khởi tạo phiên xác minh 2.000đ qua PayOS!');
     } catch (e) {
       _snack(e is ApiException ? e.message : 'Không khởi tạo được xác minh tài khoản.', error: true);
     }
@@ -1543,6 +1549,363 @@ class _StoreBankAccountSheetState extends State<_StoreBankAccountSheet> {
               onPressed: _saving ? null : _save,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StoreBankVerificationSheet extends StatefulWidget {
+  final Map<String, dynamic> initialSession;
+
+  const _StoreBankVerificationSheet({required this.initialSession});
+
+  @override
+  State<_StoreBankVerificationSheet> createState() =>
+      _StoreBankVerificationSheetState();
+}
+
+class _StoreBankVerificationSheetState extends State<_StoreBankVerificationSheet>
+    with WidgetsBindingObserver {
+  late Map<String, dynamic> _data;
+  Timer? _pollTimer;
+  int _pollCount = 0;
+  bool _checking = false;
+  String? _error;
+
+  String get _verificationId =>
+      (_data['verificationId'] ?? _data['id'] ?? '').toString().trim();
+  String get _status => (_data['status'] ?? 'PENDING').toString().toUpperCase();
+  String get _refundStatus =>
+      (_data['refundStatus'] ?? 'NONE').toString().toUpperCase();
+  bool get _isDone =>
+      _status == 'VERIFIED' &&
+      (_refundStatus == 'REFUNDED' || _refundStatus == 'NONE');
+
+  @override
+  void initState() {
+    super.initState();
+    _data = Map<String, dynamic>.from(widget.initialSession);
+    WidgetsBinding.instance.addObserver(this);
+    _startPolling();
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkStatus();
+    }
+  }
+
+  void _startPolling() {
+    _pollTimer?.cancel();
+    _pollCount = 0;
+    if (_verificationId.isEmpty) return;
+    _pollTimer = Timer.periodic(const Duration(seconds: 5), (timer) {
+      if (!mounted || ++_pollCount > 72 || _isDone) {
+        timer.cancel();
+        return;
+      }
+      _checkStatus();
+    });
+  }
+
+  Future<void> _checkStatus() async {
+    final id = _verificationId;
+    if (id.isEmpty || _checking) return;
+    setState(() {
+      _checking = true;
+      _error = null;
+    });
+    try {
+      final latest = await MerchantApiService().getBankVerificationDetail(id);
+      if (!mounted) return;
+      setState(() {
+        _data = {..._data, ...latest};
+        _checking = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _checking = false;
+        _error = e is ApiException
+            ? e.message
+            : 'Chưa kiểm tra được trạng thái xác minh.';
+      });
+    }
+  }
+
+  String _statusLabel() {
+    switch (_status) {
+      case 'VERIFIED':
+        return 'Đã xác minh chính chủ';
+      case 'FAILED':
+      case 'REJECTED':
+        return 'Xác minh chưa hợp lệ';
+      case 'EXPIRED':
+        return 'Phiên xác minh đã hết hạn';
+      default:
+        return 'Đang chờ chuyển 2.000đ';
+    }
+  }
+
+  String _refundLabel() {
+    switch (_refundStatus) {
+      case 'REFUNDED':
+        return 'Đã tự động hoàn lại 2.000đ';
+      case 'PROCESSING_REFUND':
+      case 'PENDING_RECONCILIATION':
+        return 'Đang tự động hoàn 2.000đ qua PayOS...';
+      case 'PENDING_REFUND':
+      case 'PENDING_MANUAL_REFUND':
+        return 'Đang chờ xử lý hoàn 2.000đ';
+      case 'REFUND_FAILED':
+        return 'Hoàn 2.000đ chưa thành công';
+      default:
+        return _status == 'VERIFIED'
+            ? 'Đang kích hoạt hoàn lại 2.000đ...'
+            : 'Hệ thống sẽ tự động hoàn lại sau khi nhận 2.000đ';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final qrUrl = (_data['qrCodeUrl'] ?? '').toString().trim();
+    final checkoutUrl =
+        (_data['checkoutUrl'] ?? _data['paymentUrl'] ?? '').toString().trim();
+    final bankName = (_data['recipientBankName'] ?? '').toString().trim();
+    final accNum = (_data['recipientAccountNumber'] ?? '').toString().trim();
+    final holder = (_data['recipientAccountHolder'] ?? '').toString().trim();
+    final content =
+        (_data['transferDescription'] ?? _data['referenceCode'] ?? '')
+            .toString()
+            .trim();
+    final failReason = (_data['failureReason'] ?? '').toString().trim();
+    final isVerified = _status == 'VERIFIED';
+    final isRefunded = _refundStatus == 'REFUNDED';
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          4,
+          20,
+          MediaQuery.of(context).viewInsets.bottom + 20,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Xác minh chính chủ (2.000 ₫)',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Bắt buộc chuyển đúng 2.000đ từ tài khoản cần xác minh. Hệ thống sẽ tự động kiểm tra và hoàn lại 2.000đ ngay sau khi đối soát.',
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.35,
+                  color: Color(0xFF475569),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isVerified
+                      ? const Color(0xFFECFDF5)
+                      : const Color(0xFFF0F9FF),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isVerified
+                        ? const Color(0xFFA7F3D0)
+                        : const Color(0xFFBAE6FD),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          isVerified
+                              ? LucideIcons.checkCircle2
+                              : LucideIcons.clock,
+                          size: 17,
+                          color: isVerified
+                              ? const Color(0xFF059669)
+                              : const Color(0xFF0E6BA8),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _statusLabel(),
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: isVerified
+                                  ? const Color(0xFF065F46)
+                                  : const Color(0xFF0C4A6E),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _refundLabel(),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: isRefunded
+                            ? const Color(0xFF059669)
+                            : const Color(0xFF0369A1),
+                      ),
+                    ),
+                    if (failReason.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        failReason,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFFDC2626),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (_checking) ...[
+                const SizedBox(height: 8),
+                const LinearProgressIndicator(minHeight: 2.5),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFFDC2626),
+                  ),
+                ),
+              ],
+              if (!isVerified && qrUrl.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Center(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.network(
+                      qrUrl,
+                      width: 220,
+                      height: 220,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const SizedBox(
+                        height: 80,
+                        child: Center(
+                          child: Text(
+                            'Chưa tải được ảnh VietQR, vui lòng mở link PayOS bên dưới.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              if (bankName.isNotEmpty || accNum.isNotEmpty || content.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (bankName.isNotEmpty)
+                        Text('Ngân hàng nhận: $bankName',
+                            style: const TextStyle(fontSize: 12.5)),
+                      if (accNum.isNotEmpty)
+                        Text('Số tài khoản: $accNum${holder.isNotEmpty ? ' · $holder' : ''}',
+                            style: const TextStyle(fontSize: 12.5)),
+                      if (content.isNotEmpty)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Nội dung CK: $content',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () {
+                                Clipboard.setData(ClipboardData(text: content));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Đã sao chép nội dung chuyển khoản!'),
+                                  ),
+                                );
+                              },
+                              child: const Text('Chép'),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 14),
+              if (!isVerified && checkoutUrl.isNotEmpty) ...[
+                AButton(
+                  label: 'Mở trang thanh toán PayOS (2.000đ)',
+                  onPressed: () async {
+                    final uri = Uri.tryParse(checkoutUrl);
+                    if (uri != null && await canLaunchUrl(uri)) {
+                      await launchUrl(uri, mode: LaunchMode.externalApplication);
+                    }
+                  },
+                ),
+                const SizedBox(height: 10),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _checking ? null : _checkStatus,
+                      icon: const Icon(LucideIcons.refreshCw, size: 15),
+                      label: const Text('Kiểm tra ngay'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Đóng'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
