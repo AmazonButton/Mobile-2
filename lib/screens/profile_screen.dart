@@ -275,6 +275,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           ElevatedButton(
             onPressed: () async {
+              final rootNav = Navigator.of(context, rootNavigator: true);
               UserProvider? userProv;
               DeviceProvider? deviceProv;
               OrderProvider? orderProv;
@@ -298,10 +299,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               deviceProv?.reset();
               orderProv?.reset();
               addrProv?.reset();
-              await notifProv?.clearAll();
+              try {
+                await notifProv?.clearAll();
+              } catch (_) {}
               _userService.reset();
-              if (mounted) {
-                Navigator.of(context).pushAndRemoveUntil(
+              if (rootNav.mounted) {
+                rootNav.pushAndRemoveUntil(
                   PageRouteBuilder(
                     pageBuilder: (context, animation, secondaryAnimation) =>
                         const LoginScreen(),

@@ -95,6 +95,7 @@ class HomeAccountSheet extends StatelessWidget {
           ),
           ElevatedButton(
             onPressed: () async {
+              final rootNav = Navigator.of(context, rootNavigator: true);
               UserProvider? userProv;
               DeviceProvider? deviceProv;
               OrderProvider? orderProv;
@@ -108,16 +109,22 @@ class HomeAccountSheet extends StatelessWidget {
                 notifProv = Provider.of<NotificationProvider>(context, listen: false);
               } catch (_) {}
               Navigator.pop(ctx);
-              await NotificationService().unregisterTokenOnLogout();
-              await AuthApiService().logout();
+              try {
+                await NotificationService().unregisterTokenOnLogout();
+              } catch (_) {}
+              try {
+                await AuthApiService().logout();
+              } catch (_) {}
               userProv?.reset();
               deviceProv?.reset();
               orderProv?.reset();
               addrProv?.reset();
-              await notifProv?.clearAll();
+              try {
+                await notifProv?.clearAll();
+              } catch (_) {}
               UserProfileService().reset();
-              if (context.mounted) {
-                Navigator.of(context).pushAndRemoveUntil(
+              if (rootNav.mounted) {
+                rootNav.pushAndRemoveUntil(
                   PageRouteBuilder(
                     pageBuilder: (context, animation, secondaryAnimation) =>
                         const LoginScreen(),
