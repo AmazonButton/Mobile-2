@@ -13,6 +13,7 @@ import '../providers/notification_provider.dart';
 import '../providers/order_provider.dart';
 import '../providers/user_provider.dart';
 import '../services/api_client.dart';
+import '../services/socket_service.dart';
 import '../services/stores_api_service.dart';
 import '../services/system_staff_api_service.dart';
 import '../services/user_profile_service.dart';
@@ -88,6 +89,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Map<String, dynamic>? _fleetStats;
   Map<String, dynamic>? _storeWallet;
   int _adminStoreCount = 0;
+  StreamSubscription<SocketEvent>? _homeOrderEventsSub;
+  StreamSubscription<SocketEvent>? _homeDeviceEventsSub;
 
   Future<void> _loadFleetStats() async {
     try {
@@ -1973,6 +1976,26 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     super.initState();
     _homeScrollController.addListener(_onHomeScroll);
     _userService.addListener(_onProfileChanged);
+    _homeOrderEventsSub = SocketService.instance.orderEvents.listen((_) {
+      if (!mounted) return;
+      final up = Provider.of<UserProvider?>(context, listen: false);
+      if (up?.isStoreOwner == true) {
+        _loadStoreWallet();
+      } else if (up?.isAdmin == true) {
+        _loadFleetStats();
+        _loadAdminStoreCount();
+      }
+      try {
+        Provider.of<NotificationProvider>(context, listen: false).refreshFromServer();
+      } catch (_) {}
+    });
+    _homeDeviceEventsSub = SocketService.instance.deviceEvents.listen((_) {
+      if (!mounted) return;
+      final up = Provider.of<UserProvider?>(context, listen: false);
+      if (up?.isAdmin == true || up?.isSystemStaff == true) {
+        _loadFleetStats();
+      }
+    });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -2078,6 +2101,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   @override
   void dispose() {
     _userService.removeListener(_onProfileChanged);
+    _homeOrderEventsSub?.cancel();
+    _homeDeviceEventsSub?.cancel();
     _toastController.dispose();
     _homeScrollController.dispose();
     _toastTimer?.cancel();

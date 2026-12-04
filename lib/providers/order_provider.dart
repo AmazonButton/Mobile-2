@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../services/order_updates.dart';
+import '../services/socket_service.dart';
 import 'package:flutter/material.dart';
 import '../models/order_model.dart';
 import '../services/api_client.dart';
@@ -45,9 +46,12 @@ class OrderProvider extends ChangeNotifier with WidgetsBindingObserver {
   String? _statusFilter, _paymentFilter;
   DateTime? _fromDate, _toDate;
   StreamSubscription<String?>? _updates;
+  StreamSubscription<SocketEvent>? _socketOrderSub;
   StreamSubscription<void>? _sessionEnds;
   Timer? _updateTimer;
+  Timer? _pollTimer;
   bool _disposed = false;
+  bool _paused = false;
 
   bool get hasMore => _hasMore;
   bool get loadingMore => _loadingMore;
@@ -166,24 +170,76 @@ class OrderProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  void upsertOrderFromSocket(Map<String, dynamic> rawOrder) {
+    if (_disposed || rawOrder.isEmpty) return;
+    try {
+      final parsed = OrderModel.fromJson(Map<String, dynamic>.from(rawOrder));
+      if (parsed.id.trim().isEmpty) return;
+      final idx = _orders.indexWhere(
+        (o) =>
+            o.id == parsed.id ||
+            (parsed.orderCode.isNotEmpty && o.orderCode == parsed.orderCode),
+      );
+      if (idx != -1) {
+        _orders[idx] = parsed;
+      } else if (_statusFilter == null ||
+          _statusFilter!.isEmpty ||
+          _statusFilter!.toUpperCase() == parsed.rawStatus.toUpperCase()) {
+        _orders = [parsed, ..._orders];
+        if (_totalItems != null) _totalItems = _totalItems! + 1;
+      }
+      onOrdersLoaded?.call(_orders);
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  void _scheduleSilentSync({Duration delay = const Duration(milliseconds: 350)}) {
+    _updateTimer?.cancel();
+    _updateTimer = Timer(delay, () {
+      if (!_disposed && !_paused && ApiClient().isAuthenticated) {
+        loadOrders(silent: true, preservePages: true);
+      }
+    });
+  }
+
   void startLiveUpdates({Stream<String?>? events}) {
     if (_updates != null) return;
     WidgetsBinding.instance.addObserver(this);
     _sessionEnds = OrderUpdates.sessionEnds.listen((_) => reset());
+    _socketOrderSub = SocketService.instance.orderEvents.listen((evt) {
+      final rawOrder = evt.payload['order'];
+      if (rawOrder is Map) {
+        upsertOrderFromSocket(Map<String, dynamic>.from(rawOrder));
+      }
+      _scheduleSilentSync();
+    });
     _updates = (events ?? OrderUpdates.events).listen((_) {
-      _updateTimer?.cancel();
-      _updateTimer = Timer(const Duration(milliseconds: 50), () {
-        if (!_disposed && ApiClient().isAuthenticated) {
+      _scheduleSilentSync(delay: const Duration(milliseconds: 200));
+    });
+    final isTestBinding = WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    if (!isTestBinding) {
+      _pollTimer?.cancel();
+      _pollTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+        if (!_disposed &&
+            !_paused &&
+            !_isLoading &&
+            ApiClient().isAuthenticated) {
           loadOrders(silent: true, preservePages: true);
         }
       });
-    });
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && ApiClient().isAuthenticated) {
-      loadOrders(silent: true, preservePages: true);
+    if (state == AppLifecycleState.resumed) {
+      _paused = false;
+      if (ApiClient().isAuthenticated) {
+        loadOrders(silent: true, preservePages: true);
+      }
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _paused = true;
     }
   }
 
@@ -192,8 +248,10 @@ class OrderProvider extends ChangeNotifier with WidgetsBindingObserver {
     _disposed = true;
     _generation++;
     _updates?.cancel();
+    _socketOrderSub?.cancel();
     _sessionEnds?.cancel();
     _updateTimer?.cancel();
+    _pollTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

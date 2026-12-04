@@ -198,7 +198,7 @@ class SocketService with WidgetsBindingObserver {
     final socket = io.io(
       url,
       io.OptionBuilder()
-          .setTransports(['websocket'])
+          .setTransports(['websocket', 'polling'])
           .disableAutoConnect()
           .disableReconnection()
           .setAuth({'token': 'Bearer $token'})
