@@ -1,4 +1,3 @@
-import '../widgets/app_motion.dart';
 import '../widgets/smart_order_tour.dart';
 import 'dart:async';
 import 'dart:io';
@@ -438,34 +437,35 @@ class _OrdersScreenState extends State<OrdersScreen>
   }
 
   void _startCountdown() {
-    _countdownTimer?.cancel();
     if (!mounted) return;
-    if (!AppMotion.allowAmbient(context)) return;
+    if (_countdownTimer?.isActive ?? false) return;
     final initialProvider = _ordersProvider(listen: false);
     if (!initialProvider.activeOrders.any((o) => o.isEmergencyCancellable)) {
       return;
     }
-    _cancelCountdown = 60;
+    _cancelCountdown = initialProvider.activeOrders
+        .firstWhere((o) => o.isEmergencyCancellable)
+        .remainingSafetySeconds;
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {
         timer.cancel();
         return;
       }
       final provider = _ordersProvider(listen: false);
-      final hasCancellable = provider.activeOrders.any(
+      final cancellable = provider.activeOrders.where(
         (o) => o.isEmergencyCancellable,
       );
-      if (_cancelCountdown <= 0 || !hasCancellable) {
+      if (cancellable.isEmpty) {
         timer.cancel();
+        if (_cancelCountdown != 0) {
+          setState(() => _cancelCountdown = 0);
+        }
         return;
       }
       if (!TickerMode.valuesOf(context).enabled) return;
       setState(() {
-        _cancelCountdown--;
+        _cancelCountdown = cancellable.first.remainingSafetySeconds;
       });
-      if (_cancelCountdown <= 0) {
-        timer.cancel();
-      }
     });
   }
 
@@ -721,6 +721,12 @@ class _OrdersScreenState extends State<OrdersScreen>
     final historyOrders = provider.historyOrders;
     final isLoading = provider.isLoading;
     final errorMessage = provider.errorMessage;
+    if (activeOrders.any((o) => o.isEmergencyCancellable) &&
+        !(_countdownTimer?.isActive ?? false)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _startCountdown();
+      });
+    }
 
     return Scaffold(
       backgroundColor: SampleA.background,
