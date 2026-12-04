@@ -98,6 +98,8 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
   // Kiểm tra gói cọc & địa chỉ giao hàng mặc định
   bool? _hasEligibleDeposit;
   bool _checkingDeposit = false;
+  int _depositedButtonQuota = 0;
+  List<String> _ownedDeviceIds = [];
   List<AddressModel> _addresses = [];
   String? _selectedAddressId;
   bool _showNewAddressForm = false;
@@ -190,20 +192,33 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
           StoresApiService().getMyRentals().catchError((_) => <dynamic>[]);
       final addrsFuture =
           AddressApiService().getAddresses().catchError((_) => <AddressModel>[]);
+      final devicesFuture =
+          DevicesApiService().getDevices().catchError((_) => <DeviceModel>[]);
       final rentals = await rentalsFuture;
       final addrs = await addrsFuture;
+      final ownedDevices = await devicesFuture;
       if (!mounted) return;
-      final eligible = isCustomer &&
-          rentals.any((r) =>
-              r is Map &&
-              ['PENDING_HANDOVER', 'ACTIVE']
-                  .contains((r['status'] ?? '').toString().toUpperCase()));
+      final activeRentals = rentals.where((r) =>
+          r is Map &&
+          ['PENDING_HANDOVER', 'ACTIVE']
+              .contains((r['status'] ?? '').toString().toUpperCase()));
+      var quota = 0;
+      for (final r in activeRentals) {
+        final rawQty = (r['buttonQuantity'] ?? r['package']?['buttonQuantity'] ?? 1);
+        quota += int.tryParse(rawQty.toString()) ?? 1;
+      }
+      final eligible = isCustomer && activeRentals.isNotEmpty;
       AddressModel? def;
       if (addrs.isNotEmpty) {
         def = addrs.firstWhere((a) => a.isDefault, orElse: () => addrs.first);
       }
       setState(() {
         _hasEligibleDeposit = eligible;
+        _depositedButtonQuota = quota;
+        _ownedDeviceIds = ownedDevices
+            .map((d) => d.id.trim().toUpperCase())
+            .where((id) => id.isNotEmpty)
+            .toList();
         _addresses = addrs;
         _selectedAddressId = def?.id;
         _showNewAddressForm = addrs.isEmpty;
@@ -674,6 +689,19 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
         lookup = await DevicesApiService().lookupCode(code);
         if (mounted) {
           final userProv = context.read<UserProvider?>();
+          if (userProv?.isCustomer ?? true) {
+            final codeUpper = code.trim().toUpperCase();
+            final alreadyOwned = _ownedDeviceIds.contains(codeUpper);
+            if (!alreadyOwned &&
+                _depositedButtonQuota > 0 &&
+                _ownedDeviceIds.length >= _depositedButtonQuota) {
+              throw ApiException(
+                message:
+                    'Bạn đã dùng hết ${_ownedDeviceIds.length}/$_depositedButtonQuota suất nút đã đặt cọc. Vui lòng đặt cọc thêm gói nút mới để ghép nối nút khác.',
+                statusCode: 403,
+              );
+            }
+          }
           if (userProv?.isStoreOwner == true) {
             final myStoreId = userProv?.storeId?.trim() ?? '';
             final devStoreId =
