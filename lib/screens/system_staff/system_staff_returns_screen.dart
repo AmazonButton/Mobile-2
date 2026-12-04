@@ -85,6 +85,7 @@ class _SystemStaffReturnsScreenState extends State<SystemStaffReturnsScreen> {
     final noteCtrl = TextEditingController(
       text: 'Ngoại quan bình thường, đã nhận lại thiết bị về kho.',
     );
+    String gradeGroup = 'GROUP_A';
     String condition = 'GOOD';
     int deductionPercent = 0;
     final rawDeposit =
@@ -130,35 +131,42 @@ class _SystemStaffReturnsScreenState extends State<SystemStaffReturnsScreen> {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
-                      initialValue: condition,
+                      initialValue: gradeGroup,
                       decoration: const InputDecoration(
-                        labelText: 'Tình trạng thiết bị',
+                        labelText: 'Đánh giá mức độ (Nhóm A / B / C / D)',
                         border: OutlineInputBorder(),
                         isDense: true,
                       ),
                       items: const [
                         DropdownMenuItem(
-                          value: 'GOOD',
-                          child: Text('Nguyên vẹn (GOOD) · Khấu trừ 0%'),
+                          value: 'GROUP_A',
+                          child: Text('Nhóm A · Nguyên vẹn / Lỗi NSX (0%)'),
                         ),
                         DropdownMenuItem(
-                          value: 'MINOR_DAMAGE',
-                          child: Text('Hư hỏng nhẹ (MINOR_DAMAGE) · Khấu trừ 30%'),
+                          value: 'GROUP_B',
+                          child: Text('Nhóm B · Sự cố mạng / Bấm nhầm (0%)'),
                         ),
                         DropdownMenuItem(
-                          value: 'SEVERE_DAMAGE',
-                          child: Text('Hư hỏng nặng (SEVERE_DAMAGE) · 70%–100%'),
+                          value: 'GROUP_C',
+                          child: Text('Nhóm C · Hư hỏng nhẹ (Khấu trừ 30%)'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'GROUP_D',
+                          child: Text('Nhóm D · Hư hỏng nặng / Mất (70–100%)'),
                         ),
                       ],
                       onChanged: (v) {
                         if (v == null) return;
                         setDialog(() {
-                          condition = v;
-                          if (v == 'GOOD') {
+                          gradeGroup = v;
+                          if (v == 'GROUP_A' || v == 'GROUP_B') {
+                            condition = 'GOOD';
                             deductionPercent = 0;
-                          } else if (v == 'MINOR_DAMAGE') {
+                          } else if (v == 'GROUP_C') {
+                            condition = 'MINOR_DAMAGE';
                             deductionPercent = 30;
                           } else {
+                            condition = 'SEVERE_DAMAGE';
                             deductionPercent = 100;
                           }
                         });
@@ -257,11 +265,20 @@ class _SystemStaffReturnsScreenState extends State<SystemStaffReturnsScreen> {
     }
     if (ok != true) return;
     try {
+      final groupLabel = switch (gradeGroup) {
+        'GROUP_A' => '[Nhóm A]',
+        'GROUP_B' => '[Nhóm B]',
+        'GROUP_C' => '[Nhóm C]',
+        _ => '[Nhóm D]',
+      };
+      final finalNote = noteText.startsWith('[Nhóm ')
+          ? noteText
+          : '$groupLabel $noteText';
       final res = await _api.confirmReturnReceipt(
         returnId,
         condition: condition,
         deductionPercent: deductionPercent,
-        inspectionNote: noteText,
+        inspectionNote: finalNote,
         autoPayout: false,
       );
       _snack(res['message']?.toString() ?? 'Đã thu hồi nút & hoàn tiền mặt trực tiếp!');
