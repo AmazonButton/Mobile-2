@@ -336,18 +336,42 @@ class _DevicesScreenState extends State<DevicesScreen> {
                 const SizedBox(height: 18),
                 Row(
                   children: [
-                    Expanded(
-                      child: AButton(
-                        key: widget.tour?.key(TourStep.add),
-                        label: isAdmin
-                            ? 'Quét kiểm tra nút BLE'
-                            : isStoreOwner
-                                ? 'Kiểm tra nút BLE'
-                                : 'Kết nối nút',
-                        icon: isCustomer ? LucideIcons.plus : LucideIcons.bluetooth,
-                        onPressed: _connect,
+                    if (isStoreOwner && devices.isEmpty)
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 13,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFFBEB),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFFFDE68A)),
+                          ),
+                          child: const Text(
+                            'Chưa được Admin cấp phát nút bấm nào cho cửa hàng.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF92400E),
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      Expanded(
+                        child: AButton(
+                          key: widget.tour?.key(TourStep.add),
+                          label: isAdmin
+                              ? 'Quét kiểm tra nút BLE'
+                              : isStoreOwner
+                                  ? 'Kiểm tra nút BLE'
+                                  : 'Kết nối nút',
+                          icon: isCustomer ? LucideIcons.plus : LucideIcons.bluetooth,
+                          onPressed: _connect,
+                        ),
                       ),
-                    ),
                     if (isCustomer) ...[
                       const SizedBox(width: 10),
                       Expanded(

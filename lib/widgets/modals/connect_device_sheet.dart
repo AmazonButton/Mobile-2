@@ -162,9 +162,26 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
   }
 
   Future<void> _loadDepositAndAddresses() async {
-    final isCustomer = context.read<UserProvider?>()?.isCustomer ?? true;
-    if (!isCustomer) {
+    final userProv = context.read<UserProvider?>();
+    final isAdmin = userProv?.isAdmin ?? false;
+    final isStoreOwner = userProv?.isStoreOwner ?? false;
+    final isCustomer = !isAdmin && !isStoreOwner;
+    if (isAdmin) {
       if (mounted) setState(() => _hasEligibleDeposit = true);
+      return;
+    }
+    if (isStoreOwner) {
+      if (mounted) setState(() => _checkingDeposit = true);
+      try {
+        final storeDevices =
+            await DevicesApiService().getDevices().catchError((_) => <DeviceModel>[]);
+        if (!mounted) return;
+        setState(() {
+          _hasEligibleDeposit = storeDevices.isNotEmpty;
+        });
+      } finally {
+        if (mounted) setState(() => _checkingDeposit = false);
+      }
       return;
     }
     if (mounted) setState(() => _checkingDeposit = true);
@@ -176,10 +193,11 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
       final rentals = await rentalsFuture;
       final addrs = await addrsFuture;
       if (!mounted) return;
-      final eligible = rentals.any((r) =>
-          r is Map &&
-          ['PENDING_HANDOVER', 'ACTIVE']
-              .contains((r['status'] ?? '').toString().toUpperCase()));
+      final eligible = isCustomer &&
+          rentals.any((r) =>
+              r is Map &&
+              ['PENDING_HANDOVER', 'ACTIVE']
+                  .contains((r['status'] ?? '').toString().toUpperCase()));
       AddressModel? def;
       if (addrs.isNotEmpty) {
         def = addrs.firstWhere((a) => a.isDefault, orElse: () => addrs.first);
@@ -196,9 +214,29 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
   }
 
   Future<bool> _ensureDepositEligible() async {
-    final isCustomer = context.read<UserProvider?>()?.isCustomer ?? true;
-    if (!isCustomer) return true;
+    final userProv = context.read<UserProvider?>();
+    final isAdmin = userProv?.isAdmin ?? false;
+    final isStoreOwner = userProv?.isStoreOwner ?? false;
+    if (isAdmin) return true;
     if (_hasEligibleDeposit == true) return true;
+    if (isStoreOwner) {
+      try {
+        final storeDevices = await DevicesApiService().getDevices();
+        final ok = storeDevices.isNotEmpty;
+        if (!mounted) return false;
+        setState(() => _hasEligibleDeposit = ok);
+        if (!ok) {
+          setState(() {
+            _busy = false;
+            _error =
+                'Cửa hàng chưa được Admin cấp phát nút bấm nào. Vui lòng chờ Admin cấp phát nút vào kho trước khi kết nối.';
+          });
+        }
+        return ok;
+      } catch (_) {
+        return _hasEligibleDeposit ?? false;
+      }
+    }
     try {
       final rentals = await StoresApiService().getMyRentals();
       final eligible = rentals.any((r) =>
@@ -634,6 +672,23 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
       Map<String, dynamic> lookup;
       try {
         lookup = await DevicesApiService().lookupCode(code);
+        if (mounted) {
+          final userProv = context.read<UserProvider?>();
+          if (userProv?.isStoreOwner == true) {
+            final myStoreId = userProv?.storeId?.trim() ?? '';
+            final devStoreId =
+                (lookup['storeId'] ?? lookup['store']?['storeId'] ?? '')
+                    .toString()
+                    .trim();
+            if (myStoreId.isNotEmpty && devStoreId != myStoreId) {
+              throw ApiException(
+                message:
+                    'Nút $code chưa được Admin cấp phát cho cửa hàng của bạn.',
+                statusCode: 403,
+              );
+            }
+          }
+        }
       } catch (e) {
         // Nếu đã đọc thật qua Bluetooth nhưng nút chưa đăng ký hoặc lỗi lookup,
         // vẫn báo rõ cho người dùng biết mã thật vừa đọc được từ phần cứng.
@@ -1064,46 +1119,53 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
-                          'Chưa có gói cọc nút bấm đủ điều kiện',
-                          style: TextStyle(
+                        Text(
+                          (context.read<UserProvider?>()?.isStoreOwner ?? false)
+                              ? 'Cửa hàng chưa được cấp phát nút bấm'
+                              : 'Chưa có gói cọc nút bấm đủ điều kiện',
+                          style: const TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700,
                             color: Color(0xFF92400E),
                           ),
                         ),
                         const SizedBox(height: 4),
-                        const Text(
-                          'Bạn cần mua và thanh toán gói cọc nút bấm (trạng thái Chờ nhận nút hoặc Đang hoạt động) trước khi kết nối BLE và cấu hình nút.',
-                          style: TextStyle(
+                        Text(
+                          (context.read<UserProvider?>()?.isStoreOwner ?? false)
+                              ? 'Cửa hàng của bạn chưa được Admin cấp phát nút bấm nào vào kho. Vui lòng chờ Admin cấp phát nút trước khi quét và kết nối.'
+                              : 'Bạn cần mua và thanh toán gói cọc nút bấm (trạng thái Chờ nhận nút hoặc Đang hoạt động) trước khi kết nối BLE và cấu hình nút.',
+                          style: const TextStyle(
                             fontSize: 12.5,
                             color: Color(0xFF78350F),
                             height: 1.4,
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        ElevatedButton(
-                          onPressed: () {
-                            Navigator.of(context).pop(false);
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const CustomerButtonsScreen(),
+                        if (!(context.read<UserProvider?>()?.isStoreOwner ??
+                            false)) ...[
+                          const SizedBox(height: 10),
+                          ElevatedButton(
+                            onPressed: () {
+                              Navigator.of(context).pop(false);
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const CustomerButtonsScreen(),
+                                ),
+                              );
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _brandBlue,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
                               ),
-                            );
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: _brandBlue,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Text(
+                              'Mua gói cọc nút bấm ngay',
+                              style: TextStyle(fontWeight: FontWeight.w700),
                             ),
                           ),
-                          child: const Text(
-                            'Mua gói cọc nút bấm ngay',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -1175,7 +1237,9 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                       ),
                       const SizedBox(height: 8),
                       OutlinedButton(
-                        onPressed: _busy ? null : _restoreOrCheckPairing,
+                        onPressed: (_busy || _checkingDeposit || _hasEligibleDeposit == false)
+                            ? null
+                            : _restoreOrCheckPairing,
                         style: OutlinedButton.styleFrom(
                           foregroundColor: const Color(0xFF334155),
                           side: const BorderSide(color: Color(0xFFE2E8F0)),
