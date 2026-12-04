@@ -233,8 +233,8 @@ class _StoreCashflowScreenState extends State<StoreCashflowScreen>
         controller: _tabs,
         isScrollable: true,
         tabAlignment: TabAlignment.start,
-        labelColor: const Color(0xFF047857),
-        indicatorColor: const Color(0xFF047857),
+        labelColor: const Color(0xFF0E6BA8),
+        indicatorColor: const Color(0xFF0E6BA8),
         tabs: const [
           Tab(text: 'Tổng quan'),
           Tab(text: 'Ví & Sổ'),

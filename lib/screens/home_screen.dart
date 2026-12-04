@@ -213,7 +213,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF047857),
+                      color: Color(0xFF0E6BA8),
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -378,7 +378,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           child: HeroSlideDeck(
             height: storeHeroHeight,
             viewportFraction: 0.95,
-            activeDotColor: const Color(0xFF047857),
+            activeDotColor: const Color(0xFF0E6BA8),
             slides: [
               // Slide 1: Dispatch Command Center
               Container(
@@ -389,15 +389,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      Color(0xFF064E3B),
-                      Color(0xFF047857),
-                      Color(0xFF0D9488),
+                      Color(0xFF0B5586),
+                      Color(0xFF0E6BA8),
+                      Color(0xFF1D4ED8),
                     ],
                   ),
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF047857).withValues(alpha: 0.22),
+                      color: const Color(0xFF0E6BA8).withValues(alpha: 0.22),
                       blurRadius: 18,
                       offset: const Offset(0, 7),
                     ),
@@ -487,7 +487,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                               ),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.white,
-                                foregroundColor: const Color(0xFF047857),
+                                foregroundColor: const Color(0xFF0E6BA8),
                                 elevation: 0,
                                 padding: const EdgeInsets.symmetric(vertical: 11),
                                 shape: RoundedRectangleBorder(
@@ -700,7 +700,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFD1FAE5)),
+                border: Border.all(color: const Color(0xFFBAE6FD)),
                 boxShadow: AppMotion.cardShadow,
               ),
               child: Row(
@@ -709,13 +709,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFECFDF5),
+                      color: const Color(0xFFE0F2FE),
                       borderRadius: BorderRadius.circular(13),
                     ),
                     child: const Icon(
                       LucideIcons.wallet,
                       size: 21,
-                      color: Color(0xFF047857),
+                      color: Color(0xFF0E6BA8),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -737,7 +737,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF047857),
+                            color: Color(0xFF0E6BA8),
                             fontFeatures: [FontFeature.tabularFigures()],
                           ),
                         ),
@@ -758,7 +758,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFECFDF5),
+                      color: const Color(0xFFE0F2FE),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Text(
@@ -766,7 +766,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF047857),
+                        color: Color(0xFF0E6BA8),
                       ),
                     ),
                   ),
@@ -823,8 +823,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             children: [
               _buildLandingStepCard(
                 step: 'KHO',
-                accent: const Color(0xFF047857),
-                softBg: const Color(0xFFECFDF5),
+                accent: const Color(0xFF0E6BA8),
+                softBg: const Color(0xFFE0F2FE),
                 icon: LucideIcons.package,
                 title: 'Sản phẩm & tồn kho đại lý',
                 subtitle:

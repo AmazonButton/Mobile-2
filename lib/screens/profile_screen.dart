@@ -1,8 +1,8 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/sample_a.dart';
 import '../widgets/user_avatar.dart';
 import 'customer_bank_accounts_screen.dart';
-import 'customer_buttons_screen.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -28,9 +28,7 @@ import 'store_wallet_screen.dart';
 import 'system_staff/system_staff_returns_screen.dart';
 import 'system_staff/system_staff_warranty_screen.dart';
 import 'change_password_screen.dart';
-import 'customer_insights_screen.dart';
 import 'identity_verification_screen.dart';
-import 'verify_email_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   final bool showBackButton;
@@ -470,16 +468,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ? const Color(0xFFEEF2FF)
         : isSystemStaff
             ? const Color(0xFFECFEFF)
-            : isStoreOwner
-                ? const Color(0xFFECFDF5)
-                : const Color(0xFFE0F2FE);
+            : const Color(0xFFE0F2FE);
     final badgeFg = isAdmin
         ? const Color(0xFF4338CA)
         : isSystemStaff
             ? const Color(0xFF0E7490)
-            : isStoreOwner
-                ? const Color(0xFF047857)
-                : const Color(0xFF0369A1);
+            : const Color(0xFF0E6BA8);
 
     const rowDivider = Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9));
 
@@ -663,12 +657,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     _menuRow(
                       icon: LucideIcons.circleUserRound,
-                      title: 'Thông tin tài khoản',
+                      iconColor: const Color(0xFF0E6BA8),
+                      title: isStoreOwner
+                          ? 'Thông tin tài khoản & đại lý'
+                          : 'Thông tin tài khoản',
                       onTap: _editProfile,
                     ),
                     rowDivider,
                     _menuRow(
                       icon: LucideIcons.keyRound,
+                      iconColor: const Color(0xFF0E6BA8),
                       title: 'Thay đổi mật khẩu',
                       onTap: () => Navigator.push(
                         context,
@@ -677,75 +675,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                     ),
-                    rowDivider,
-                    _menuRow(
-                      icon: LucideIcons.mailCheck,
-                      title: 'Xác minh email',
-                      badge: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: (userProv?.emailVerified ?? false)
-                              ? const Color(0xFFECFDF5)
-                              : const Color(0xFFFEF3C7),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          (userProv?.emailVerified ?? false)
-                              ? 'Đã xác minh'
-                              : 'Chưa xác minh',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: (userProv?.emailVerified ?? false)
-                                ? const Color(0xFF047857)
-                                : const Color(0xFFB45309),
-                          ),
-                        ),
-                      ),
-                      onTap: () async {
-                        final userProvider = context.read<UserProvider?>();
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => VerifyEmailScreen(initialEmail: userEmail),
-                          ),
-                        );
-                        if (mounted) {
-                          await userProvider?.loadProfile(force: true);
-                        }
-                      },
-                    ),
                     if (isCustomer) ...[
-                      rowDivider,
-                      _menuRow(
-                        icon: LucideIcons.barChart3,
-                        title: 'Thống kê & Cửa hàng của tôi',
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => const CustomerInsightsScreen(),
-                          ),
-                        ),
-                      ),
-                      rowDivider,
-                      _menuRow(
-                        icon: LucideIcons.arrowLeftRight,
-                        iconColor: const Color(0xFF0E6BA8),
-                        title: 'Dòng tiền & Đối soát',
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => const CashflowScreen(),
-                          ),
-                        ),
-                      ),
                       rowDivider,
                       _menuRow(
                         key: widget.tour?.key(TourStep.addresses),
                         icon: LucideIcons.mapPin,
+                        iconColor: const Color(0xFF0E6BA8),
                         title: 'Địa chỉ giao hàng',
                         onTap: _openEditAddressModal,
                       ),
@@ -753,6 +688,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       _menuRow(
                         key: widget.tour?.key(TourStep.identity),
                         icon: LucideIcons.shieldCheck,
+                        iconColor: const Color(0xFF0E6BA8),
                         title: 'Xác minh danh tính (eKYC)',
                         onTap: () async {
                           final tour = widget.tour;
@@ -769,27 +705,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       rowDivider,
                       _menuRow(
-                        key: widget.tour?.key(TourStep.deposit),
-                        icon: LucideIcons.package,
-                        title: 'Nút và tiền cọc',
-                        onTap: () async {
-                          final tour = widget.tour;
-                          tour?.openDeposit();
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  CustomerButtonsScreen(tour: tour),
-                            ),
-                          );
-                          tour?.depositClosed();
-                        },
-                      ),
-                      rowDivider,
-                      _menuRow(
                         key: widget.tour?.key(TourStep.bank),
                         icon: LucideIcons.landmark,
-                        title: 'Tài khoản hoàn cọc',
+                        iconColor: const Color(0xFF0E6BA8),
+                        title: 'Ngân hàng & hoàn tiền',
                         onTap: () async {
                           final tour = widget.tour;
                           tour?.openBank();
@@ -806,63 +725,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ] else if (isStoreOwner) ...[
                       rowDivider,
                       _menuRow(
-                        icon: LucideIcons.wallet,
+                        icon: LucideIcons.bell,
                         iconColor: const Color(0xFF0E6BA8),
-                        title: 'Ví doanh thu & Rút tiền',
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => const StoreWalletScreen(),
-                          ),
-                        ),
+                        title: 'Thông báo & loa đơn hàng',
+                        onTap: _openStoreNotificationSettingsSheet,
                       ),
                       rowDivider,
                       _menuRow(
-                        icon: LucideIcons.arrowLeftRight,
+                        icon: LucideIcons.landmark,
                         iconColor: const Color(0xFF0E6BA8),
-                        title: 'Dòng tiền & Đối soát',
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => const CashflowScreen(),
-                          ),
-                        ),
-                      ),
-                      rowDivider,
-                      _menuRow(
-                        icon: LucideIcons.layoutDashboard,
-                        iconColor: const Color(0xFF0E6BA8),
-                        title: 'Trung tâm vận hành & Báo cáo',
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => const StoreOperationsHubScreen(),
-                          ),
-                        ),
-                      ),
-                      rowDivider,
-                      _menuRow(
-                        icon: LucideIcons.rotateCcw,
-                        iconColor: const Color(0xFF0E6BA8),
-                        title: 'Tiếp nhận nút trả tại quán',
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => const SystemStaffReturnsScreen(),
-                          ),
-                        ),
-                      ),
-                      rowDivider,
-                      _menuRow(
-                        icon: LucideIcons.shieldCheck,
-                        iconColor: const Color(0xFF0E6BA8),
-                        title: 'Phiếu bảo hành đại lý',
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => const SystemStaffWarrantyScreen(),
-                          ),
-                        ),
+                        title: 'Gói dịch vụ & ngân hàng',
+                        onTap: _openStorePlanAndBankSheet,
                       ),
                     ] else if (isSystemStaff) ...[
                       rowDivider,
@@ -1039,9 +912,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'Thông tin tài khoản',
-          style: TextStyle(
+        title: Text(
+          context.read<UserProvider?>()?.isStoreOwner == true
+              ? 'Thông tin tài khoản & đại lý'
+              : 'Thông tin tài khoản',
+          style: const TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w800,
             color: Color(0xFF0F172A),
@@ -1102,6 +977,176 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: const Text('Đóng'),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _openStoreNotificationSettingsSheet() async {
+    final prefs = await SharedPreferences.getInstance();
+    bool chimeEnabled = prefs.getBool('store_order_chime_enabled') ?? true;
+    bool voiceEnabled = prefs.getBool('store_order_voice_enabled') ?? true;
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Thông báo & loa đơn hàng',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Tùy chỉnh chuông báo và loa đọc đơn hàng tự động khi khách bấm nút.',
+                  style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                ),
+                const SizedBox(height: 14),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  activeThumbColor: const Color(0xFF0E6BA8),
+                  title: const Text(
+                    'Chuông báo đơn hàng mới',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Phát âm báo ngay khi nhận đơn từ nút IoT',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  ),
+                  value: chimeEnabled,
+                  onChanged: (val) async {
+                    setSheetState(() => chimeEnabled = val);
+                    await prefs.setBool('store_order_chime_enabled', val);
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  activeThumbColor: const Color(0xFF0E6BA8),
+                  title: const Text(
+                    'Loa phát giọng nói thông báo đơn',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Đọc to nội dung đơn hàng mới trên thiết bị',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  ),
+                  value: voiceEnabled,
+                  onChanged: (val) async {
+                    setSheetState(() => voiceEnabled = val);
+                    await prefs.setBool('store_order_voice_enabled', val);
+                  },
+                ),
+                const SizedBox(height: 10),
+                FilledButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _showFloatingToast('Đã lưu cài đặt thông báo & loa đơn hàng');
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF0E6BA8),
+                  ),
+                  child: const Text('Xong'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openStorePlanAndBankSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  'Gói dịch vụ & ngân hàng',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                leading: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE0F2FE),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(LucideIcons.wallet, color: Color(0xFF0E6BA8), size: 19),
+                ),
+                title: const Text(
+                  'Ví doanh thu & ngân hàng',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                ),
+                subtitle: const Text('Xem số dư, tài khoản nhận tiền và rút tiền'),
+                trailing: const Icon(LucideIcons.chevronRight, size: 16),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(builder: (_) => const StoreWalletScreen()),
+                  );
+                },
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE0F2FE),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(LucideIcons.layoutDashboard, color: Color(0xFF0E6BA8), size: 19),
+                ),
+                title: const Text(
+                  'Gói dịch vụ gian hàng',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                ),
+                subtitle: const Text('Quản lý gói duy trì gian hàng và gia hạn'),
+                trailing: const Icon(LucideIcons.chevronRight, size: 16),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const StoreOperationsHubScreen(initialTab: 1),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

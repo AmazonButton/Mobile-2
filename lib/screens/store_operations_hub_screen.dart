@@ -57,7 +57,7 @@ class _StoreOperationsHubScreenState extends State<StoreOperationsHubScreen>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: error ? const Color(0xFFDC2626) : const Color(0xFF047857),
+        backgroundColor: error ? const Color(0xFFDC2626) : const Color(0xFF0E6BA8),
         content: Text(msg),
       ),
     );
@@ -145,8 +145,8 @@ class _StoreOperationsHubScreenState extends State<StoreOperationsHubScreen>
           controller: _tabs,
           isScrollable: true,
           tabAlignment: TabAlignment.start,
-          labelColor: const Color(0xFF047857),
-          indicatorColor: const Color(0xFF047857),
+          labelColor: const Color(0xFF0E6BA8),
+          indicatorColor: const Color(0xFF0E6BA8),
           tabs: const [
             Tab(text: 'Báo cáo'),
             Tab(text: 'Gói dịch vụ'),
@@ -155,7 +155,7 @@ class _StoreOperationsHubScreenState extends State<StoreOperationsHubScreen>
         ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFF047857)))
+          ? const Center(child: CircularProgressIndicator(color: Color(0xFF0E6BA8)))
           : TabBarView(
               controller: _tabs,
               children: [
@@ -235,13 +235,13 @@ class _StoreOperationsHubScreenState extends State<StoreOperationsHubScreen>
         padding: const EdgeInsets.all(16),
         children: [
           ACard(
-            color: const Color(0xFFECFDF5),
+            color: const Color(0xFFE0F2FE),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
                   'Gói duy trì gian hàng hiện tại',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF047857)),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF0E6BA8)),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -289,7 +289,7 @@ class _StoreOperationsHubScreenState extends State<StoreOperationsHubScreen>
                     const SizedBox(height: 4),
                     Text(
                       '${CurrencyFormatter.format(_num(plan['price']))} / ${plan['durationDays'] ?? 30} ngày • Tối đa ${plan['maxProducts'] ?? '∞'} SP',
-                      style: const TextStyle(fontSize: 13, color: Color(0xFF047857), fontWeight: FontWeight.w700),
+                      style: const TextStyle(fontSize: 13, color: Color(0xFF0E6BA8), fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 10),
                     Wrap(
@@ -297,7 +297,7 @@ class _StoreOperationsHubScreenState extends State<StoreOperationsHubScreen>
                       runSpacing: 8,
                       children: [
                         FilledButton(
-                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF047857)),
+                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E6BA8)),
                           onPressed: () => _subscribePlan(plan, usePayos: true),
                           child: const Text('Thanh toán PayOS'),
                         ),

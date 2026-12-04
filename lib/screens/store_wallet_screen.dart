@@ -483,7 +483,7 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF047857),
+                      color: Color(0xFF0E6BA8),
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -632,7 +632,7 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
         maxWidth: SampleA.listWidth,
         child: RefreshIndicator(
           onRefresh: _load,
-          color: const Color(0xFF047857),
+          color: const Color(0xFF0E6BA8),
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 32),
             physics: const AlwaysScrollableScrollPhysics(),
@@ -676,15 +676,15 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          Color(0xFF064E3B),
-                          Color(0xFF047857),
-                          Color(0xFF0D9488),
+                          Color(0xFF0B5586),
+                          Color(0xFF0E6BA8),
+                          Color(0xFF1D4ED8),
                         ],
                       ),
                       borderRadius: BorderRadius.circular(24),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF047857).withValues(alpha: 0.24),
+                          color: const Color(0xFF0E6BA8).withValues(alpha: 0.24),
                           blurRadius: 20,
                           offset: const Offset(0, 8),
                         ),
@@ -709,7 +709,7 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     const PulsingDot(
-                                      color: Color(0xFF6EE7B7),
+                                      color: Color(0xFF7DD3FC),
                                       size: 6,
                                     ),
                                     const SizedBox(width: 6),
@@ -759,7 +759,7 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
                             const Icon(
                               LucideIcons.lock,
                               size: 13,
-                              color: Color(0xFFA7F3D0),
+                              color: Color(0xFFBAE6FD),
                             ),
                             const SizedBox(width: 5),
                             Text(
@@ -767,7 +767,7 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFFD1FAE5),
+                                color: Color(0xFFE0F2FE),
                                 fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
@@ -795,7 +795,7 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
                                   ),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: Colors.white,
-                                    foregroundColor: const Color(0xFF047857),
+                                    foregroundColor: const Color(0xFF0E6BA8),
                                     elevation: 0,
                                     padding: const EdgeInsets.symmetric(
                                       vertical: 11,
@@ -873,13 +873,13 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
                             width: 40,
                             height: 40,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFECFDF5),
+                              color: const Color(0xFFE0F2FE),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: const Icon(
                               LucideIcons.landmark,
                               size: 19,
-                              color: Color(0xFF047857),
+                              color: Color(0xFF0E6BA8),
                             ),
                           ),
                           const SizedBox(width: 12),
