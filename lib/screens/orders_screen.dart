@@ -98,9 +98,7 @@ class _OrdersScreenState extends State<OrdersScreen>
 
     VerifiedGpsPosition? gpsPos;
     double? distanceMeters;
-    String? gpsError;
-    bool checkingGps = true;
-    bool initialized = false;
+    bool checkingGps = false;
     File? podFile;
     bool submitting = false;
     String? submitError;
@@ -116,15 +114,17 @@ class _OrdersScreenState extends State<OrdersScreen>
         ),
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, setSheet) {
-            Future<void> checkLocation() async {
+            Future<void> capturePodWithGpsCheck() async {
+              if (checkingGps || submitting) return;
               setSheet(() {
                 checkingGps = true;
-                gpsError = null;
-                distanceMeters = null;
+                submitError = null;
               });
+
+              VerifiedGpsPosition pos;
+              double? dist;
               try {
-                final pos = await LocationGuardService.getVerifiedLocation();
-                double? dist;
+                pos = await LocationGuardService.getVerifiedLocation();
                 if (hasShippingCoords) {
                   dist = LocationGuardService.haversineMeters(
                     pos.latitude,
@@ -132,39 +132,47 @@ class _OrdersScreenState extends State<OrdersScreen>
                     order.shippingLatitude!,
                     order.shippingLongitude!,
                   );
+                  if (dist > LocationGuardService.geofenceRadiusMeters) {
+                    if (!ctx.mounted) return;
+                    setSheet(() {
+                      checkingGps = false;
+                      submitError =
+                          'Bạn đang cách điểm giao hàng ${dist!.round()}m (vượt quá phạm vi 300m). Vui lòng tới gần chỗ giao trong vòng 300m để chụp hình giao hàng.';
+                    });
+                    return;
+                  }
                 }
-                if (!ctx.mounted) return;
-                setSheet(() {
-                  gpsPos = pos;
-                  distanceMeters = dist;
-                  checkingGps = false;
-                });
               } catch (e) {
                 if (!ctx.mounted) return;
                 setSheet(() {
-                  gpsPos = null;
-                  distanceMeters = null;
-                  gpsError = e is ApiException
-                      ? e.message
-                      : 'Không thể kiểm tra vị trí GPS.';
                   checkingGps = false;
+                  submitError = e is ApiException
+                      ? e.message
+                      : 'Không thể kiểm tra định vị GPS lúc chụp ảnh giao hàng.';
+                });
+                return;
+              }
+
+              if (!ctx.mounted) return;
+              setSheet(() => checkingGps = false);
+
+              final picked = await ImagePicker().pickImage(
+                source: ImageSource.camera,
+                imageQuality: 80,
+                maxWidth: 1600,
+              );
+              if (picked != null && ctx.mounted) {
+                setSheet(() {
+                  gpsPos = pos;
+                  distanceMeters = dist;
+                  podFile = File(picked.path);
+                  submitError = null;
                 });
               }
             }
 
-            if (!initialized) {
-              initialized = true;
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (ctx.mounted) voidCall(checkLocation());
-              });
-            }
-
-            final outOfRange =
-                hasShippingCoords &&
-                distanceMeters != null &&
-                distanceMeters! > LocationGuardService.geofenceRadiusMeters;
-            final gpsReady = !checkingGps && gpsError == null && gpsPos != null && !outOfRange;
-            final canSubmit = gpsReady && podFile != null && !submitting;
+            final canSubmit =
+                gpsPos != null && podFile != null && !checkingGps && !submitting;
 
             return Padding(
               padding: EdgeInsets.fromLTRB(
@@ -192,81 +200,6 @@ class _OrdersScreenState extends State<OrdersScreen>
                       style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
                     ),
                     const SizedBox(height: 14),
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: gpsError != null || outOfRange
-                            ? const Color(0xFFFEF2F2)
-                            : gpsReady
-                                ? const Color(0xFFECFDF5)
-                                : const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: gpsError != null || outOfRange
-                              ? const Color(0xFFFECACA)
-                              : gpsReady
-                                  ? const Color(0xFFA7F3D0)
-                                  : const Color(0xFFE2E8F0),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                checkingGps
-                                    ? LucideIcons.loader
-                                    : gpsError != null || outOfRange
-                                        ? LucideIcons.triangleAlert
-                                        : LucideIcons.mapPinCheck,
-                                size: 18,
-                                color: gpsError != null || outOfRange
-                                    ? const Color(0xFFDC2626)
-                                    : gpsReady
-                                        ? const Color(0xFF047857)
-                                        : const Color(0xFF0E6BA8),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  checkingGps
-                                      ? 'Đang kiểm tra GPS thực tế...'
-                                      : gpsError != null
-                                          ? gpsError!
-                                          : outOfRange
-                                              ? 'Bạn đang ở cách điểm giao hàng ${distanceMeters!.round()}m (vượt quá phạm vi 500m). Vui lòng di chuyển tới đúng địa chỉ giao hàng để chụp ảnh POD và xác nhận.'
-                                              : hasShippingCoords && distanceMeters != null
-                                                  ? 'Vị trí hợp lệ (cách điểm giao ${distanceMeters!.round()}m ≤ 500m).'
-                                                  : 'Đã ghi nhận GPS thiết bị (đơn chưa có tọa độ điểm giao).',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: gpsError != null || outOfRange
-                                        ? const Color(0xFF991B1B)
-                                        : gpsReady
-                                            ? const Color(0xFF065F46)
-                                            : const Color(0xFF334155),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (!checkingGps) ...[
-                            const SizedBox(height: 8),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton.icon(
-                                onPressed: submitting ? null : checkLocation,
-                                icon: const Icon(LucideIcons.refreshCw, size: 14),
-                                label: const Text('Kiểm tra lại vị trí'),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
                     if (isCod) ...[
                       TextField(
                         controller: amountCtrl,
@@ -283,31 +216,26 @@ class _OrdersScreenState extends State<OrdersScreen>
                     ],
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF0E6BA8),
+                        side: const BorderSide(color: Color(0xFF0E6BA8)),
                         minimumSize: const Size.fromHeight(50),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      onPressed: (!gpsReady || submitting)
+                      onPressed: (checkingGps || submitting)
                           ? null
-                          : () async {
-                              final picked = await ImagePicker().pickImage(
-                                source: ImageSource.camera,
-                                imageQuality: 80,
-                                maxWidth: 1600,
-                              );
-                              if (picked != null && ctx.mounted) {
-                                setSheet(() {
-                                  podFile = File(picked.path);
-                                  submitError = null;
-                                });
-                              }
-                            },
-                      icon: const Icon(LucideIcons.camera, size: 18),
+                          : capturePodWithGpsCheck,
+                      icon: Icon(
+                        checkingGps ? LucideIcons.loader : LucideIcons.camera,
+                        size: 18,
+                      ),
                       label: Text(
-                        podFile == null
-                            ? 'Chụp ảnh bằng chứng giao hàng (POD)'
-                            : 'Chụp lại ảnh POD khác',
+                        checkingGps
+                            ? 'Đang kiểm tra định vị (≤ 300m)...'
+                            : podFile == null
+                                ? 'Chụp ảnh bằng chứng giao hàng (POD)'
+                                : 'Chụp lại ảnh POD khác',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -322,22 +250,76 @@ class _OrdersScreenState extends State<OrdersScreen>
                           fit: BoxFit.cover,
                         ),
                       ),
+                      if (gpsPos != null) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE0F2FE),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFBAE6FD)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                LucideIcons.mapPinCheck,
+                                size: 16,
+                                color: Color(0xFF0E6BA8),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  hasShippingCoords && distanceMeters != null
+                                      ? 'Đã xác nhận vị trí lúc chụp hình (cách điểm giao ${distanceMeters!.round()}m ≤ 300m).'
+                                      : 'Đã ghi nhận tọa độ GPS lúc chụp hình.',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF0C4A6E),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                     if (submitError != null) ...[
                       const SizedBox(height: 10),
-                      Text(
-                        submitError!,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: Color(0xFFDC2626),
-                          fontWeight: FontWeight.w600,
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFFECACA)),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(
+                              LucideIcons.triangleAlert,
+                              size: 17,
+                              color: Color(0xFFDC2626),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                submitError!,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: Color(0xFFDC2626),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                     const SizedBox(height: 16),
                     FilledButton(
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF047857),
+                        backgroundColor: const Color(0xFF0E6BA8),
                         minimumSize: const Size.fromHeight(48),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),

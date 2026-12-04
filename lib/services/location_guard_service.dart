@@ -18,7 +18,7 @@ class VerifiedGpsPosition {
 
 class LocationGuardService {
   static const MethodChannel _channel = MethodChannel('smartorder/location');
-  static const double geofenceRadiusMeters = 500.0;
+  static const double geofenceRadiusMeters = 300.0;
 
   /// Yêu cầu quyền vị trí chính xác, lấy GPS thực tế và chặn Mock Location.
   static Future<VerifiedGpsPosition> getVerifiedLocation() async {

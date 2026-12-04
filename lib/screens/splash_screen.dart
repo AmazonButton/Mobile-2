@@ -10,7 +10,7 @@ import '../widgets/sample_a.dart';
 import 'package:flutter/material.dart';
 import '../services/services.dart';
 import 'dashboard_screen.dart';
-import 'welcome_screen.dart';
+import 'login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -136,7 +136,7 @@ class _SplashScreenState extends State<SplashScreen>
 
     final Widget targetScreen = isAuthenticated
         ? const DashboardScreen()
-        : const WelcomeScreen();
+        : const LoginScreen();
 
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(

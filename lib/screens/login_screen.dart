@@ -16,7 +16,6 @@ import '../widgets/sample_a.dart';
 import 'dashboard_screen.dart';
 import 'forgot_info_screen.dart';
 import 'signup_screen.dart';
-import 'welcome_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   final GoogleLoginService? googleService;
@@ -52,7 +51,6 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
   bool _loginSuccess = false;
   bool _obscurePassword = true;
-  String? _activeDemoEmail;
 
   // Validation States cho Email
   String? _emailError;
@@ -269,19 +267,12 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
-    } else {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const WelcomeScreen()),
-      );
     }
   }
 
   Future<void> _handleGoogleLogin() async {
     if (_isLoading) return;
-    setState(() {
-      _isLoading = true;
-      _activeDemoEmail = null;
-    });
+    setState(() => _isLoading = true);
     try {
       final response = await _google.signIn(role: _selectedRole);
       if (!mounted || response == null) return;
@@ -335,19 +326,13 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       _applyUserSession(user);
       if (mounted) {
-        setState(() {
-          _isLoading = false;
-          _activeDemoEmail = null;
-        });
+        setState(() => _isLoading = false);
         unawaited(NotificationService().syncTokenWithBackend());
         await _navigateToDashboard();
       }
     } on ApiException catch (e) {
       if (mounted) {
-        setState(() {
-          _isLoading = false;
-          _activeDemoEmail = null;
-        });
+        setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(e.message),
@@ -357,10 +342,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } catch (_) {
       if (mounted) {
-        setState(() {
-          _isLoading = false;
-          _activeDemoEmail = null;
-        });
+        setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
@@ -371,19 +353,6 @@ class _LoginScreenState extends State<LoginScreen> {
         );
       }
     }
-  }
-
-  void _quickLoginDemo(String email) {
-    if (_isLoading) return;
-    HapticFeedback.lightImpact();
-    setState(() => _activeDemoEmail = email);
-    _emailController.text = email;
-    _passwordController.text = 'Password123!';
-    _hasEmailBlurred = false;
-    _hasPasswordBlurred = false;
-    _emailError = null;
-    _passwordError = null;
-    _handleLogin();
   }
 
   Widget _fieldLabel(String label) => Padding(
@@ -440,96 +409,10 @@ class _LoginScreenState extends State<LoginScreen> {
     ),
   );
 
-  Widget _demoRoleCard({
-    required String label,
-    required String subtitle,
-    required IconData icon,
-    required Color accent,
-    required Color softBg,
-    required String email,
-  }) {
-    final isThisLoading = _isLoading && _activeDemoEmail == email;
-    final disabled = _isLoading && !isThisLoading;
-
-    return Expanded(
-      child: TactilePress(
-        scaleDown: disabled ? 1.0 : 0.97,
-        borderRadius: BorderRadius.circular(14),
-        onTap: _isLoading ? null : () => _quickLoginDemo(email),
-        child: AnimatedOpacity(
-          duration: AppMotion.fastDuration,
-          opacity: disabled ? 0.55 : 1.0,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: isThisLoading ? accent : const Color(0xFFE2E8F0),
-                width: isThisLoading ? 1.5 : 1,
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: softBg,
-                    borderRadius: BorderRadius.circular(9),
-                  ),
-                  child: Center(
-                    child: isThisLoading
-                        ? SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: accent,
-                            ),
-                          )
-                        : Icon(icon, size: 15, color: accent),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: _inkDark,
-                        ),
-                      ),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w500,
-                          color: _inkMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final topPadding = MediaQuery.paddingOf(context).top;
+    final canPopRoute = Navigator.of(context).canPop();
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -553,79 +436,84 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             child: Column(
               children: [
-                // Header Teal with Logo (matches reference left screen)
+                // Header Ocean Blue with enlarged cart icon & pure white wordmark
                 Padding(
-                  padding: EdgeInsets.fromLTRB(8, topPadding + 6, 8, 22),
+                  padding: EdgeInsets.fromLTRB(
+                    12,
+                    topPadding + (canPopRoute ? 6 : 18),
+                    12,
+                    24,
+                  ),
                   child: Column(
                     children: [
-                      Row(
-                        children: [
-                          IconButton(
-                            onPressed: _handleBack,
-                            icon: const Icon(
-                              Icons.arrow_back,
-                              color: Colors.white,
+                      if (canPopRoute)
+                        Row(
+                          children: [
+                            IconButton(
+                              onPressed: _handleBack,
+                              icon: const Icon(
+                                Icons.arrow_back,
+                                color: Colors.white,
+                              ),
+                              tooltip: 'Quay lại',
                             ),
-                            tooltip: 'Quay lại',
-                          ),
-                          const Spacer(),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
+                            const Spacer(),
+                          ],
+                        ),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Container(
-                            width: 48,
-                            height: 48,
-                            padding: const EdgeInsets.all(6),
+                            width: 64,
+                            height: 64,
                             decoration: BoxDecoration(
                               color: Colors.white,
-                              borderRadius: BorderRadius.circular(15),
+                              borderRadius: BorderRadius.circular(18),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.12),
-                                  blurRadius: 12,
+                                  color: Colors.black.withValues(alpha: 0.14),
+                                  blurRadius: 14,
                                   offset: const Offset(0, 4),
                                 ),
                               ],
                             ),
-                            child: Image.asset(
-                              'assets/smart_order_button_logo.png',
-                              fit: BoxFit.contain,
+                            clipBehavior: Clip.antiAlias,
+                            child: Center(
+                              child: Transform.scale(
+                                scale: 1.65,
+                                alignment: const Alignment(0, 0.28),
+                                child: ClipRect(
+                                  child: Align(
+                                    alignment: Alignment.topCenter,
+                                    heightFactor: 0.63,
+                                    child: Image.asset(
+                                      'assets/smart_order_button_logo.png',
+                                      fit: BoxFit.contain,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 14),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
-                                children: [
-                                  const Text(
-                                    'SMART',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 0.8,
-                                    ),
-                                  ),
-                                  Text(
-                                    'ORDER',
-                                    style: TextStyle(
-                                      color: const Color(0xFFFDE047),
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 0.8,
-                                    ),
-                                  ),
-                                ],
+                              const Text(
+                                'SMARTORDER',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 23,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.8,
+                                ),
                               ),
+                              const SizedBox(height: 2),
                               Text(
                                 'Đặt hàng 1 chạm · Giao siêu tốc',
                                 style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                  fontSize: 12,
+                                  color: Colors.white.withValues(alpha: 0.92),
+                                  fontSize: 12.5,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -633,7 +521,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                     ],
                   ),
                 ),
@@ -947,8 +835,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                           ),
                                         ),
                                       ),
-                                      child: _isLoading &&
-                                              _activeDemoEmail == null
+                                      child: _isLoading
                                           ? const SizedBox(
                                               width: 22,
                                               height: 22,
@@ -1093,99 +980,6 @@ class _LoginScreenState extends State<LoginScreen> {
                                         ),
                                       ),
                                     ),
-                                  ),
-                                ),
-                                const SizedBox(height: 22),
-
-                                // Quick Demo Login by Role (compact for testing/demo)
-                                Container(
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFE8EFF4),
-                                    borderRadius: BorderRadius.circular(18),
-                                    border: Border.all(
-                                      color: const Color(0xFFD6E2EB),
-                                    ),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const Row(
-                                        children: [
-                                          Icon(
-                                            LucideIcons.sparkles,
-                                            size: 13,
-                                            color: _brandBlue,
-                                          ),
-                                          SizedBox(width: 6),
-                                          Expanded(
-                                            child: Text(
-                                              'Đăng nhập nhanh theo vai trò',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w800,
-                                                color: Color(0xFF1E293B),
-                                              ),
-                                            ),
-                                          ),
-                                          Text(
-                                            'MK: Password123!',
-                                            style: TextStyle(
-                                              fontSize: 10.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: _inkMuted,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Row(
-                                        children: [
-                                          _demoRoleCard(
-                                            label: 'Khách hàng',
-                                            subtitle: 'Mua sắm · Nút 1 chạm',
-                                            icon: LucideIcons.shoppingBag,
-                                            accent: _brandBlue,
-                                            softBg: const Color(0xFFE0F2FE),
-                                            email: 'customer@smartorder.local',
-                                          ),
-                                          const SizedBox(width: 8),
-                                          _demoRoleCard(
-                                            label: 'Chủ quán',
-                                            subtitle: 'Đơn hàng · Kho · Ví',
-                                            icon: LucideIcons.store,
-                                            accent: _brandBlue,
-                                            softBg: const Color(0xFFE0F2FE),
-                                            email: 'minhkhoi@smartorder.local',
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Row(
-                                        children: [
-                                          _demoRoleCard(
-                                            label: 'Nhân viên',
-                                            subtitle: 'Kho nút · Bảo hành',
-                                            icon: LucideIcons.wrench,
-                                            accent: _brandBlue,
-                                            softBg: const Color(0xFFE0F2FE),
-                                            email: 'staff@smartorder.local',
-                                          ),
-                                          const SizedBox(width: 8),
-                                          _demoRoleCard(
-                                            label: 'Admin',
-                                            subtitle: 'Giám sát toàn sàn',
-                                            icon: LucideIcons.shieldCheck,
-                                            accent: _brandBlue,
-                                            softBg: const Color(0xFFE0F2FE),
-                                            email: 'admin@smartorder.local',
-                                          ),
-                                        ],
-                                      ),
-                                    ],
                                   ),
                                 ),
                               ],
