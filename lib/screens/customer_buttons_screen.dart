@@ -679,12 +679,16 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
     if (_busy) return;
     final reasonCtrl = TextEditingController();
     final isPaidHandover = contract.status == 'PENDING_HANDOVER';
+    final isActiveOrExpired =
+        contract.status == 'ACTIVE' || contract.status == 'EXPIRED';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
-          'Hủy hợp đồng ${contract.code}?',
+          isActiveOrExpired
+              ? 'Hủy hợp đồng & trả nút ${contract.code}?'
+              : 'Hủy hợp đồng ${contract.code}?',
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
         ),
         content: Column(
@@ -692,8 +696,10 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              isPaidHandover
-                  ? 'Hợp đồng chưa bàn giao nút vật lý. Khi hủy, hệ thống sẽ tự động tạo phiếu hoàn cọc 100% về tài khoản của bạn.'
+              isActiveOrExpired
+                  ? 'Hợp đồng đang có nút vật lý. Khi hủy, hệ thống sẽ tự động tạo phiếu thu hồi để nhân viên đến nhận lại nút, đánh giá theo Mức A/B/C/D và hoàn tiền mặt trực tiếp.'
+                  : isPaidHandover
+                  ? 'Hợp đồng chưa bàn giao nút vật lý. Khi hủy, hệ thống sẽ ghi nhận hủy hợp đồng và hoàn cọc 100% trực tiếp.'
                   : 'Hợp đồng đang chờ thanh toán sẽ được hủy và giải phóng phiên thanh toán đang chờ.',
               style: const TextStyle(fontSize: 13, color: Color(0xFF475569), height: 1.4),
             ),
@@ -2294,9 +2300,12 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                       size: 15,
                                       color: Color(0xFFDC2626),
                                     ),
-                                    label: const Text(
-                                      'Hủy hợp đồng',
-                                      style: TextStyle(color: Color(0xFFDC2626)),
+                                    label: Text(
+                                      (contract.status == 'ACTIVE' ||
+                                              contract.status == 'EXPIRED')
+                                          ? 'Hủy & trả nút'
+                                          : 'Hủy hợp đồng',
+                                      style: const TextStyle(color: Color(0xFFDC2626)),
                                     ),
                                     style: OutlinedButton.styleFrom(
                                       side: const BorderSide(color: Color(0xFFFECACA)),

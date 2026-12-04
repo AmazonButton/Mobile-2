@@ -16,7 +16,6 @@ import 'profile_screen.dart';
 import 'store_products_screen.dart';
 import 'system_staff/system_staff_devices_screen.dart';
 import 'system_staff/system_staff_returns_screen.dart';
-import 'system_staff/system_staff_warranty_screen.dart';
 
 /// Role-segmented App Shell with persistent bottom navigation, smooth tab transitions,
 /// and strict per-role workspace isolation (CUSTOMER / STORE_OWNER / SYSTEM_STAFF / ADMIN).
@@ -185,7 +184,6 @@ class _MainLayoutState extends State<MainLayout> {
         ? [
             HomePage(tour: _tour),
             const SystemStaffDevicesScreen(),
-            const SystemStaffWarrantyScreen(),
             const SystemStaffReturnsScreen(),
             ProfileScreen(showBackButton: false, tour: _tour),
           ]
@@ -218,7 +216,6 @@ class _MainLayoutState extends State<MainLayout> {
         ? const [
             AppNavItem(icon: LucideIcons.layoutDashboard, label: 'Tổng quan'),
             AppNavItem(icon: LucideIcons.cpu, label: 'Kho nút'),
-            AppNavItem(icon: LucideIcons.shieldCheck, label: 'Bảo hành'),
             AppNavItem(icon: LucideIcons.rotateCcw, label: 'Thu hồi'),
             AppNavItem(icon: LucideIcons.userRound, label: 'Tài khoản'),
           ]
