@@ -286,6 +286,17 @@ class MerchantApiService {
 
   // ==================== STORE CASH / HANDOVER PREVIEW ====================
 
+  Future<Map<String, dynamic>> getStoreRentals(
+    String storeId, {
+    int page = 1,
+    int pageSize = 30,
+  }) async {
+    final res = await _client.get(
+      '${ApiConfig.storeRentals(storeId)}?page=$page&pageSize=$pageSize',
+    );
+    return _extractMap(res);
+  }
+
   Future<Map<String, dynamic>> getRentalHandoverPreview(
     String storeId,
     String rentalId,

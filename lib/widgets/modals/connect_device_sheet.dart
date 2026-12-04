@@ -6,13 +6,18 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../models/address_model.dart';
 import '../../models/device_model.dart';
+import '../../providers/address_provider.dart';
 import '../../providers/device_provider.dart';
 import '../../providers/user_provider.dart';
+import '../../screens/customer_buttons_screen.dart';
+import '../../services/address_api_service.dart';
 import '../../services/api_client.dart';
 import '../../services/ble_gatt_wifi_helper.dart';
 import '../../services/ble_pairing_bridge.dart';
 import '../../services/devices_api_service.dart';
+import '../../services/stores_api_service.dart';
 import '../sample_a.dart';
 import '../smart_order_tour.dart';
 import 'product_selection_sheet.dart';
@@ -90,6 +95,17 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
   final List<Map<String, dynamic>> _nativeBleDevices = [];
   StreamSubscription<List<ScanResult>>? _bleScanSub;
 
+  // Kiểm tra gói cọc & địa chỉ giao hàng mặc định
+  bool? _hasEligibleDeposit;
+  bool _checkingDeposit = false;
+  List<AddressModel> _addresses = [];
+  String? _selectedAddressId;
+  bool _showNewAddressForm = false;
+  bool _savingAddress = false;
+  final TextEditingController _addrName = TextEditingController();
+  final TextEditingController _addrPhone = TextEditingController();
+  final TextEditingController _addrDetail = TextEditingController();
+
   String? get _storeNameDisplay {
     final fromModel = _claimedDevice?.storeName?.trim();
     if (fromModel != null && fromModel.isNotEmpty) return fromModel;
@@ -126,6 +142,14 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
   @override
   void initState() {
     super.initState();
+    final userProv = context.read<UserProvider?>();
+    if (userProv != null) {
+      _addrName.text = userProv.name;
+      _addrPhone.text = userProv.phone;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadDepositAndAddresses();
+    });
     final prefilled = widget.initialDeviceId?.trim();
     if (prefilled != null && prefilled.isNotEmpty) {
       _code.text = prefilled;
@@ -134,6 +158,136 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
       });
     } else {
       _loadDraftCode();
+    }
+  }
+
+  Future<void> _loadDepositAndAddresses() async {
+    final isCustomer = context.read<UserProvider?>()?.isCustomer ?? true;
+    if (!isCustomer) {
+      if (mounted) setState(() => _hasEligibleDeposit = true);
+      return;
+    }
+    if (mounted) setState(() => _checkingDeposit = true);
+    try {
+      final rentalsFuture =
+          StoresApiService().getMyRentals().catchError((_) => <dynamic>[]);
+      final addrsFuture =
+          AddressApiService().getAddresses().catchError((_) => <AddressModel>[]);
+      final rentals = await rentalsFuture;
+      final addrs = await addrsFuture;
+      if (!mounted) return;
+      final eligible = rentals.any((r) =>
+          r is Map &&
+          ['PENDING_HANDOVER', 'ACTIVE']
+              .contains((r['status'] ?? '').toString().toUpperCase()));
+      AddressModel? def;
+      if (addrs.isNotEmpty) {
+        def = addrs.firstWhere((a) => a.isDefault, orElse: () => addrs.first);
+      }
+      setState(() {
+        _hasEligibleDeposit = eligible;
+        _addresses = addrs;
+        _selectedAddressId = def?.id;
+        _showNewAddressForm = addrs.isEmpty;
+      });
+    } finally {
+      if (mounted) setState(() => _checkingDeposit = false);
+    }
+  }
+
+  Future<bool> _ensureDepositEligible() async {
+    final isCustomer = context.read<UserProvider?>()?.isCustomer ?? true;
+    if (!isCustomer) return true;
+    if (_hasEligibleDeposit == true) return true;
+    try {
+      final rentals = await StoresApiService().getMyRentals();
+      final eligible = rentals.any((r) =>
+          r is Map &&
+          ['PENDING_HANDOVER', 'ACTIVE']
+              .contains((r['status'] ?? '').toString().toUpperCase()));
+      if (!mounted) return false;
+      setState(() => _hasEligibleDeposit = eligible);
+      if (!eligible) {
+        setState(() {
+          _busy = false;
+          _error =
+              'Bạn cần mua và thanh toán gói cọc nút bấm (trạng thái Chờ nhận nút hoặc Đang hoạt động) trước khi kết nối BLE và cấu hình nút.';
+        });
+      }
+      return eligible;
+    } catch (_) {
+      return _hasEligibleDeposit ?? false;
+    }
+  }
+
+  Future<void> _selectDefaultAddress(String addressId) async {
+    setState(() {
+      _selectedAddressId = addressId;
+      _error = null;
+    });
+    try {
+      await AddressApiService().setDefaultAddress(addressId);
+      final addrs = await AddressApiService().getAddresses();
+      if (!mounted) return;
+      await context.read<AddressProvider?>()?.loadAddresses();
+      if (!mounted) return;
+      setState(() {
+        _addresses = addrs;
+        _notice = 'Đã đặt làm địa chỉ giao hàng mặc định cho nút bấm.';
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e is ApiException ? e.message : 'Không thể đặt địa chỉ mặc định.';
+        });
+      }
+    }
+  }
+
+  Future<void> _saveNewDefaultAddress() async {
+    if (_addrName.text.trim().isEmpty ||
+        _addrPhone.text.trim().isEmpty ||
+        _addrDetail.text.trim().isEmpty) {
+      setState(() {
+        _error = 'Vui lòng nhập đầy đủ Tên người nhận, Số điện thoại và Địa chỉ giao hàng.';
+      });
+      return;
+    }
+    setState(() {
+      _savingAddress = true;
+      _error = null;
+    });
+    try {
+      final created = await AddressApiService().createAddress(
+        AddressModel(
+          id: '',
+          recipientName: _addrName.text.trim(),
+          phone: _addrPhone.text.trim(),
+          addressDetail: _addrDetail.text.trim(),
+          isDefault: true,
+        ),
+      );
+      final addrs = await AddressApiService().getAddresses();
+      if (!mounted) return;
+      await context.read<AddressProvider?>()?.loadAddresses();
+      if (!mounted) return;
+      setState(() {
+        _addresses = addrs.isNotEmpty ? addrs : [created];
+        _selectedAddressId = created.id.isNotEmpty
+            ? created.id
+            : (_addresses.isNotEmpty ? _addresses.first.id : null);
+        _showNewAddressForm = false;
+        _addrDetail.clear();
+        _notice = 'Đã lưu địa chỉ giao hàng mặc định cho nút bấm.';
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e is ApiException ? e.message : 'Không thể lưu địa chỉ giao hàng.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _savingAddress = false);
     }
   }
 
@@ -169,6 +323,9 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
     }
     _code.dispose();
     _pairToken.dispose();
+    _addrName.dispose();
+    _addrPhone.dispose();
+    _addrDetail.dispose();
     super.dispose();
   }
 
@@ -228,6 +385,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
       _error = null;
       _notice = null;
     });
+    if (!await _ensureDepositEligible()) return;
 
     try {
       if (kIsWeb) {
@@ -451,6 +609,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
 
   /// Bước 1C: Đối chiếu mã nút với Backend (POST /devices/lookup-code)
   Future<void> _verifyCodeOnServer(String rawCode, {bool viaBle = false}) async {
+    if (!await _ensureDepositEligible()) return;
     final code = rawCode.trim();
     if (code.isEmpty) {
       setState(() {
@@ -597,6 +756,28 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
       }
       if (!mounted) return;
       final isCustomer = context.read<UserProvider?>()?.isCustomer ?? true;
+      if (isCustomer) {
+        if (_addresses.isEmpty) {
+          setState(() {
+            _busy = false;
+            _error =
+                'Vui lòng thêm và lưu địa chỉ giao hàng mặc định trước khi hoàn tất lưu nút bấm.';
+          });
+          return;
+        }
+        final chosen = _addresses.firstWhere(
+          (a) => a.id == _selectedAddressId,
+          orElse: () => _addresses.firstWhere(
+            (a) => a.isDefault,
+            orElse: () => _addresses.first,
+          ),
+        );
+        if (!chosen.isDefault && chosen.id.isNotEmpty) {
+          final addrProv = context.read<AddressProvider?>();
+          await AddressApiService().setDefaultAddress(chosen.id);
+          await addrProv?.loadAddresses();
+        }
+      }
 
       Map<String, dynamic>? claimedRaw;
       if (!_isClaimed) {
@@ -868,6 +1049,62 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
 
               // ================= STEP 1: NHẬN DIỆN NÚT =================
               if (_step == 1) ...[
+                if (_hasEligibleDeposit == false) ...[
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 14),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFFBEB),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFFDE68A)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text(
+                          'Chưa có gói cọc nút bấm đủ điều kiện',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF92400E),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Bạn cần mua và thanh toán gói cọc nút bấm (trạng thái Chờ nhận nút hoặc Đang hoạt động) trước khi kết nối BLE và cấu hình nút.',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: Color(0xFF78350F),
+                            height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        ElevatedButton(
+                          onPressed: () {
+                            Navigator.of(context).pop(false);
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const CustomerButtonsScreen(),
+                              ),
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _brandBlue,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          child: const Text(
+                            'Mua gói cọc nút bấm ngay',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 // Card 1: Bluetooth (Primary)
                 Container(
                   padding: const EdgeInsets.all(14),
@@ -899,7 +1136,9 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                       SizedBox(
                         height: 48,
                         child: ElevatedButton.icon(
-                          onPressed: (_busy || _bleScanning) ? null : _startBluetoothConnect,
+                          onPressed: (_busy || _bleScanning || _checkingDeposit || _hasEligibleDeposit == false)
+                              ? null
+                              : _startBluetoothConnect,
                           icon: (_busy || _bleScanning)
                               ? const SizedBox(
                                   width: 18,
@@ -1064,7 +1303,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                   key: widget.tour?.key(TourStep.code),
                   controller: _code,
                   onChanged: (value) => widget.tour?.codeChanged(value),
-                  enabled: !_busy,
+                  enabled: !_busy && _hasEligibleDeposit != false,
                   textInputAction: TextInputAction.done,
                   onSubmitted: (val) => _verifyCodeOnServer(val, viaBle: false),
                   decoration: InputDecoration(
@@ -1091,7 +1330,9 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                   height: 46,
                   child: OutlinedButton(
                     key: widget.tour?.key(TourStep.connect),
-                    onPressed: _busy ? null : () => _verifyCodeOnServer(_code.text, viaBle: false),
+                    onPressed: (_busy || _checkingDeposit || _hasEligibleDeposit == false)
+                        ? null
+                        : () => _verifyCodeOnServer(_code.text, viaBle: false),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: const Color(0xFF0F172A),
                       side: const BorderSide(color: Color(0xFFCBD5E1)),
@@ -1217,6 +1458,160 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                   ),
                 ),
                 const SizedBox(height: 14),
+
+                if (context.read<UserProvider?>()?.isCustomer ?? true) ...[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(LucideIcons.mapPin, size: 16, color: _brandBlue),
+                                SizedBox(width: 6),
+                                Text(
+                                  'Địa chỉ giao hàng mặc định',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF0F172A),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (_addresses.isNotEmpty)
+                              TextButton(
+                                onPressed: _savingAddress
+                                    ? null
+                                    : () => setState(() => _showNewAddressForm = !_showNewAddressForm),
+                                style: TextButton.styleFrom(
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: const Size(0, 28),
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                child: Text(
+                                  _showNewAddressForm ? 'Chọn đã lưu' : '+ Thêm mới',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: _brandBlue,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        if (_addresses.isNotEmpty && !_showNewAddressForm)
+                          DropdownButtonFormField<String>(
+                            initialValue: _addresses.any((a) => a.id == _selectedAddressId)
+                                ? _selectedAddressId
+                                : _addresses.first.id,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              filled: true,
+                              fillColor: Colors.white,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                              ),
+                            ),
+                            items: _addresses.map((addr) {
+                              final label =
+                                  '${addr.recipientName} · ${addr.phone} · ${addr.fullAddress}${addr.isDefault ? ' (Mặc định)' : ''}';
+                              return DropdownMenuItem<String>(
+                                value: addr.id,
+                                child: Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12.5),
+                                ),
+                              );
+                            }).toList(),
+                            onChanged: _busy
+                                ? null
+                                : (val) {
+                                    if (val != null) _selectDefaultAddress(val);
+                                  },
+                          )
+                        else ...[
+                          TextField(
+                            controller: _addrName,
+                            enabled: !_savingAddress,
+                            decoration: InputDecoration(
+                              hintText: 'Tên người nhận',
+                              filled: true,
+                              fillColor: Colors.white,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: _addrPhone,
+                            enabled: !_savingAddress,
+                            keyboardType: TextInputType.phone,
+                            decoration: InputDecoration(
+                              hintText: 'Số điện thoại nhận hàng',
+                              filled: true,
+                              fillColor: Colors.white,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: _addrDetail,
+                            enabled: !_savingAddress,
+                            decoration: InputDecoration(
+                              hintText: 'Địa chỉ chi tiết (số nhà, đường, phường/xã...)',
+                              filled: true,
+                              fillColor: Colors.white,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          OutlinedButton(
+                            onPressed: _savingAddress ? null : _saveNewDefaultAddress,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: _brandBlue,
+                              side: const BorderSide(color: _brandBlue),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            child: Text(
+                              _savingAddress
+                                  ? 'Đang lưu địa chỉ...'
+                                  : 'Lưu làm địa chỉ mặc định',
+                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
 
                 Row(
                   children: [

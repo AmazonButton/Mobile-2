@@ -28,6 +28,7 @@ import 'customer_buttons_screen.dart';
 import 'home/widgets/widgets.dart';
 import 'main_layout.dart';
 import 'shop_stores_screen.dart';
+import 'store_button_orders_screen.dart';
 import 'store_wallet_screen.dart';
 import 'system_staff/system_staff_returns_screen.dart';
 import 'system_staff/system_staff_warranty_screen.dart';
@@ -158,6 +159,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     HapticFeedback.lightImpact();
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const StoreWalletScreen()),
+    );
+  }
+
+  void _openStoreButtonOrders() {
+    HapticFeedback.lightImpact();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const StoreButtonOrdersScreen()),
     );
   }
 
@@ -866,6 +874,17 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 subtitle:
                     'Xem lịch sử đối soát, liên kết ngân hàng và gửi lệnh rút tiền doanh thu.',
                 onTap: _openStoreWallet,
+              ),
+              const SizedBox(height: 10),
+              _buildLandingStepCard(
+                step: 'NÚT',
+                accent: const Color(0xFF0E6BA8),
+                softBg: const Color(0xFFE0F2FE),
+                icon: LucideIcons.circleDot,
+                title: 'Đơn cọc nút bấm (PayOS & Tiền mặt)',
+                subtitle:
+                    'Theo dõi khách đặt cọc nút, trạng thái chờ nhận nút, đang hoạt động và đơn đã hủy.',
+                onTap: _openStoreButtonOrders,
               ),
             ],
           ),

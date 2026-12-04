@@ -180,6 +180,7 @@ class ApiConfig {
       '/store/subscriptions/renew-charge';
   static String storeCashReceipts(String storeId) =>
       '/stores/$storeId/cash-receipts';
+  static String storeRentals(String storeId) => '/stores/$storeId/rentals';
   static String storeRentalHandoverPreview(String storeId, String rentalId) =>
       '/stores/$storeId/rentals/$rentalId/handover-preview';
   static const String storeStaffRoles = '/store-staff-roles';

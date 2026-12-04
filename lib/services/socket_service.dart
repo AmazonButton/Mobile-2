@@ -71,6 +71,13 @@ class SocketService with WidgetsBindingObserver {
     'ORDER_PAYMENT_METHOD_CHANGED',
     'ORDER_PAYMENT_CHANGED',
     'ORDER_DUPLICATE_THROTTLED',
+    'ORDER_CREATION_FAILED',
+    'RENTAL_CREATED',
+    'RENTAL_CASH_VISIT_CREATED',
+    'RENTAL_PAYMENT_CONFIRMED',
+    'RENTAL_CASH_COLLECTED',
+    'RENTAL_HANDOVER_COMPLETED',
+    'RENTAL_CANCELLED',
   ];
 
   static const _deviceEventNames = <String>[

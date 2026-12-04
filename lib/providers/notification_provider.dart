@@ -49,6 +49,7 @@ class NotificationProvider extends ChangeNotifier {
     'DEPOSIT_REFUNDED',
     'WARRANTY_TICKET_CREATED',
     'WARRANTY_TICKET_UPDATED',
+    'ORDER_CREATION_FAILED',
   };
 
   void _queuePopupIfUrgent(NotificationItem item) {
@@ -126,7 +127,29 @@ class NotificationProvider extends ChangeNotifier {
       }
     };
 
-    _socketSub = SocketService.instance.notificationTriggerEvents.listen((_) {
+    _socketSub = SocketService.instance.notificationTriggerEvents.listen((evt) {
+      if (evt.name == 'ORDER_CREATION_FAILED') {
+        final data = evt.payload;
+        final errorCode = (data['errorCode'] ?? data['code'] ?? 'ORDER_CREATION_FAILED')
+            .toString()
+            .toUpperCase();
+        final deviceId = (data['deviceId'] ?? data['id'] ?? '').toString().trim();
+        final label = (data['buttonName'] ?? data['customName'] ?? deviceId).toString().trim();
+        final title = errorCode == 'DELIVERY_ADDRESS_REQUIRED'
+            ? 'Thiếu địa chỉ giao hàng${label.isNotEmpty ? ': $label' : ''}'
+            : 'Đặt hàng qua nút thất bại${label.isNotEmpty ? ': $label' : ''}';
+        final msg = (data['message'] ?? '').toString().trim().isNotEmpty
+            ? data['message'].toString().trim()
+            : 'Khách hàng chưa thiết lập địa chỉ giao hàng mặc định cho nút bấm.';
+        unawaited(addNotification(NotificationItem(
+          id: 'order_fail_${deviceId.isEmpty ? 'btn' : deviceId}_${errorCode}_${DateTime.now().millisecondsSinceEpoch}',
+          type: 'ORDER_CREATION_FAILED',
+          title: title,
+          body: msg,
+          createdAt: DateTime.now(),
+          deviceId: deviceId.isEmpty ? null : deviceId,
+        )));
+      }
       _socketDebounce?.cancel();
       _socketDebounce = Timer(const Duration(milliseconds: 500), () {
         if (!_disposed && ApiClient().isAuthenticated) {
