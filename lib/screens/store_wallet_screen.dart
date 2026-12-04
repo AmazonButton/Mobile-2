@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -9,6 +10,7 @@ import '../services/api_client.dart';
 import '../services/merchant_api_service.dart';
 import '../services/stores_api_service.dart';
 import '../widgets/app_motion.dart';
+import '../widgets/modals/bank_picker_sheet.dart';
 import '../widgets/sample_a.dart';
 
 /// Màn hình Ví doanh thu & Rút tiền dành riêng cho Chủ cửa hàng (STORE_OWNER).
@@ -221,244 +223,25 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
 
   Future<void> _openBankAccountSheet() async {
     HapticFeedback.lightImpact();
-    final existingBin = _bankField('bankBin') ?? '';
-    final existingName = _bankField('bankName') ?? '';
-    final existingNumber = _bankField('bankAccountNumber') ?? '';
-    final existingHolder = _bankField('bankAccountHolder') ?? '';
-
-    String selectedBin = _vnBanks.any((b) => b['bin'] == existingBin)
-        ? existingBin
-        : (existingBin.isNotEmpty ? 'CUSTOM' : _vnBanks.first['bin']!);
-    final matchedBank = _vnBanks.firstWhere(
-      (b) => b['bin'] == selectedBin,
-      orElse: () => _vnBanks.first,
+    final savedAccNum = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _StoreBankAccountSheet(
+        banks: _vnBanks,
+        storesApi: _storesApi,
+        existingBin: _bankField('bankBin') ?? '',
+        existingName: _bankField('bankName') ?? '',
+        existingNumber: _bankField('bankAccountNumber') ?? '',
+        existingHolder: _bankField('bankAccountHolder') ?? '',
+      ),
     );
-
-    final binCtrl = TextEditingController(
-      text: selectedBin == 'CUSTOM' ? existingBin : selectedBin,
-    );
-    final bankCtrl = TextEditingController(
-      text: existingName.isNotEmpty
-          ? existingName
-          : (selectedBin == 'CUSTOM' ? '' : matchedBank['name']!),
-    );
-    final cleanNumber = RegExp(r'^[0-9]{6,19}$').hasMatch(existingNumber)
-        ? existingNumber
-        : '';
-    final accNumCtrl = TextEditingController(text: cleanNumber);
-    final holderCtrl = TextEditingController(text: existingHolder);
-    bool saving = false;
-    String? sheetError;
-
-    bool? saved;
-    try {
-      saved = await showModalBottomSheet<bool>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        backgroundColor: Colors.white,
-        builder: (ctx) => StatefulBuilder(
-          builder: (ctx, setSheet) => Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              4,
-              20,
-              MediaQuery.of(ctx).viewInsets.bottom + 24,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Tài khoản ngân hàng nhận tiền',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF0F172A),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Dùng để đối soát và nhận tiền rút từ ví doanh thu cửa hàng.',
-                    style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
-                  ),
-                  const SizedBox(height: 14),
-                  if (sheetError != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(11),
-                      margin: const EdgeInsets.only(bottom: 12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFEF2F2),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFFECACA)),
-                      ),
-                      child: Text(
-                        sheetError!,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFFB91C1C),
-                        ),
-                      ),
-                    ),
-                  ],
-                  DropdownButtonFormField<String>(
-                    initialValue: selectedBin,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Ngân hàng (Napas BIN)',
-                      prefixIcon: Icon(LucideIcons.landmark, size: 18),
-                    ),
-                    items: _vnBanks
-                        .map(
-                          (b) => DropdownMenuItem<String>(
-                            value: b['bin'],
-                            child: Text(
-                              b['bin'] == 'CUSTOM'
-                                  ? b['name']!
-                                  : '${b['name']} (${b['bin']})',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (val) {
-                      if (val == null) return;
-                      setSheet(() {
-                        selectedBin = val;
-                        sheetError = null;
-                        if (val != 'CUSTOM') {
-                          final found = _vnBanks.firstWhere(
-                            (b) => b['bin'] == val,
-                          );
-                          binCtrl.text = val;
-                          bankCtrl.text = found['name']!;
-                        } else {
-                          binCtrl.clear();
-                          bankCtrl.clear();
-                        }
-                      });
-                    },
-                  ),
-                  if (selectedBin == 'CUSTOM') ...[
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: binCtrl,
-                      keyboardType: TextInputType.number,
-                      maxLength: 6,
-                      decoration: const InputDecoration(
-                        labelText: 'Mã BIN ngân hàng (6 chữ số)',
-                        counterText: '',
-                        prefixIcon: Icon(LucideIcons.hash, size: 18),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: bankCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Tên ngân hàng',
-                        prefixIcon: Icon(LucideIcons.landmark, size: 18),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: accNumCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: 'Số tài khoản (6–19 chữ số)',
-                      hintText: existingNumber.contains('*')
-                          ? 'Nhập lại đầy đủ số tài khoản'
-                          : null,
-                      prefixIcon: const Icon(LucideIcons.creditCard, size: 18),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: holderCtrl,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(
-                      labelText: 'Tên chủ tài khoản (không dấu)',
-                      prefixIcon: Icon(LucideIcons.user, size: 18),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  AButton(
-                    label: 'Lưu tài khoản ngân hàng',
-                    busy: saving,
-                    onPressed: saving
-                        ? null
-                        : () async {
-                            final bin = binCtrl.text.trim();
-                            final name = bankCtrl.text.trim();
-                            final accNum = accNumCtrl.text.trim();
-                            final holder = holderCtrl.text.trim();
-                            if (!RegExp(r'^[0-9]{6}$').hasMatch(bin)) {
-                              setSheet(
-                                () => sheetError =
-                                    'Mã BIN ngân hàng phải gồm đúng 6 chữ số.',
-                              );
-                              return;
-                            }
-                            if (name.isEmpty) {
-                              setSheet(
-                                () => sheetError = 'Vui lòng nhập tên ngân hàng.',
-                              );
-                              return;
-                            }
-                            if (!RegExp(r'^[0-9]{6,19}$').hasMatch(accNum)) {
-                              setSheet(
-                                () => sheetError =
-                                    'Số tài khoản phải gồm từ 6 đến 19 chữ số.',
-                              );
-                              return;
-                            }
-                            if (holder.isEmpty) {
-                              setSheet(
-                                () => sheetError =
-                                    'Vui lòng nhập tên chủ tài khoản.',
-                              );
-                              return;
-                            }
-                            setSheet(() {
-                              saving = true;
-                              sheetError = null;
-                            });
-                            try {
-                              await _storesApi.updateBankAccount(
-                                bankBin: bin,
-                                bankName: name,
-                                bankAccountNumber: accNum,
-                                bankAccountHolder: holder,
-                              );
-                              _lastFullBankAccountNumber = accNum;
-                              if (ctx.mounted) Navigator.pop(ctx, true);
-                            } catch (e) {
-                              if (ctx.mounted) {
-                                setSheet(() {
-                                  saving = false;
-                                  sheetError = e is ApiException
-                                      ? e.message
-                                      : 'Không thể cập nhật ngân hàng.';
-                                });
-                              }
-                            }
-                          },
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    } finally {
-      binCtrl.dispose();
-      bankCtrl.dispose();
-      accNumCtrl.dispose();
-      holderCtrl.dispose();
-    }
-    if (saved == true) {
+    if (savedAccNum != null && savedAccNum.isNotEmpty) {
+      _lastFullBankAccountNumber = savedAccNum;
       _snack('Đã lưu tài khoản ngân hàng nhận tiền!');
       _load();
     }
@@ -1375,6 +1158,391 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StoreBankAccountSheet extends StatefulWidget {
+  final List<Map<String, String>> banks;
+  final StoresApiService storesApi;
+  final String existingBin;
+  final String existingName;
+  final String existingNumber;
+  final String existingHolder;
+
+  const _StoreBankAccountSheet({
+    required this.banks,
+    required this.storesApi,
+    required this.existingBin,
+    required this.existingName,
+    required this.existingNumber,
+    required this.existingHolder,
+  });
+
+  @override
+  State<_StoreBankAccountSheet> createState() => _StoreBankAccountSheetState();
+}
+
+class _StoreBankAccountSheetState extends State<_StoreBankAccountSheet> {
+  late String _selectedBin;
+  late final TextEditingController _binCtrl;
+  late final TextEditingController _bankCtrl;
+  late final TextEditingController _accNumCtrl;
+  late final TextEditingController _holderCtrl;
+  Timer? _lookupTimer;
+  int _lookupSeq = 0;
+  bool _lookingUp = false;
+  bool _saving = false;
+  String? _lookedUpName;
+  String? _lookupHint;
+  String? _sheetError;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedBin = widget.banks.any((b) => b['bin'] == widget.existingBin)
+        ? widget.existingBin
+        : (widget.existingBin.isNotEmpty
+            ? 'CUSTOM'
+            : widget.banks.first['bin']!);
+    final matched = widget.banks.firstWhere(
+      (b) => b['bin'] == _selectedBin,
+      orElse: () => widget.banks.first,
+    );
+    _binCtrl = TextEditingController(
+      text: _selectedBin == 'CUSTOM' ? widget.existingBin : _selectedBin,
+    );
+    _bankCtrl = TextEditingController(
+      text: widget.existingName.isNotEmpty
+          ? widget.existingName
+          : (_selectedBin == 'CUSTOM' ? '' : matched['name']!),
+    );
+    final cleanNumber = RegExp(r'^[0-9]{6,19}$').hasMatch(widget.existingNumber)
+        ? widget.existingNumber
+        : '';
+    _accNumCtrl = TextEditingController(text: cleanNumber);
+    _holderCtrl = TextEditingController(text: widget.existingHolder);
+  }
+
+  @override
+  void dispose() {
+    _lookupTimer?.cancel();
+    _binCtrl.dispose();
+    _bankCtrl.dispose();
+    _accNumCtrl.dispose();
+    _holderCtrl.dispose();
+    super.dispose();
+  }
+
+  void _scheduleLookup({bool immediate = false}) {
+    _lookupTimer?.cancel();
+    final bin = _binCtrl.text.trim();
+    final accNum = _accNumCtrl.text.trim();
+    if (!RegExp(r'^[0-9]{6}$').hasMatch(bin) ||
+        !RegExp(r'^[0-9]{6,19}$').hasMatch(accNum)) {
+      if (mounted) {
+        setState(() {
+          _lookingUp = false;
+          _lookedUpName = null;
+          _lookupHint = null;
+        });
+      }
+      return;
+    }
+    if (immediate) {
+      _runLookup(bin, accNum);
+      return;
+    }
+    _lookupTimer = Timer(
+      const Duration(milliseconds: 700),
+      () => _runLookup(bin, accNum),
+    );
+  }
+
+  Future<void> _runLookup(String bin, String accNum) async {
+    final seq = ++_lookupSeq;
+    if (mounted) {
+      setState(() {
+        _lookingUp = true;
+        _lookupHint = null;
+      });
+    }
+    try {
+      final res = await MerchantApiService().lookupBankAccount(
+        bankBin: bin,
+        accountNumber: accNum,
+      );
+      if (!mounted || seq != _lookupSeq) return;
+      final name = (res['accountName'] ?? '').toString().trim().toUpperCase();
+      if (name.isNotEmpty) {
+        _holderCtrl.text = name;
+        setState(() {
+          _lookingUp = false;
+          _lookedUpName = name;
+          _lookupHint = null;
+          _sheetError = null;
+        });
+      } else {
+        setState(() {
+          _lookingUp = false;
+          _lookedUpName = null;
+          _lookupHint =
+              'Không tìm thấy tên chủ tài khoản tự động, vui lòng kiểm tra lại.';
+        });
+      }
+    } catch (e) {
+      if (!mounted || seq != _lookupSeq) return;
+      setState(() {
+        _lookingUp = false;
+        _lookedUpName = null;
+        _lookupHint = e is ApiException
+            ? e.message
+            : 'Chưa tự tra cứu được tên, bạn có thể nhập tay tên không dấu.';
+      });
+    }
+  }
+
+  Future<void> _pickBank() async {
+    final picked = await showBankPickerSheet(
+      context,
+      banks: widget.banks,
+      selectedBin: _selectedBin,
+      title: 'Chọn ngân hàng nhận tiền',
+    );
+    if (picked == null || !mounted) return;
+    final bin = picked['bin'] ?? '';
+    setState(() {
+      _selectedBin = bin;
+      _sheetError = null;
+      _lookedUpName = null;
+      _lookupHint = null;
+      if (bin != 'CUSTOM') {
+        _binCtrl.text = bin;
+        _bankCtrl.text = picked['name'] ?? '';
+      } else {
+        _binCtrl.clear();
+        _bankCtrl.clear();
+      }
+    });
+    _scheduleLookup();
+  }
+
+  Future<void> _save() async {
+    final bin = _binCtrl.text.trim();
+    final name = _bankCtrl.text.trim();
+    final accNum = _accNumCtrl.text.trim();
+    final holder = _holderCtrl.text.trim().toUpperCase();
+    if (!RegExp(r'^[0-9]{6}$').hasMatch(bin)) {
+      setState(() => _sheetError = 'Mã BIN ngân hàng phải gồm đúng 6 chữ số.');
+      return;
+    }
+    if (name.isEmpty) {
+      setState(() => _sheetError = 'Vui lòng nhập tên ngân hàng.');
+      return;
+    }
+    if (!RegExp(r'^[0-9]{6,19}$').hasMatch(accNum)) {
+      setState(
+        () => _sheetError = 'Số tài khoản phải gồm từ 6 đến 19 chữ số.',
+      );
+      return;
+    }
+    if (holder.isEmpty) {
+      setState(() => _sheetError = 'Vui lòng nhập tên chủ tài khoản.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _sheetError = null;
+    });
+    try {
+      await widget.storesApi.updateBankAccount(
+        bankBin: bin,
+        bankName: name,
+        bankAccountNumber: accNum,
+        bankAccountHolder: holder,
+      );
+      if (mounted) Navigator.pop(context, accNum);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _sheetError = e is ApiException
+              ? e.message
+              : 'Không thể cập nhật ngân hàng.';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        4,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Tài khoản ngân hàng nhận tiền',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Chọn ngân hàng và nhập số tài khoản để tự động tra cứu tên chính chủ.',
+              style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+            ),
+            const SizedBox(height: 14),
+            if (_sheetError != null) ...[
+              Container(
+                padding: const EdgeInsets.all(11),
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFECACA)),
+                ),
+                child: Text(
+                  _sheetError!,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFFB91C1C),
+                  ),
+                ),
+              ),
+            ],
+            BankSelectorField(
+              label: 'Ngân hàng (Napas BIN)',
+              bankName: _selectedBin == 'CUSTOM'
+                  ? 'Ngân hàng khác (nhập mã BIN)'
+                  : _bankCtrl.text,
+              bankBin: _selectedBin,
+              onTap: _saving ? null : _pickBank,
+            ),
+            if (_selectedBin == 'CUSTOM') ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _binCtrl,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                onChanged: (_) => _scheduleLookup(),
+                decoration: const InputDecoration(
+                  labelText: 'Mã BIN ngân hàng (6 chữ số)',
+                  counterText: '',
+                  prefixIcon: Icon(LucideIcons.hash, size: 18),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _bankCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Tên ngân hàng',
+                  prefixIcon: Icon(LucideIcons.landmark, size: 18),
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            TextField(
+              controller: _accNumCtrl,
+              keyboardType: TextInputType.number,
+              onChanged: (_) => _scheduleLookup(),
+              decoration: InputDecoration(
+                labelText: 'Số tài khoản (6–19 chữ số)',
+                hintText: widget.existingNumber.contains('*')
+                    ? 'Nhập lại đầy đủ số tài khoản'
+                    : null,
+                prefixIcon: const Icon(LucideIcons.creditCard, size: 18),
+                suffixIcon: _lookingUp
+                    ? const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : TextButton(
+                        onPressed: _saving
+                            ? null
+                            : () => _scheduleLookup(immediate: true),
+                        child: const Text('Tra cứu'),
+                      ),
+              ),
+            ),
+            if (_lookingUp) ...[
+              const SizedBox(height: 8),
+              const Text(
+                'Đang tra cứu tên chủ tài khoản qua VietQR...',
+                style: TextStyle(fontSize: 12, color: Color(0xFF0E6BA8)),
+              ),
+            ] else if (_lookedUpName != null) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFECFDF5),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFA7F3D0)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      LucideIcons.checkCircle2,
+                      size: 16,
+                      color: Color(0xFF059669),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Đã đối soát chính chủ: $_lookedUpName',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF065F46),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ] else if (_lookupHint != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _lookupHint!,
+                style: const TextStyle(fontSize: 12, color: Color(0xFFD97706)),
+              ),
+            ],
+            const SizedBox(height: 12),
+            TextField(
+              controller: _holderCtrl,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(
+                labelText: 'Tên chủ tài khoản (không dấu)',
+                prefixIcon: Icon(LucideIcons.user, size: 18),
+              ),
+            ),
+            const SizedBox(height: 18),
+            AButton(
+              label: 'Lưu tài khoản ngân hàng',
+              busy: _saving,
+              onPressed: _saving ? null : _save,
+            ),
+          ],
         ),
       ),
     );

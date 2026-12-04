@@ -206,6 +206,20 @@ class MerchantApiService {
     return _extractList(res);
   }
 
+  Future<Map<String, dynamic>> lookupBankAccount({
+    required String bankBin,
+    required String accountNumber,
+  }) async {
+    final res = await _client.post(
+      ApiConfig.storeBankAccountLookup,
+      body: {
+        'bankBin': bankBin.trim(),
+        'accountNumber': accountNumber.trim(),
+      },
+    );
+    return _extractMap(res);
+  }
+
   Future<Map<String, dynamic>> createBankVerification({
     required String storeId,
     required String bankBin,

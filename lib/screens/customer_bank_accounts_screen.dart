@@ -6,8 +6,10 @@ import '../widgets/resident_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/customer_bank_account.dart';
 import '../services/customer_bank_api_service.dart';
+import '../services/merchant_api_service.dart';
 import '../services/api_client.dart';
 import '../utils/formatters.dart';
+import '../widgets/modals/bank_picker_sheet.dart';
 
 String _bankError(Object error) => error is ApiException
     ? error.message
@@ -335,8 +337,13 @@ class _AddBankAccountSheetState extends State<_AddBankAccountSheet> {
   final _name = TextEditingController();
   late Future<List<Map<String, dynamic>>> _banks;
   Map<String, dynamic>? _bank;
+  Timer? _lookupTimer;
+  int _lookupSeq = 0;
+  bool _lookingUp = false;
   bool _saving = false;
   bool _default = true;
+  String? _lookedUpName;
+  String? _lookupHint;
   String? _error;
   @override
   void initState() {
@@ -346,9 +353,76 @@ class _AddBankAccountSheetState extends State<_AddBankAccountSheet> {
 
   @override
   void dispose() {
+    _lookupTimer?.cancel();
     _number.dispose();
     _name.dispose();
     super.dispose();
+  }
+
+  void _scheduleLookup({bool immediate = false}) {
+    _lookupTimer?.cancel();
+    final bin = (_bank?['bin'] ?? '').toString().trim();
+    final accNum = _number.text.trim();
+    if (!RegExp(r'^[0-9]{6}$').hasMatch(bin) ||
+        !RegExp(r'^[0-9]{6,19}$').hasMatch(accNum)) {
+      if (mounted) {
+        setState(() {
+          _lookingUp = false;
+          _lookedUpName = null;
+          _lookupHint = null;
+        });
+      }
+      return;
+    }
+    if (immediate) {
+      _runLookup(bin, accNum);
+      return;
+    }
+    _lookupTimer = Timer(
+      const Duration(milliseconds: 700),
+      () => _runLookup(bin, accNum),
+    );
+  }
+
+  Future<void> _runLookup(String bin, String accNum) async {
+    final seq = ++_lookupSeq;
+    if (mounted) {
+      setState(() {
+        _lookingUp = true;
+        _lookupHint = null;
+      });
+    }
+    try {
+      final res = await MerchantApiService().lookupBankAccount(
+        bankBin: bin,
+        accountNumber: accNum,
+      );
+      if (!mounted || seq != _lookupSeq) return;
+      final name = (res['accountName'] ?? '').toString().trim().toUpperCase();
+      if (name.isNotEmpty) {
+        _name.text = name;
+        setState(() {
+          _lookingUp = false;
+          _lookedUpName = name;
+          _lookupHint = null;
+        });
+      } else {
+        setState(() {
+          _lookingUp = false;
+          _lookedUpName = null;
+          _lookupHint = 'Chưa tìm thấy tên chủ tài khoản tự động.';
+        });
+      }
+    } catch (e) {
+      if (!mounted || seq != _lookupSeq) return;
+      setState(() {
+        _lookingUp = false;
+        _lookedUpName = null;
+        _lookupHint = e is ApiException
+            ? e.message
+            : 'Chưa tự tra cứu được tên, bạn có thể nhập tay tên không dấu.';
+      });
+    }
   }
 
   Future<void> _save() async {
@@ -412,29 +486,62 @@ class _AddBankAccountSheetState extends State<_AddBankAccountSheet> {
                   if (!snapshot.hasData) {
                     return const LinearProgressIndicator();
                   }
-                  return DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Ngân hàng'),
-                    items: [
-                      for (final bank in snapshot.data!)
-                        DropdownMenuItem(
-                          value: bank['bin'].toString(),
-                          child: Text(
-                            bank['shortName']?.toString() ??
-                                bank['name'].toString(),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    onChanged: _saving
-                        ? null
-                        : (bin) => setState(
-                            () => _bank = snapshot.data!.firstWhere(
-                              (bank) => bank['bin'].toString() == bin,
-                            ),
-                          ),
+                  final bankList = snapshot.data!;
+                  final pickerItems = bankList
+                      .map(
+                        (b) => {
+                          'bin': (b['bin'] ?? '').toString(),
+                          'name': (b['name'] ?? '').toString(),
+                          'shortName': (b['shortName'] ?? '').toString(),
+                        },
+                      )
+                      .toList();
+                  final selectedName = (_bank?['shortName']?.toString().isNotEmpty == true
+                          ? _bank!['shortName'].toString()
+                          : (_bank?['name'] ?? '').toString());
+                  return FormField<String>(
                     validator: (_) =>
                         _bank == null ? 'Vui lòng chọn ngân hàng' : null,
+                    builder: (field) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        BankSelectorField(
+                          label: 'Ngân hàng',
+                          bankName: selectedName,
+                          bankBin: (_bank?['bin'] ?? '').toString(),
+                          onTap: _saving
+                              ? null
+                              : () async {
+                                  final picked = await showBankPickerSheet(
+                                    context,
+                                    banks: pickerItems,
+                                    selectedBin: _bank?['bin']?.toString(),
+                                  );
+                                  if (picked == null || !mounted) return;
+                                  setState(() {
+                                    _bank = bankList.firstWhere(
+                                      (b) => b['bin'].toString() == picked['bin'],
+                                    );
+                                    _lookedUpName = null;
+                                    _lookupHint = null;
+                                  });
+                                  field.didChange(picked['bin']);
+                                  _scheduleLookup();
+                                },
+                        ),
+                        if (field.hasError)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6, left: 12),
+                            child: Text(
+                              field.errorText!,
+                              style: const TextStyle(
+                                color: Color(0xFFDC2626),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   );
                 },
               ),
@@ -444,12 +551,76 @@ class _AddBankAccountSheetState extends State<_AddBankAccountSheet> {
                 controller: _number,
                 enabled: !_saving,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Số tài khoản'),
+                onChanged: (_) => _scheduleLookup(),
+                decoration: InputDecoration(
+                  labelText: 'Số tài khoản',
+                  suffixIcon: _lookingUp
+                      ? const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      : TextButton(
+                          onPressed: _saving
+                              ? null
+                              : () => _scheduleLookup(immediate: true),
+                          child: const Text('Tra cứu'),
+                        ),
+                ),
                 validator: (value) =>
                     RegExp(r'^\d{6,20}$').hasMatch(value?.trim() ?? '')
                     ? null
                     : 'Số tài khoản phải gồm 6 đến 20 chữ số',
               ),
+              if (_lookingUp) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'Đang tra cứu tên chủ tài khoản qua VietQR...',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF0E6BA8)),
+                ),
+              ] else if (_lookedUpName != null) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFA7F3D0)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.check_circle_rounded,
+                        size: 16,
+                        color: Color(0xFF059669),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Đã đối soát chính chủ: $_lookedUpName',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF065F46),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ] else if (_lookupHint != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _lookupHint!,
+                  style: const TextStyle(fontSize: 12, color: Color(0xFFD97706)),
+                ),
+              ],
               const SizedBox(height: 12),
               TextFormField(
                 key: const Key('bank-name'),

@@ -169,6 +169,7 @@ class ApiConfig {
       '/stores/$storeId/bank-accounts';
   static const String storeBankAccountVerification =
       '/stores/bank-accounts/verification';
+  static const String storeBankAccountLookup = '/stores/bank-accounts/lookup';
   static const String storeSubscriptions = '/store/subscriptions';
   static const String storeSubscriptionCurrent = '/store/subscriptions/current';
   static const String storeSubscriptionPlans = '/store/subscriptions/plans';
