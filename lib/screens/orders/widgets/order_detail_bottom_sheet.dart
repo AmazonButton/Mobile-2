@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../models/order_model.dart';
 import '../../../models/order_timeline_entry.dart';
 import '../../../services/api_client.dart';
+import '../../../services/api_config.dart';
 import '../../../services/media_api_service.dart';
 import '../../../services/order_updates.dart';
 import '../../../services/orders_api_service.dart';
@@ -132,14 +132,20 @@ class _OrderDetailBottomSheetState extends State<OrderDetailBottomSheet>
     setState(() => _advancing = true);
     try {
       final res = await _api.getPodViewUrl(_order.id);
-      final url = (res['url'] ??
+      var url = (res['viewUrl'] ??
               res['signedUrl'] ??
+              res['url'] ??
               res['podUrl'] ??
               res['podImageUrl'] ??
-              res['viewUrl'] ??
               '')
           .toString()
           .trim();
+      if (url.isNotEmpty &&
+          !url.startsWith('http://') &&
+          !url.startsWith('https://')) {
+        final origin = Uri.parse(ApiConfig.baseUrl).origin;
+        url = url.startsWith('/') ? '$origin$url' : '$origin/$url';
+      }
       if (!mounted) return;
       if (url.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -147,6 +153,12 @@ class _OrderDetailBottomSheetState extends State<OrderDetailBottomSheet>
         );
         return;
       }
+      final apiHost = Uri.parse(ApiConfig.baseUrl).host;
+      final urlHost = Uri.tryParse(url)?.host ?? '';
+      final token = ApiClient().accessToken;
+      final headers = (urlHost == apiHost && token != null && token.isNotEmpty)
+          ? <String, String>{'Authorization': 'Bearer $token'}
+          : null;
       await showDialog<void>(
         context: context,
         builder: (ctx) => Dialog(
@@ -175,17 +187,21 @@ class _OrderDetailBottomSheetState extends State<OrderDetailBottomSheet>
                 ],
               ),
               InteractiveViewer(
-                child: CachedNetworkImage(
-                  imageUrl: url,
+                child: Image.network(
+                  url,
+                  headers: headers,
                   fit: BoxFit.contain,
                   height: 360,
-                  placeholder: (_, _) => const SizedBox(
-                    height: 220,
-                    child: Center(
-                      child: CircularProgressIndicator(color: Colors.white),
-                    ),
-                  ),
-                  errorWidget: (_, _, _) => const Padding(
+                  loadingBuilder: (context, child, progress) {
+                    if (progress == null) return child;
+                    return const SizedBox(
+                      height: 220,
+                      child: Center(
+                        child: CircularProgressIndicator(color: Colors.white),
+                      ),
+                    );
+                  },
+                  errorBuilder: (_, _, _) => const Padding(
                     padding: EdgeInsets.all(24),
                     child: Text(
                       'Không tải được ảnh POD.',

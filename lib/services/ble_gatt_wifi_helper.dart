@@ -303,8 +303,10 @@ class BleGattWifiHelper {
       credentialsWritten = true;
       if (statusChar == null) return true;
       await completer.future.timeout(
-        const Duration(seconds: 10),
-        onTimeout: () => 'TIMEOUT',
+        const Duration(seconds: 16),
+        onTimeout: () => throw StateError(
+          'Hết thời gian chờ nút xác nhận Wi-Fi. Vui lòng kiểm tra lại mật khẩu Wi-Fi 2.4GHz!',
+        ),
       );
       return true;
     } finally {

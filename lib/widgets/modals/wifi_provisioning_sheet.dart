@@ -118,6 +118,7 @@ class _WifiProvisioningSheetState extends State<WifiProvisioningSheet> {
   bool _isConnecting = false;
   bool _isScanningWifi = false;
   String? _phoneWifiSsid;
+  String? _wifiError;
   BluetoothDevice? _resolvedBleDevice;
   final List<_NearbyWifiOption> _nearbyNetworks = [];
 
@@ -403,7 +404,10 @@ class _WifiProvisioningSheetState extends State<WifiProvisioningSheet> {
     }
 
     HapticFeedback.mediumImpact();
-    setState(() => _isConnecting = true);
+    setState(() {
+      _isConnecting = true;
+      _wifiError = null;
+    });
 
     try {
       final activeBle = _resolvedBleDevice ?? widget.bleDevice;
@@ -416,17 +420,9 @@ class _WifiProvisioningSheetState extends State<WifiProvisioningSheet> {
           password,
         );
         if (!ok) {
-          if (widget.deviceId != null && widget.deviceId!.trim().isNotEmpty) {
-            await ProvisioningApiService().changeWifi(
-              deviceId: widget.deviceId!.trim(),
-              ssid: cleanSsid,
-              password: password,
-            );
-          } else {
-            throw StateError(
-              'Không tìm thấy kênh cấu hình Wi-Fi (FFF2) trên nút Bluetooth.',
-            );
-          }
+          throw StateError(
+            'Không tìm thấy kênh cấu hình Wi-Fi (FFF2) trên nút Bluetooth.',
+          );
         }
       } else if (widget.deviceId != null && widget.deviceId!.trim().isNotEmpty) {
         await ProvisioningApiService().changeWifi(
@@ -442,20 +438,13 @@ class _WifiProvisioningSheetState extends State<WifiProvisioningSheet> {
       await _rememberWifiSsid(cleanSsid);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _isConnecting = false);
       final msg = e is ApiException
           ? e.message
           : e.toString().replaceFirst('Bad state: ', '').replaceFirst('Exception: ', '');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: const Color(0xFFDC2626),
-          content: Text(
-            'Cập nhật Wi-Fi thất bại: $msg',
-            style: const TextStyle(color: Colors.white, fontSize: 13),
-          ),
-        ),
-      );
+      setState(() {
+        _isConnecting = false;
+        _wifiError = msg;
+      });
       return;
     }
 
@@ -677,15 +666,20 @@ class _WifiProvisioningSheetState extends State<WifiProvisioningSheet> {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final bottomSafeArea = MediaQuery.of(context).padding.bottom;
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.88,
       ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(20, 12, 20, 16 + bottomInset),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: SafeArea(
+          top: true,
+          bottom: true,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, 12, 20, 16 + bottomInset),
           child: SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
             child: Column(
@@ -778,6 +772,46 @@ class _WifiProvisioningSheetState extends State<WifiProvisioningSheet> {
                   ),
                 ),
                 const SizedBox(height: 16),
+
+                if (_wifiError != null) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF2F2),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFFFECACA),
+                        width: 1,
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          LucideIcons.alertCircle,
+                          size: 18,
+                          color: Color(0xFFDC2626),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            _wifiError!,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: Color(0xFFB91C1C),
+                              height: 1.38,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
 
                 // ── 2B. Nearby Wi-Fi Scanner List ──
                 _buildNearbyWifiSection(),
@@ -964,6 +998,7 @@ class _WifiProvisioningSheetState extends State<WifiProvisioningSheet> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

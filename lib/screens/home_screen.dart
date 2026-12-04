@@ -21,6 +21,7 @@ import '../services/system_staff_api_service.dart';
 import '../services/user_profile_service.dart';
 import '../utils/validators.dart';
 import '../widgets/address_picker_sheet.dart';
+import '../widgets/map_location_picker_sheet.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/modals/connect_device_sheet.dart';
 import '../widgets/modals/notification_sheet.dart';
@@ -345,6 +346,34 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                             : const Icon(LucideIcons.crosshair, size: 15),
                         label: const Text(
                           'Lấy GPS',
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: (gpsBusy || saving)
+                            ? null
+                            : () async {
+                                final picked = await MapLocationPickerSheet.show(
+                                  ctx,
+                                  initialLatitude: storeLat,
+                                  initialLongitude: storeLng,
+                                  initialAddress: addrCtrl.text.trim(),
+                                  title: 'Chọn vị trí cửa hàng',
+                                );
+                                if (picked == null || !ctx.mounted) return;
+                                setSheet(() {
+                                  storeLat = picked.latitude;
+                                  storeLng = picked.longitude;
+                                  gpsPicked = true;
+                                  if (picked.address != null &&
+                                      picked.address!.isNotEmpty) {
+                                    addrCtrl.text = picked.address!;
+                                  }
+                                });
+                              },
+                        icon: const Icon(LucideIcons.map, size: 15),
+                        label: const Text(
+                          'Bản đồ',
                           style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                         ),
                       ),

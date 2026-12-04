@@ -415,7 +415,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
           _nativeBleDevices.clear();
           _busy = false;
           _notice =
-              'Đang quét sóng Bluetooth quanh đây... Hãy bấm nhanh 5 lần vào nút để bật chế độ phát sóng (LED nháy xanh).';
+              'Đang quét sóng Bluetooth quanh đây... Hãy nhấn giữ nút 5 giây cho tới khi đèn xanh dương nhấp nháy.';
         });
 
         final seen = <String, Map<String, dynamic>>{};
@@ -447,9 +447,12 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
           }
           if (changed && mounted) {
             setState(() {
+              _error = null;
               _nativeBleDevices
                 ..clear()
                 ..addAll(seen.values);
+              _notice =
+                  'Đã tìm thấy ${_nativeBleDevices.length} nút bấm quanh đây. Bấm "Kết nối" bên dưới.';
             });
           }
         });
@@ -459,8 +462,8 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
           setState(() {
             _bleScanning = false;
             if (_nativeBleDevices.isEmpty) {
-              _error =
-                  'Chưa tìm thấy nút bấm Bluetooth nào gần đây. Hãy đảm bảo đã bật Bluetooth và bấm nhanh 5 lần vào nút vật lý.';
+              _notice =
+                  'Chưa thấy nút nào phát sóng. Hãy nhấn giữ nút vật lý 5 giây cho tới khi đèn xanh dương nhấp nháy rồi bấm Tìm lại.';
             }
           });
         }

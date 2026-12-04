@@ -1,3 +1,4 @@
+import '../../widgets/map_location_picker_sheet.dart';
 import '../../widgets/sample_a.dart';
 import 'dart:async';
 import '../../services/address_service.dart';
@@ -637,7 +638,7 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
                                   : _captureCurrentGps,
                               style: TextButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
+                                  horizontal: 8,
                                   vertical: 6,
                                 ),
                                 minimumSize: const Size(0, 32),
@@ -645,6 +646,47 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
                               child: Text(
                                 _gpsBusy ? 'Đang lấy...' : 'Lấy GPS',
                                 style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF0E6BA8),
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: _gpsBusy || _isSubmitting
+                                  ? null
+                                  : () async {
+                                      final picked =
+                                          await MapLocationPickerSheet.show(
+                                        context,
+                                        initialLatitude: _latitude,
+                                        initialLongitude: _longitude,
+                                        initialAddress:
+                                            _detailController.text.trim(),
+                                        title: 'Chọn vị trí nhận hàng',
+                                      );
+                                      if (picked == null || !mounted) return;
+                                      setState(() {
+                                        _latitude = picked.latitude;
+                                        _longitude = picked.longitude;
+                                        _gpsPickedExplicitly = true;
+                                        if (picked.address != null &&
+                                            picked.address!.isNotEmpty) {
+                                          _detailController.text =
+                                              picked.address!;
+                                        }
+                                      });
+                                    },
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 6,
+                                ),
+                                minimumSize: const Size(0, 32),
+                              ),
+                              child: const Text(
+                                'Bản đồ',
+                                style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w700,
                                   color: Color(0xFF0E6BA8),
