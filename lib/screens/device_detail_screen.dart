@@ -1666,15 +1666,6 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                             ),
                             const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
                             _SettingsTile(
-                              icon: LucideIcons.shieldCheck,
-                              iconColor: const Color(0xFF0284C7),
-                              iconBg: const Color(0xFFE0F2FE),
-                              title: 'Yêu cầu bảo hành 1-1',
-                              subtitle: 'Báo lỗi phần cứng để kỹ thuật đổi nút mới',
-                              onTap: _handleRequestWarranty,
-                            ),
-                            const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
-                            _SettingsTile(
                               icon: LucideIcons.rotateCcw,
                               iconColor: const Color(0xFFB45309),
                               iconBg: const Color(0xFFFEF3C7),
@@ -1685,15 +1676,6 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                                   builder: (_) => const CustomerButtonsScreen(initialTab: 1),
                                 ),
                               ),
-                            ),
-                            const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
-                            _SettingsTile(
-                              icon: LucideIcons.arrowLeftRight,
-                              iconColor: const Color(0xFFD97706),
-                              iconBg: const Color(0xFFFFFBEB),
-                              title: 'Chuyển nhượng nút bấm',
-                              subtitle: 'Bàn giao nút cho tài khoản khác',
-                              onTap: _handleTransferDevice,
                             ),
                             const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
                             _SettingsTile(

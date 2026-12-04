@@ -1598,10 +1598,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 shadowColor: const Color(0xFF2563EB),
                 badgeIcon: LucideIcons.cpu,
                 badgeIconColor: const Color(0xFFA5B4FC),
-                badgeText: 'Gói thuê nút IoT • Bảo hành 1-1',
+                badgeText: 'Gói cọc nút IoT • Hoàn 100%',
                 title: 'Thuê nút bấm thông minh\nLắp gọn trên tường nhà bạn',
                 subtitle:
-                    'Pin dùng nhiều tháng, đổi mới 1-1 khi có lỗi kỹ thuật và hoàn cọc minh bạch bất cứ lúc nào.',
+                    'Pin dùng nhiều tháng, hỗ trợ kỹ thuật tận nơi và hoàn cọc minh bạch khi trả nút.',
                 primaryIcon: LucideIcons.package,
                 primaryLabel: 'Xem gói thuê',
                 primaryColor: const Color(0xFF1D4ED8),

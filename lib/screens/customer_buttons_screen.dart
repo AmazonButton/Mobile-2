@@ -1715,8 +1715,8 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                   width: cardW,
                                   child: _benefitMini(
                                     LucideIcons.shieldCheck,
-                                    'Bảo hành đổi 1-1',
-                                    'Suốt thời gian thuê',
+                                    'Hỗ trợ kỹ thuật',
+                                    'Kiểm định thu hồi minh bạch',
                                   ),
                                 ),
                                 SizedBox(
