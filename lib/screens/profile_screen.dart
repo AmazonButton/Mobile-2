@@ -831,12 +831,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 : isAdmin
                                     ? const [
                                         '1. Giám sát và phê duyệt cửa hàng đối tác, kho thiết bị IoT và đơn hàng toàn hệ thống.',
-                                        '2. Quản trị người dùng RBAC, duyệt chi rút tiền PayOS, gói thuê nút, hoàn cọc và kiểm duyệt eKYC ngay trên Trung tâm quản trị sàn.',
+                                        '2. Quản trị người dùng RBAC, duyệt chi rút tiền PayOS, gói thuê nút và hoàn cọc ngay trên Trung tâm quản trị sàn.',
                                       ]
                                     : const [
                                         '1. Chọn cửa hàng và sản phẩm quen dùng hoặc ghép nối nút bấm qua Bluetooth (BLE).',
                                         '2. Nhấn 1 chạm trên nút vật lý hoặc trong mục Nút của tôi để đặt hàng tự động.',
-                                        '3. Theo dõi trạng thái giao hàng, xác minh danh tính và hoàn tiền cọc trong mục Tài khoản.',
+                                        '3. Theo dõi trạng thái giao hàng và hoàn tiền cọc trong mục Tài khoản.',
                                       ],
                         onReplayTour: isCustomer ? widget.tour?.replay : null,
                       ),
@@ -850,7 +850,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const [
                           'SmartOrder Button chỉ thu thập thông tin cần thiết để xác thực tài khoản, xử lý đơn hàng, bàn giao thiết bị IoT và bảo hành.',
                           'Mật khẩu được mã hóa một chiều bằng bcrypt; phiên đăng nhập sử dụng JWT và tự động thu hồi khi thay đổi quyền hoặc đổi mật khẩu.',
-                          'Thông tin ngân hàng và định danh eKYC được bảo vệ và chỉ dùng cho mục đích xác minh chính chủ và hoàn cọc theo quy định.',
+                          'Thông tin tài khoản ngân hàng được bảo vệ và chỉ dùng cho mục đích đối soát và hoàn cọc theo quy định.',
                         ],
                       ),
                     ),

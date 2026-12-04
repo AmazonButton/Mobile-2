@@ -393,6 +393,7 @@ class _AddBankAccountSheetState extends State<_AddBankAccountSheet> {
       });
     }
     try {
+      await ApiClient().ensureAuthenticated();
       final res = await MerchantApiService().lookupBankAccount(
         bankBin: bin,
         accountNumber: accNum,
@@ -418,9 +419,13 @@ class _AddBankAccountSheetState extends State<_AddBankAccountSheet> {
       setState(() {
         _lookingUp = false;
         _lookedUpName = null;
-        _lookupHint = e is ApiException
+        final isAuthOrUpstream = e is ApiException &&
+            (e.statusCode == 401 ||
+                e.statusCode == 503 ||
+                e.message.toLowerCase().contains('unauthorized'));
+        _lookupHint = (e is ApiException && !isAuthOrUpstream)
             ? e.message
-            : 'Chưa tự tra cứu được tên, bạn có thể nhập tay tên không dấu.';
+            : 'Chưa tự tra cứu được tên tự động, bạn có thể nhập tay tên chủ tài khoản không dấu bên dưới.';
       });
     }
   }

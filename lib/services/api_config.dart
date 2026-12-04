@@ -246,10 +246,6 @@ class ApiConfig {
       '/admin/withdrawals/$id/reject';
   static const String adminPlans = '/admin/plans';
   static String adminPlanDetail(String id) => '/admin/plans/$id';
-  static const String identityVerificationSessions =
-      '/identity-verifications/sessions';
-  static String identityVerificationSessionDetail(String id) =>
-      '/identity-verifications/sessions/$id';
   static const String adminRefundObligations =
       '/admin/payment-refunds/obligations';
   static String adminRefundObligationPayout(String id) =>

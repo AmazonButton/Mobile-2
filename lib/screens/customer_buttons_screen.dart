@@ -1012,59 +1012,6 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                   ),
                   const SizedBox(height: 20),
 
-                  // Thời hạn thuê
-                  const Text(
-                    'Thời hạn thuê',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF0F172A),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [1, 3, 6, 12].map((m) {
-                      final selected = months == m;
-                      return Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: InkWell(
-                            onTap: () => setModalState(() => months = m),
-                            borderRadius: BorderRadius.circular(12),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              decoration: BoxDecoration(
-                                color: selected
-                                    ? const Color(0xFF2563EB)
-                                    : const Color(0xFFF8FAFC),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: selected
-                                      ? const Color(0xFF2563EB)
-                                      : const Color(0xFFE2E8F0),
-                                ),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  '$m tháng',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: selected
-                                        ? Colors.white
-                                        : const Color(0xFF0F172A),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 18),
-
                   // Địa chỉ nhận nút (tham khảo hiển thị tại máy)
                   const Text(
                     'Địa chỉ giao nhận nút (ghi chú)',
@@ -1914,9 +1861,7 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                             if (contract.packageName != null) ...[
                               const SizedBox(height: 6),
                               Text(
-                                contract.monthsRented != null
-                                    ? '${contract.packageName} • ${contract.monthsRented} tháng'
-                                    : contract.packageName!,
+                                contract.packageName!,
                                 style: const TextStyle(
                                   fontSize: 13,
                                   color: Color(0xFF64748B),

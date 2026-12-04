@@ -135,9 +135,7 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
         if (!mounted || version != _searchVersion) return;
         setState(() {
           _searching = false;
-          _searchError = const String.fromEnvironment('GOONG_API_KEY').isEmpty
-              ? 'Nhập địa chỉ đầy đủ hoặc bấm "Lấy vị trí GPS hiện tại" (hệ thống tự định vị khi lưu).'
-              : 'Chưa tải được gợi ý. Bạn có thể nhập địa chỉ thủ công.';
+          _searchError = 'Chưa tải được gợi ý. Bạn có thể nhập thủ công hoặc bấm "Bản đồ".';
         });
       }
     });
