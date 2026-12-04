@@ -1453,11 +1453,14 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  _viaBle
-                                      ? 'Đã kết nối Bluetooth thật • Sẵn sàng nạp Wi-Fi'
-                                      : _isClaimed
-                                          ? 'Đã thuộc tài khoản của bạn trên hệ thống'
-                                          : 'Sẵn sàng ghép nối vào tài khoản',
+                                  !(context.read<UserProvider?>()?.isCustomer ??
+                                          true)
+                                      ? 'Đã đối chiếu ID với kho cửa hàng (chỉ pair, không nạp Wi-Fi)'
+                                      : _viaBle
+                                          ? 'Đã kết nối Bluetooth thật • Sẵn sàng nạp Wi-Fi'
+                                          : _isClaimed
+                                              ? 'Đã thuộc tài khoản của bạn trên hệ thống'
+                                              : 'Sẵn sàng ghép nối vào tài khoản',
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: Color(0xFF64748B),
@@ -1497,34 +1500,54 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                 ),
                 const SizedBox(height: 14),
 
-                // Nạp Wi-Fi 2.4GHz qua BLE
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _openWifiProvisioning,
-                  icon: Icon(
-                    _wifiConfigured ? LucideIcons.checkCircle2 : LucideIcons.wifi,
-                    size: 18,
-                    color: _wifiConfigured ? const Color(0xFF059669) : _brandBlue,
-                  ),
-                  label: Text(
-                    _wifiConfigured
-                        ? 'Đã nạp Wi-Fi: $_configuredSsid (Đổi mạng khác)'
-                        : 'Cấu hình Wi-Fi 2.4GHz qua Bluetooth',
-                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF0F172A),
-                    side: BorderSide(
-                      color: _wifiConfigured
-                          ? const Color(0xFF10B981)
-                          : _brandBlue.withValues(alpha: 0.45),
+                if (context.read<UserProvider?>()?.isCustomer ?? true) ...[
+                  // Nạp Wi-Fi 2.4GHz qua BLE (chỉ dành cho Khách hàng)
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _openWifiProvisioning,
+                    icon: Icon(
+                      _wifiConfigured ? LucideIcons.checkCircle2 : LucideIcons.wifi,
+                      size: 18,
+                      color: _wifiConfigured ? const Color(0xFF059669) : _brandBlue,
                     ),
-                    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                    label: Text(
+                      _wifiConfigured
+                          ? 'Đã nạp Wi-Fi: $_configuredSsid (Đổi mạng khác)'
+                          : 'Cấu hình Wi-Fi 2.4GHz qua Bluetooth',
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF0F172A),
+                      side: BorderSide(
+                        color: _wifiConfigured
+                            ? const Color(0xFF10B981)
+                            : _brandBlue.withValues(alpha: 0.45),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 14),
+                  const SizedBox(height: 14),
+                ] else ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0F9FF),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFBAE6FD)),
+                    ),
+                    child: const Text(
+                      'Cửa hàng chỉ thực hiện nhận diện / pair nút trong lô được cấp phát. Khách hàng sẽ tự cấu hình Wi-Fi 2.4GHz và chọn sản phẩm khi mang nút về nhà.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: Color(0xFF0369A1),
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
 
                 if (context.read<UserProvider?>()?.isCustomer ?? true) ...[
                   Container(
