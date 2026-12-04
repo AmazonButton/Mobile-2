@@ -387,18 +387,14 @@ class OrderProvider extends ChangeNotifier with WidgetsBindingObserver {
     return newOrder;
   }
 
-  /// Cập nhật trạng thái đơn hàng dành cho Chủ cửa hàng / Nhân viên
-  Future<OrderModel> updateOrderStatus(
-    String orderId, {
-    required String status,
-    String? note,
-  }) async {
-    final raw = await _apiService.updateOrderStatus(
-      orderId,
-      status: status,
-      note: note,
-    );
-    final updated = OrderModel.fromJson(raw);
+  Future<OrderModel> _applyUpdatedOrder(
+    String orderId,
+    Map<String, dynamic> raw,
+  ) async {
+    final payload = raw['order'] is Map
+        ? Map<String, dynamic>.from(raw['order'] as Map)
+        : raw;
+    final updated = OrderModel.fromJson(payload);
     final index = _orders.indexWhere(
       (o) => o.id == orderId || o.orderCode == orderId,
     );
@@ -410,6 +406,29 @@ class OrderProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
     OrderUpdates.notify(orderId);
     return updated;
+  }
+
+  /// Chủ cửa hàng / Tài xế nhận xuất giao đơn hàng (POST /orders/:id/claim)
+  Future<OrderModel> claimOrder(String orderId) async {
+    final raw = await _apiService.claimOrder(orderId);
+    return _applyUpdatedOrder(orderId, raw);
+  }
+
+  /// Cập nhật trạng thái đơn hàng dành cho Chủ cửa hàng / Nhân viên
+  Future<OrderModel> updateOrderStatus(
+    String orderId, {
+    required String status,
+    String? note,
+  }) async {
+    if (status.toUpperCase() == 'SHIPPING') {
+      return claimOrder(orderId);
+    }
+    final raw = await _apiService.updateOrderStatus(
+      orderId,
+      status: status,
+      note: note,
+    );
+    return _applyUpdatedOrder(orderId, raw);
   }
 
   /// Làm mới danh sách đơn hàng

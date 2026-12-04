@@ -12,6 +12,7 @@ import '../models/order_model.dart';
 import '../providers/order_provider.dart';
 import '../providers/user_provider.dart';
 import '../services/services.dart';
+import '../services/order_updates.dart';
 import 'orders/widgets/widgets.dart';
 
 /// Màn hình Quản lý Đơn hàng - Orchestrator quản lý danh sách, phân tab và tác vụ hủy/đặt lại
@@ -72,7 +73,11 @@ class _OrdersScreenState extends State<OrdersScreen>
     if (mounted) setState(() {});
     try {
       final provider = _ordersProvider();
-      await provider.updateOrderStatus(order.id, status: nextStatus);
+      if (nextStatus.toUpperCase() == 'SHIPPING') {
+        await provider.claimOrder(order.id);
+      } else {
+        await provider.updateOrderStatus(order.id, status: nextStatus);
+      }
       if (mounted) {
         _showFloatingToast('Đã cập nhật ${order.orderCode}: $actionLabel');
       }
@@ -381,6 +386,7 @@ class _OrdersScreenState extends State<OrdersScreen>
         ),
       );
       if (delivered == true && mounted) {
+        OrderUpdates.notify(order.id);
         await _ordersProvider().loadOrders();
         if (mounted) {
           _showFloatingToast('Đã xác nhận giao hàng ${order.orderCode} kèm POD & GPS!');
@@ -666,9 +672,8 @@ class _OrdersScreenState extends State<OrdersScreen>
                             onPressed: () async {
                               final oid = item.id;
                               try {
-                                await OrdersApiService().claimOrder(oid);
+                                await provider.claimOrder(oid);
                                 _showFloatingToast('Đã nhận đơn giao thành công!');
-                                provider.refreshOrders();
                                 if (ctx.mounted) {
                                   setSheet(() => queue.removeWhere((x) => x.id == oid));
                                 }
