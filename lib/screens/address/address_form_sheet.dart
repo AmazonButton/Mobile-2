@@ -12,6 +12,7 @@ import '../../providers/user_provider.dart';
 import '../../services/address_api_service.dart';
 import '../../services/api_client.dart';
 import '../../services/goong_service.dart';
+import '../../services/location_guard_service.dart';
 import '../../utils/validators.dart';
 
 class AddressFormSheet extends StatefulWidget {
@@ -61,6 +62,11 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
 
   late bool _isDefault;
   bool _isSubmitting = false;
+  bool _gpsBusy = false;
+  bool _gpsPickedExplicitly = false;
+  bool _addressTextChanged = false;
+  double? _latitude;
+  double? _longitude;
   String? _submitError;
 
   Timer? _searchTimer;
@@ -69,7 +75,41 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
   String? _searchError;
   List<AddressPrediction> _predictions = [];
 
+  bool _hasValidCoords(double? lat, double? lng) {
+    if (lat == null || lng == null) return false;
+    if (!lat.isFinite || !lng.isFinite) return false;
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return false;
+    return lat != 0 || lng != 0;
+  }
+
+  Future<void> _captureCurrentGps() async {
+    if (_gpsBusy || _isSubmitting) return;
+    setState(() {
+      _gpsBusy = true;
+      _submitError = null;
+    });
+    try {
+      final pos = await LocationGuardService.getVerifiedLocation();
+      if (!mounted) return;
+      setState(() {
+        _latitude = pos.latitude;
+        _longitude = pos.longitude;
+        _gpsPickedExplicitly = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitError = e is ApiException
+            ? e.message
+            : 'Không lấy được tọa độ GPS hiện tại. Hệ thống vẫn sẽ tự định vị theo địa chỉ khi lưu.';
+      });
+    } finally {
+      if (mounted) setState(() => _gpsBusy = false);
+    }
+  }
+
   void _searchAddress(String query) {
+    _addressTextChanged = true;
     _searchTimer?.cancel();
     final version = ++_searchVersion;
     setState(() {
@@ -95,7 +135,7 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
         setState(() {
           _searching = false;
           _searchError = const String.fromEnvironment('GOONG_API_KEY').isEmpty
-              ? 'Chưa cấu hình tìm kiếm địa chỉ. Vui lòng khởi động lại ứng dụng với cấu hình Goong.'
+              ? 'Nhập địa chỉ đầy đủ hoặc bấm "Lấy vị trí GPS hiện tại" (hệ thống tự định vị khi lưu).'
               : 'Chưa tải được gợi ý. Bạn có thể nhập địa chỉ thủ công.';
         });
       }
@@ -119,6 +159,12 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
         _wardController.text = address.ward ?? '';
         _districtController.text = address.district ?? '';
         _provinceController.text = address.province ?? '';
+        if (_hasValidCoords(address.latitude, address.longitude)) {
+          _latitude = address.latitude;
+          _longitude = address.longitude;
+          _gpsPickedExplicitly = false;
+          _addressTextChanged = false;
+        }
         _searching = false;
       });
     } catch (_) {
@@ -161,6 +207,10 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
     _provinceController = TextEditingController(text: a?.province ?? '');
 
     _isDefault = a?.isDefault ?? false;
+    if (_hasValidCoords(a?.latitude, a?.longitude)) {
+      _latitude = a!.latitude;
+      _longitude = a.longitude;
+    }
   }
 
   @override
@@ -205,18 +255,33 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
     HapticFeedback.mediumImpact();
 
     try {
-      final point = await GoongService().geocode(
-        [
-          _detailController.text,
-          _wardController.text,
-          _districtController.text,
-          _provinceController.text,
-        ].where((s) => s.trim().isNotEmpty).join(', '),
-      );
+      double? resolvedLat = _latitude;
+      double? resolvedLng = _longitude;
+
+      if (_gpsPickedExplicitly && _hasValidCoords(resolvedLat, resolvedLng)) {
+        // Giữ tọa độ GPS người dùng vừa chọn trực tiếp
+      } else if (_addressTextChanged || !_hasValidCoords(resolvedLat, resolvedLng)) {
+        final point = await GoongService().geocode(
+          [
+            _detailController.text,
+            _wardController.text,
+            _districtController.text,
+            _provinceController.text,
+          ].where((s) => s.trim().isNotEmpty).join(', '),
+        );
+        if (point != null && _hasValidCoords(point.$1, point.$2)) {
+          resolvedLat = point.$1;
+          resolvedLng = point.$2;
+        } else if (_addressTextChanged) {
+          // Để trống để Backend tự geocode Goong theo địa chỉ mới
+          resolvedLat = null;
+          resolvedLng = null;
+        }
+      }
       if (!mounted) return;
       final address = AddressModel(
-        latitude: point?.$1,
-        longitude: point?.$2,
+        latitude: _hasValidCoords(resolvedLat, resolvedLng) ? resolvedLat : null,
+        longitude: _hasValidCoords(resolvedLat, resolvedLng) ? resolvedLng : null,
         id: widget.initialAddress?.id ?? '',
         recipientName: _nameController.text.trim(),
         phone: PhoneValidator.normalize(_phoneController.text),
@@ -485,6 +550,7 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
                       _buildTextField(
                         controller: _wardController,
                         onChanged: (_) {
+                          _addressTextChanged = true;
                           _searchTimer?.cancel();
                           ++_searchVersion;
                           setState(() => _searching = false);
@@ -499,6 +565,7 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
                             child: _buildTextField(
                               controller: _districtController,
                               onChanged: (_) {
+                                _addressTextChanged = true;
                                 _searchTimer?.cancel();
                                 ++_searchVersion;
                                 setState(() => _searching = false);
@@ -512,6 +579,7 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
                             child: _buildTextField(
                               controller: _provinceController,
                               onChanged: (_) {
+                                _addressTextChanged = true;
                                 _searchTimer?.cancel();
                                 ++_searchVersion;
                                 setState(() => _searching = false);
@@ -521,6 +589,70 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _hasValidCoords(_latitude, _longitude)
+                              ? const Color(0xFFE0F2FE)
+                              : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: _hasValidCoords(_latitude, _longitude)
+                                ? const Color(0xFFBAE6FD)
+                                : SampleA.border,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              LucideIcons.navigation,
+                              size: 16,
+                              color: _hasValidCoords(_latitude, _longitude)
+                                  ? const Color(0xFF0E6BA8)
+                                  : const Color(0xFF64748B),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _hasValidCoords(_latitude, _longitude)
+                                    ? 'Tọa độ GPS: ${_latitude!.toStringAsFixed(5)}, ${_longitude!.toStringAsFixed(5)}'
+                                    : 'Chưa gắn GPS (sẽ tự định vị theo địa chỉ khi lưu)',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: _hasValidCoords(_latitude, _longitude)
+                                      ? const Color(0xFF0E6BA8)
+                                      : const Color(0xFF475569),
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: _gpsBusy || _isSubmitting
+                                  ? null
+                                  : _captureCurrentGps,
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                minimumSize: const Size(0, 32),
+                              ),
+                              child: Text(
+                                _gpsBusy ? 'Đang lấy...' : 'Lấy GPS',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF0E6BA8),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 18),
 

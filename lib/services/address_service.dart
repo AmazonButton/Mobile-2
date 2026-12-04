@@ -43,39 +43,42 @@ class AddressService {
   static Future<AddressModel> resolvePrediction(
     AddressPrediction prediction,
   ) async {
+    const key = String.fromEnvironment('GOONG_API_KEY');
+    if (key.isNotEmpty && prediction.placeId.isNotEmpty) {
+      final response = await _http
+          .get(
+            Uri.https('rsapi.goong.io', '/Place/Detail', {
+              'place_id': prediction.placeId,
+              'api_key': key,
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(utf8.decode(response.bodyBytes));
+        if (data['status'] == 'OK' && data['result'] is Map) {
+          return addressFromPlace({
+            ...Map<String, dynamic>.from(data['result']),
+            'formatted_address': prediction.fullAddress,
+            if (prediction.compound != null && data['result']?['compound'] == null)
+              'compound': prediction.compound,
+          });
+        }
+      }
+    }
     if (prediction.compound != null) {
       return addressFromPlace({
         'formatted_address': prediction.fullAddress,
         'compound': prediction.compound,
       });
     }
-    const key = String.fromEnvironment('GOONG_API_KEY');
-    if (key.isEmpty || prediction.placeId.isEmpty) {
-      throw StateError('Không thể tải chi tiết địa chỉ');
-    }
-    final response = await _http
-        .get(
-          Uri.https('rsapi.goong.io', '/Place/Detail', {
-            'place_id': prediction.placeId,
-            'api_key': key,
-          }),
-        )
-        .timeout(const Duration(seconds: 10));
-    if (response.statusCode != 200) {
-      throw StateError('Không thể tải chi tiết địa chỉ');
-    }
-    final data = jsonDecode(utf8.decode(response.bodyBytes));
-    if (data['status'] != 'OK' || data['result'] is! Map) {
-      throw StateError('Không thể tải chi tiết địa chỉ');
-    }
-    return addressFromPlace({
-      ...Map<String, dynamic>.from(data['result']),
-      'formatted_address': prediction.fullAddress,
-    });
+    throw StateError('Không thể tải chi tiết địa chỉ');
   }
 
   static AddressModel addressFromPlace(Map<String, dynamic> place) {
     final compound = place['compound'] as Map? ?? const {};
+    final location = (place['geometry'] as Map?)?['location'] as Map?;
+    final lat = (location?['lat'] as num?)?.toDouble();
+    final lng = (location?['lng'] as num?)?.toDouble();
     String field(String key) => compound[key]?.toString().trim() ?? '';
     final ward = field('commune');
     final district = field('district');
@@ -110,6 +113,8 @@ class AddressService {
       ward: ward,
       district: district,
       province: province,
+      latitude: lat,
+      longitude: lng,
     );
   }
 
