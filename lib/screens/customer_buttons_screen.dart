@@ -13,6 +13,7 @@ import '../models/customer_button_contract.dart';
 import '../providers/address_provider.dart';
 import '../services/api_client.dart';
 import '../services/customer_buttons_api_service.dart';
+import '../services/payments_api_service.dart';
 import '../services/stores_api_service.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_motion.dart';
@@ -875,130 +876,26 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
       );
       final txCode = payment['transactionCode']?.toString().trim() ?? '';
 
-      await showModalBottomSheet<void>(
+      final paid = await showModalBottomSheet<bool>(
         context: context,
         isScrollControlled: true,
         backgroundColor: Colors.white,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
-        builder: (ctx) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            18,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE2E8F0),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Hoàn tất tiền cọc ${contract.code}',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F172A),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Số tiền cọc: ${CurrencyFormatter.format(amount)} (hoàn lại 100% khi trả nút)',
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    color: Color(0xFF475569),
-                  ),
-                ),
-                if (txCode.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    'Mã giao dịch: $txCode',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF64748B),
-                    ),
-                  ),
-                ],
-                if (qrCode != null && qrCode.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: QrImageView(
-                        data: qrCode,
-                        size: 190,
-                        backgroundColor: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 18),
-                if (checkoutUrl != null && checkoutUrl.isNotEmpty)
-                  ElevatedButton.icon(
-                    onPressed: () async {
-                      final uri = Uri.tryParse(checkoutUrl);
-                      if (uri != null && await canLaunchUrl(uri)) {
-                        await launchUrl(
-                          uri,
-                          mode: LaunchMode.externalApplication,
-                        );
-                      } else if (ctx.mounted) {
-                        await Clipboard.setData(
-                          ClipboardData(text: checkoutUrl),
-                        );
-                        if (ctx.mounted) {
-                          ScaffoldMessenger.of(ctx).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Đã sao chép liên kết thanh toán PayOS.',
-                              ),
-                            ),
-                          );
-                        }
-                      }
-                    },
-                    icon: const Icon(LucideIcons.externalLink, size: 16),
-                    label: const Text('Mở cổng thanh toán PayOS'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(double.infinity, 46),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      elevation: 0,
-                    ),
-                  ),
-                const SizedBox(height: 10),
-                OutlinedButton(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    _reloadContractsOnly();
-                  },
-                  child: const Text('Tôi đã thanh toán — Kiểm tra lại'),
-                ),
-              ],
-            ),
-          ),
+        builder: (_) => _DepositPayosSheet(
+          contractCode: contract.code,
+          amount: amount,
+          txCode: txCode,
+          qrCode: qrCode,
+          checkoutUrl: checkoutUrl,
         ),
       );
+      if (mounted && paid == true) {
+        await _reloadContractsOnly();
+      } else if (mounted) {
+        _reloadContractsOnly();
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -2251,6 +2148,295 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _DepositPayosSheet extends StatefulWidget {
+  final String contractCode;
+  final num amount;
+  final String txCode;
+  final String? qrCode;
+  final String? checkoutUrl;
+
+  const _DepositPayosSheet({
+    required this.contractCode,
+    required this.amount,
+    required this.txCode,
+    this.qrCode,
+    this.checkoutUrl,
+  });
+
+  @override
+  State<_DepositPayosSheet> createState() => _DepositPayosSheetState();
+}
+
+class _DepositPayosSheetState extends State<_DepositPayosSheet>
+    with WidgetsBindingObserver {
+  Timer? _pollTimer;
+  int _attempts = 0;
+  bool _checking = false;
+  bool _paid = false;
+  String? _statusHint;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _startPolling();
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_paid) {
+      _checkNow();
+    }
+  }
+
+  void _startPolling() {
+    if (widget.txCode.isEmpty) return;
+    _pollTimer?.cancel();
+    _attempts = 0;
+    _pollTimer = Timer.periodic(const Duration(seconds: 4), (timer) {
+      if (!mounted || _paid || ++_attempts > 90) {
+        timer.cancel();
+        return;
+      }
+      _checkNow(silent: true);
+    });
+  }
+
+  Future<void> _checkNow({bool silent = false}) async {
+    if (widget.txCode.isEmpty || _checking || _paid) return;
+    if (!silent && mounted) {
+      setState(() {
+        _checking = true;
+        _statusHint = null;
+      });
+    } else {
+      _checking = true;
+    }
+    try {
+      final res = await PaymentsApiService().getPaymentRequestInfo(
+        widget.txCode,
+      );
+      final data = res['data'] is Map ? res['data'] as Map : res;
+      final status =
+          (data['status'] ?? res['status'] ?? '').toString().toUpperCase();
+      final amountPaid =
+          num.tryParse((data['amountPaid'] ?? '').toString()) ?? 0;
+      final isPaid = status == 'PAID' ||
+          (widget.amount > 0 &&
+              amountPaid >= widget.amount &&
+              status != 'CANCELLED' &&
+              status != 'EXPIRED');
+      if (!mounted) return;
+      if (isPaid) {
+        _pollTimer?.cancel();
+        HapticFeedback.heavyImpact();
+        setState(() {
+          _paid = true;
+          _checking = false;
+          _statusHint = null;
+        });
+        Future.delayed(const Duration(milliseconds: 1400), () {
+          if (mounted) Navigator.pop(context, true);
+        });
+      } else {
+        setState(() {
+          _checking = false;
+          if (!silent) {
+            _statusHint =
+                'Hệ thống chưa nhận được thanh toán. Vui lòng thử lại sau vài giây.';
+          }
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _checking = false;
+        if (!silent) {
+          _statusHint = 'Chưa thể kiểm tra trạng thái lúc này.';
+        }
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          18,
+          20,
+          MediaQuery.of(context).viewInsets.bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE2E8F0),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (_paid) ...[
+                const Icon(
+                  LucideIcons.checkCircle2,
+                  size: 56,
+                  color: Color(0xFF059669),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Thanh toán tiền cọc thành công!',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF065F46),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Đã xác nhận khoản cọc ${CurrencyFormatter.format(widget.amount)} cho ${widget.contractCode}.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13.5, color: Color(0xFF475569)),
+                ),
+                const SizedBox(height: 16),
+              ] else ...[
+                Text(
+                  'Hoàn tất tiền cọc ${widget.contractCode}',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Số tiền cọc: ${CurrencyFormatter.format(widget.amount)} (hoàn lại 100% khi trả nút)',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: Color(0xFF475569),
+                  ),
+                ),
+                if (widget.txCode.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Mã giao dịch: ${widget.txCode}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+                if (widget.qrCode != null && widget.qrCode!.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: QrImageView(
+                        data: widget.qrCode!,
+                        size: 190,
+                        backgroundColor: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+                if (_statusHint != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    _statusHint!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: Color(0xFFD97706),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                if (widget.checkoutUrl != null &&
+                    widget.checkoutUrl!.isNotEmpty) ...[
+                  ElevatedButton.icon(
+                    onPressed: () async {
+                      final uri = Uri.tryParse(widget.checkoutUrl!);
+                      if (uri != null && await canLaunchUrl(uri)) {
+                        await launchUrl(
+                          uri,
+                          mode: LaunchMode.externalApplication,
+                        );
+                      } else if (mounted) {
+                        final messenger = ScaffoldMessenger.of(context);
+                        await Clipboard.setData(
+                          ClipboardData(text: widget.checkoutUrl!),
+                        );
+                        if (mounted) {
+                          messenger.showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Đã sao chép liên kết thanh toán PayOS.',
+                              ),
+                            ),
+                          );
+                        }
+                      }
+                    },
+                    icon: const Icon(LucideIcons.externalLink, size: 16),
+                    label: const Text('Mở cổng thanh toán PayOS'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2563EB),
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(double.infinity, 46),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      elevation: 0,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                OutlinedButton.icon(
+                  onPressed: _checking ? null : () => _checkNow(),
+                  icon: _checking
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(LucideIcons.refreshCw, size: 15),
+                  label: Text(
+                    _checking
+                        ? 'Đang kiểm tra thanh toán...'
+                        : 'Tôi đã thanh toán — Kiểm tra ngay',
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

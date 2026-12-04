@@ -11,6 +11,7 @@ import '../../../models/order_model.dart';
 import '../../../models/payos_payment_data.dart';
 import '../../../providers/order_provider.dart';
 import '../../../services/notification_service.dart';
+import '../../../services/order_updates.dart';
 import '../../../services/payments_api_service.dart';
 import '../../../services/api_client.dart';
 import '../../../services/socket_service.dart';
@@ -84,7 +85,7 @@ class _PayosQrPaymentSheetState extends State<PayosQrPaymentSheet>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _isPaused = state != AppLifecycleState.resumed;
+    _isPaused = state == AppLifecycleState.paused;
     if (!_isPaused && !_isSuccess && _paymentData != null) {
       _pollOnce();
     }
@@ -118,6 +119,18 @@ class _PayosQrPaymentSheetState extends State<PayosQrPaymentSheet>
     });
   }
 
+  bool _isPaidResponse(Map<String, dynamic> res) {
+    final data = res['data'] is Map ? res['data'] as Map : res;
+    final status = (data['status'] ?? res['status'] ?? '').toString().toUpperCase();
+    if (status == 'PAID') return true;
+    final amountPaid = num.tryParse((data['amountPaid'] ?? '').toString()) ?? 0;
+    final expected = _paymentData?.amount ?? 0;
+    return expected > 0 &&
+        amountPaid >= expected &&
+        status != 'CANCELLED' &&
+        status != 'EXPIRED';
+  }
+
   Future<void> _pollOnce() async {
     if (_paymentData == null || _isChecking || _isSuccess || !mounted) return;
     _isChecking = true;
@@ -125,10 +138,7 @@ class _PayosQrPaymentSheetState extends State<PayosQrPaymentSheet>
       final res = await _paymentsService.getPaymentRequestInfo(
         _paymentData!.orderCode.toString(),
       );
-      final status = (res['status'] ?? res['data']?['status'] ?? '')
-          .toString()
-          .toUpperCase();
-      if (status == 'PAID') {
+      if (_isPaidResponse(res)) {
         _pollingTimer?.cancel();
         markSuccess();
       }
@@ -183,7 +193,11 @@ class _PayosQrPaymentSheetState extends State<PayosQrPaymentSheet>
           _paymentData = data;
           _isLoading = false;
         });
-        _startAutoPolling();
+        if (data.status.toUpperCase() == 'PAID') {
+          markSuccess();
+        } else {
+          _startAutoPolling();
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -258,6 +272,7 @@ class _PayosQrPaymentSheetState extends State<PayosQrPaymentSheet>
       final orderProvider = Provider.of<OrderProvider>(context, listen: false);
       orderProvider.markOrderAsPaid(widget.order.id);
     } catch (_) {}
+    OrderUpdates.notify(widget.order.id);
 
     setState(() {
       _isSuccess = true;
@@ -281,10 +296,7 @@ class _PayosQrPaymentSheetState extends State<PayosQrPaymentSheet>
       final res = await _paymentsService.getPaymentRequestInfo(
         _paymentData!.orderCode.toString(),
       );
-      final status = (res['status'] ?? res['data']?['status'] ?? '')
-          .toString()
-          .toUpperCase();
-      if (status == 'PAID') {
+      if (_isPaidResponse(res)) {
         markSuccess();
         return;
       } else {
