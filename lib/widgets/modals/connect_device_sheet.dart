@@ -11,6 +11,7 @@ import '../../models/device_model.dart';
 import '../../providers/address_provider.dart';
 import '../../providers/device_provider.dart';
 import '../../providers/user_provider.dart';
+import '../../screens/address/address_form_sheet.dart';
 import '../../screens/customer_buttons_screen.dart';
 import '../../services/address_api_service.dart';
 import '../../services/api_client.dart';
@@ -287,6 +288,38 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
       return eligible;
     } catch (_) {
       return _hasEligibleDeposit ?? false;
+    }
+  }
+
+  Future<void> _openFullAddressPickerSheet() async {
+    if (_savingAddress || _busy) return;
+    final saved = await AddressFormSheet.show(context);
+    if (saved == null || !mounted) return;
+    setState(() => _savingAddress = true);
+    try {
+      if (saved.id.isNotEmpty && !saved.isDefault) {
+        await AddressApiService().setDefaultAddress(saved.id);
+      }
+      final addrs = await AddressApiService().getAddresses();
+      if (!mounted) return;
+      await context.read<AddressProvider?>()?.loadAddresses();
+      if (!mounted) return;
+      setState(() {
+        _addresses = addrs.isNotEmpty ? addrs : [saved];
+        _selectedAddressId = saved.id.isNotEmpty
+            ? saved.id
+            : (_addresses.isNotEmpty ? _addresses.first.id : null);
+        _showNewAddressForm = false;
+        _notice = 'Đã lưu địa chỉ giao hàng mặc định (kèm GPS) cho nút bấm.';
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e is ApiException ? e.message : 'Không thể đồng bộ địa chỉ vừa lưu.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _savingAddress = false);
     }
   }
 
@@ -1644,15 +1677,15 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                               TextButton(
                                 onPressed: _savingAddress
                                     ? null
-                                    : () => setState(() => _showNewAddressForm = !_showNewAddressForm),
+                                    : _openFullAddressPickerSheet,
                                 style: TextButton.styleFrom(
                                   padding: EdgeInsets.zero,
                                   minimumSize: const Size(0, 28),
                                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 ),
-                                child: Text(
-                                  _showNewAddressForm ? 'Chọn đã lưu' : '+ Thêm mới',
-                                  style: const TextStyle(
+                                child: const Text(
+                                  '+ Thêm (Search / GPS)',
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: _brandBlue,
@@ -1697,6 +1730,28 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                                   },
                           )
                         else ...[
+                          OutlinedButton.icon(
+                            onPressed: _savingAddress
+                                ? null
+                                : _openFullAddressPickerSheet,
+                            icon: const Icon(LucideIcons.mapPin, size: 15),
+                            label: const Text(
+                              'Tìm địa chỉ · Lấy GPS · Bản đồ',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: _brandBlue,
+                              side: const BorderSide(color: _brandBlue),
+                              backgroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
                           TextField(
                             controller: _addrName,
                             enabled: !_savingAddress,
