@@ -47,9 +47,6 @@ class ApiConfig {
   static const String devicesLookupCode = '/devices/lookup-code';
   static const String devicesConfigureByCode = '/devices/configure-by-code';
   static const String devicesFleetStats = '/devices/fleet/stats';
-  static const String devicesOtaReleases = '/devices/ota/releases';
-  static String deviceOtaReleaseRevoke(String id) =>
-      '/devices/ota/releases/$id';
   static String deviceDetail(String id) => '/devices/$id';
   static String deviceStoreInventory(String storeId) =>
       '/devices/stores/$storeId/inventory';

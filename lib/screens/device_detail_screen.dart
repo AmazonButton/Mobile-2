@@ -10,7 +10,6 @@ import '../services/devices_api_service.dart';
 import '../services/system_staff_api_service.dart';
 import '../widgets/devices/device_order_sheet.dart';
 import '../widgets/modals/connect_device_sheet.dart';
-import '../widgets/modals/ota_update_sheet.dart';
 import '../widgets/modals/product_selection_sheet.dart';
 import '../widgets/modals/rename_device_dialog.dart';
 import '../widgets/modals/wifi_provisioning_sheet.dart';
@@ -54,7 +53,6 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
   _DevicePage _page = _DevicePage.overview;
   bool _wifiChanged = false;
   bool _checkingLiveness = false;
-  Map<String, dynamic>? _otaRelease;
 
   @override
   void initState() {
@@ -64,18 +62,6 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
     _productPrice = widget.productPrice;
     _battery = widget.battery;
     _wifiSsid = widget.wifiSsid;
-    _loadOtaRelease();
-  }
-
-  Future<void> _loadOtaRelease() async {
-    final id = widget.deviceId;
-    if (id == null || id.trim().isEmpty) return;
-    try {
-      final list = await DevicesApiService().listOtaReleases(deviceId: id);
-      if (mounted && list.isNotEmpty) {
-        setState(() => _otaRelease = list.first);
-      }
-    } catch (_) {}
   }
 
   Future<void> _checkButtonActivity() async {
@@ -846,43 +832,6 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: switch (_page) {
                     _DevicePage.overview => [
-                      if (_otaRelease != null && widget.deviceId != null) ...[
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE0F2FE),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFFBAE6FD)),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(LucideIcons.upload, size: 18, color: Color(0xFF0E6BA8)),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  'Cần cập nhật nút bấm lên Firmware ${_otaRelease!['version']}',
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF0C4A6E),
-                                  ),
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: () => OtaUpdateSheet.show(
-                                  context,
-                                  deviceId: widget.deviceId!,
-                                  defaultBinUrl: '${_otaRelease!['binUrl'] ?? ''}',
-                                  targetVersion: '${_otaRelease!['version'] ?? ''}',
-                                  defaultIpAddress: device?.ipAddress,
-                                ),
-                                child: const Text('Cập nhật'),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                      ],
                       if (!isCustomer) ...[
                         Container(
                           padding: const EdgeInsets.symmetric(

@@ -184,48 +184,6 @@ class DevicesApiService {
     return response['data'] ?? response;
   }
 
-  /// Lấy danh sách thông báo cập nhật OTA đang hiệu lực
-  Future<List<Map<String, dynamic>>> listOtaReleases({String? deviceId}) async {
-    final res = await _client.get(
-      ApiConfig.devicesOtaReleases,
-      queryParams: deviceId != null && deviceId.trim().isNotEmpty
-          ? {'deviceId': deviceId.trim()}
-          : null,
-    );
-    final raw = res['data'];
-    if (raw is List) {
-      return raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-    }
-    return [];
-  }
-
-  /// Admin phát hành thông báo OTA mới
-  Future<Map<String, dynamic>> publishOtaRelease({
-    required String version,
-    required String binUrl,
-    String notes = '',
-    String targetScope = 'ALL',
-    String? targetDeviceId,
-  }) async {
-    final res = await _client.post(
-      ApiConfig.devicesOtaReleases,
-      body: {
-        'version': version.trim(),
-        'binUrl': binUrl.trim(),
-        'notes': notes.trim(),
-        'targetScope': targetScope,
-        if (targetScope == 'DEVICE' && targetDeviceId != null)
-          'targetDeviceId': targetDeviceId.trim().toUpperCase(),
-      },
-    );
-    return res['data'] ?? res;
-  }
-
-  /// Admin thu hồi thông báo OTA
-  Future<void> revokeOtaRelease(String id) async {
-    await _client.delete(ApiConfig.deviceOtaReleaseRevoke(id));
-  }
-
   /// Cấu hình và kích hoạt nút trực tiếp qua mã code / QR
   Future<Map<String, dynamic>> configureByCode(
     Map<String, dynamic> payload,
