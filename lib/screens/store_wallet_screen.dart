@@ -1532,6 +1532,8 @@ class _StoreBankAccountSheetState extends State<_StoreBankAccountSheet> {
               textCapitalization: TextCapitalization.characters,
               decoration: const InputDecoration(
                 labelText: 'Tên chủ tài khoản (không dấu)',
+                hintText: 'VD: NGUYEN VAN A',
+                hintStyle: TextStyle(color: Color(0xFF94A3B8)),
                 prefixIcon: Icon(LucideIcons.user, size: 18),
               ),
             ),
@@ -1627,8 +1629,8 @@ class _StoreBankManagerSheetState extends State<_StoreBankManagerSheet> {
         storesApi: widget.storesApi,
         existingBin: widget.existingBin,
         existingName: widget.existingName,
-        existingNumber: widget.existingNumber,
-        existingHolder: widget.existingHolder,
+        existingNumber: '',
+        existingHolder: '',
       ),
     );
     if (savedAccNum != null && savedAccNum.isNotEmpty) {
