@@ -5,7 +5,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../providers/user_provider.dart';
 import '../services/api_client.dart';
 import '../services/merchant_api_service.dart';
@@ -55,7 +54,7 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
   bool _loading = true;
   bool _syncingWithdrawal = false;
   bool _processingRefund = false;
-  bool _bankVerified = false;
+  List<Map<String, dynamic>> _bankAccounts = [];
   String? _error;
   String? _lastFullBankAccountNumber;
 
@@ -117,12 +116,6 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
       final nestedBank = wallet['bankAccount'];
       final bin = (nestedBank is Map ? nestedBank['bankBin'] : wallet['bankBin'])?.toString().trim() ?? '';
       final masked = (nestedBank is Map ? nestedBank['bankAccountNumber'] : wallet['bankAccountNumber'])?.toString().trim() ?? '';
-      final isVerified = bankAccounts.any((acc) {
-        final accSt = (acc['verificationStatus'] ?? '').toString().toUpperCase();
-        if (accSt != 'VERIFIED') return false;
-        final accBin = (acc['bankBin'] ?? '').toString().trim();
-        return bin.isEmpty || accBin == bin;
-      });
 
       String? restoredNumber = _lastFullBankAccountNumber;
       if ((restoredNumber == null || restoredNumber.isEmpty) && storeId.isNotEmpty && bin.isNotEmpty) {
@@ -142,7 +135,7 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
         _transactions = txList;
         _withdrawals = wdList;
         _refundObligations = oblList;
-        _bankVerified = isVerified;
+        _bankAccounts = bankAccounts;
         if (restoredNumber != null && restoredNumber.isNotEmpty) {
           _lastFullBankAccountNumber = restoredNumber;
         }
@@ -264,7 +257,7 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
     HapticFeedback.lightImpact();
     final storeId = context.read<UserProvider?>()?.storeId ?? '';
     final existingNumber = _lastFullBankAccountNumber ?? (_bankField('bankAccountNumber') ?? '');
-    final savedAccNum = await showModalBottomSheet<String>(
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -272,30 +265,27 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => _StoreBankAccountSheet(
+      builder: (_) => _StoreBankManagerSheet(
+        storeId: storeId,
+        initialAccounts: _bankAccounts,
         banks: _vnBanks,
         storesApi: _storesApi,
         existingBin: _bankField('bankBin') ?? '',
         existingName: _bankField('bankName') ?? '',
         existingNumber: existingNumber,
         existingHolder: _bankField('bankAccountHolder') ?? '',
+        onSavedFullNumber: (savedAccNum, bin) async {
+          _lastFullBankAccountNumber = savedAccNum;
+          if (storeId.isNotEmpty && bin.isNotEmpty) {
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setString('store_bank_acc_${storeId}_$bin', savedAccNum);
+          }
+        },
+        onChanged: () {
+          if (mounted) _load();
+        },
       ),
     );
-    if (savedAccNum != null && savedAccNum.isNotEmpty) {
-      _lastFullBankAccountNumber = savedAccNum;
-      _bankVerified = false;
-      if (storeId.isNotEmpty) {
-        await _load();
-        final bin = _bankField('bankBin') ?? '';
-        if (bin.isNotEmpty) {
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString('store_bank_acc_${storeId}_$bin', savedAccNum);
-        }
-      } else {
-        _load();
-      }
-      _snack('Đã lưu tài khoản ngân hàng nhận tiền!');
-    }
   }
 
   Future<void> _syncWithdrawal(String withdrawalId) async {
@@ -309,48 +299,6 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
       _snack(e is ApiException ? e.message : 'Đồng bộ trạng thái thất bại.', error: true);
     } finally {
       if (mounted) setState(() => _syncingWithdrawal = false);
-    }
-  }
-
-  Future<void> _verifyStoreBankAccount() async {
-    final storeId = context.read<UserProvider?>()?.storeId ?? '';
-    final bin = _bankField('bankBin') ?? '';
-    final name = _bankField('bankName') ?? '';
-    final rawNumber = _bankField('bankAccountNumber') ?? '';
-    final number =
-        (rawNumber.isEmpty || rawNumber.contains('*'))
-            ? (_lastFullBankAccountNumber ?? '')
-            : rawNumber;
-    final holder = _bankField('bankAccountHolder') ?? '';
-    if (storeId.isEmpty || bin.isEmpty || number.isEmpty || number.contains('*')) {
-      _snack('Vui lòng cập nhật đầy đủ số tài khoản ngân hàng trước khi xác minh.', error: true);
-      await _openBankAccountSheet();
-      return;
-    }
-    try {
-      final res = await MerchantApiService().createBankVerification(
-        storeId: storeId,
-        bankBin: bin,
-        bankName: name,
-        accountNumber: number,
-        accountHolder: holder,
-      );
-      if (!mounted) return;
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        backgroundColor: Colors.white,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        builder: (_) => _StoreBankVerificationSheet(initialSession: res),
-      );
-      if (mounted) {
-        await _load();
-      }
-    } catch (e) {
-      _snack(e is ApiException ? e.message : 'Không khởi tạo được xác minh tài khoản.', error: true);
     }
   }
 
@@ -810,9 +758,11 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: 2),
-                                const Text(
-                                  'Chạm để thiết lập hoặc cập nhật tài khoản nhận tiền',
-                                  style: TextStyle(
+                                Text(
+                                  _bankAccounts.isNotEmpty
+                                      ? '${_bankAccounts.length} tài khoản đã lưu · Chạm để quản lý, đổi mặc định hoặc xóa'
+                                      : 'Chạm để thêm hoặc quản lý tài khoản nhận tiền',
+                                  style: const TextStyle(
                                     fontSize: 12,
                                     color: Color(0xFF64748B),
                                   ),
@@ -832,49 +782,6 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
                 ),
 
                 const SizedBox(height: 10),
-                if (_bankVerified)
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFECFDF5),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFA7F3D0)),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            LucideIcons.badgeCheck,
-                            size: 16,
-                            color: Color(0xFF059669),
-                          ),
-                          SizedBox(width: 6),
-                          Text(
-                            'Đã xác minh chính chủ',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF065F46),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                else if (bankName != null && bankName.isNotEmpty)
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      onPressed: _verifyStoreBankAccount,
-                      icon: const Icon(LucideIcons.badgeCheck, size: 16),
-                      label: const Text('Xác minh chính chủ TK (2.000đ)'),
-                    ),
-                  ),
 
                 if (_withdrawals.isNotEmpty) ...[
                   const SizedBox(height: 12),
@@ -1641,142 +1548,179 @@ class _StoreBankAccountSheetState extends State<_StoreBankAccountSheet> {
   }
 }
 
-class _StoreBankVerificationSheet extends StatefulWidget {
-  final Map<String, dynamic> initialSession;
+class _StoreBankManagerSheet extends StatefulWidget {
+  final String storeId;
+  final List<Map<String, dynamic>> initialAccounts;
+  final List<Map<String, String>> banks;
+  final StoresApiService storesApi;
+  final String existingBin;
+  final String existingName;
+  final String existingNumber;
+  final String existingHolder;
+  final Future<void> Function(String savedAccNum, String bin) onSavedFullNumber;
+  final VoidCallback onChanged;
 
-  const _StoreBankVerificationSheet({required this.initialSession});
+  const _StoreBankManagerSheet({
+    required this.storeId,
+    required this.initialAccounts,
+    required this.banks,
+    required this.storesApi,
+    required this.existingBin,
+    required this.existingName,
+    required this.existingNumber,
+    required this.existingHolder,
+    required this.onSavedFullNumber,
+    required this.onChanged,
+  });
 
   @override
-  State<_StoreBankVerificationSheet> createState() =>
-      _StoreBankVerificationSheetState();
+  State<_StoreBankManagerSheet> createState() => _StoreBankManagerSheetState();
 }
 
-class _StoreBankVerificationSheetState extends State<_StoreBankVerificationSheet>
-    with WidgetsBindingObserver {
-  late Map<String, dynamic> _data;
-  Timer? _pollTimer;
-  int _pollCount = 0;
-  bool _checking = false;
+class _StoreBankManagerSheetState extends State<_StoreBankManagerSheet> {
+  late List<Map<String, dynamic>> _accounts;
+  bool _loading = false;
+  bool _busy = false;
   String? _error;
-
-  String get _verificationId =>
-      (_data['verificationId'] ?? _data['id'] ?? '').toString().trim();
-  String get _status => (_data['status'] ?? 'PENDING').toString().toUpperCase();
-  String get _refundStatus =>
-      (_data['refundStatus'] ?? 'NONE').toString().toUpperCase();
-  bool get _isDone =>
-      _status == 'VERIFIED' &&
-      (_refundStatus == 'REFUNDED' || _refundStatus == 'NONE');
+  String? _notice;
 
   @override
   void initState() {
     super.initState();
-    _data = Map<String, dynamic>.from(widget.initialSession);
-    WidgetsBinding.instance.addObserver(this);
-    _startPolling();
+    _accounts = List<Map<String, dynamic>>.from(widget.initialAccounts);
+    _reload();
   }
 
-  @override
-  void dispose() {
-    _pollTimer?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _checkStatus();
-    }
-  }
-
-  void _startPolling() {
-    _pollTimer?.cancel();
-    _pollCount = 0;
-    if (_verificationId.isEmpty) return;
-    _pollTimer = Timer.periodic(const Duration(seconds: 5), (timer) {
-      if (!mounted || ++_pollCount > 72 || _isDone) {
-        timer.cancel();
-        return;
-      }
-      _checkStatus();
-    });
-  }
-
-  Future<void> _checkStatus() async {
-    final id = _verificationId;
-    if (id.isEmpty || _checking) return;
+  Future<void> _reload() async {
+    if (widget.storeId.isEmpty) return;
     setState(() {
-      _checking = true;
+      _loading = true;
       _error = null;
     });
     try {
-      final latest = await MerchantApiService().getBankVerificationDetail(id);
+      final list = await MerchantApiService().listStoreBankAccounts(widget.storeId);
       if (!mounted) return;
       setState(() {
-        _data = {..._data, ...latest};
-        _checking = false;
+        _accounts = list;
+        _loading = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _checking = false;
-        _error = e is ApiException
-            ? e.message
-            : 'Chưa kiểm tra được trạng thái xác minh.';
+        _loading = false;
+        _error = e is ApiException ? e.message : 'Không tải được danh sách tài khoản.';
       });
     }
   }
 
-  String _statusLabel() {
-    switch (_status) {
-      case 'VERIFIED':
-        return 'Đã xác minh chính chủ';
-      case 'FAILED':
-      case 'REJECTED':
-        return 'Xác minh chưa hợp lệ';
-      case 'EXPIRED':
-        return 'Phiên xác minh đã hết hạn';
-      default:
-        return 'Đang chờ chuyển 2.000đ';
+  Future<void> _openAddOrUpdate() async {
+    final savedAccNum = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _StoreBankAccountSheet(
+        banks: widget.banks,
+        storesApi: widget.storesApi,
+        existingBin: widget.existingBin,
+        existingName: widget.existingName,
+        existingNumber: widget.existingNumber,
+        existingHolder: widget.existingHolder,
+      ),
+    );
+    if (savedAccNum != null && savedAccNum.isNotEmpty) {
+      await widget.onSavedFullNumber(savedAccNum, widget.existingBin);
+      await _reload();
+      widget.onChanged();
+      if (mounted) {
+        setState(() {
+          _notice = 'Đã lưu tài khoản ngân hàng nhận tiền!';
+          _error = null;
+        });
+      }
     }
   }
 
-  String _refundLabel() {
-    switch (_refundStatus) {
-      case 'REFUNDED':
-        return 'Đã tự động hoàn lại 2.000đ';
-      case 'PROCESSING_REFUND':
-      case 'PENDING_RECONCILIATION':
-        return 'Đang tự động hoàn 2.000đ qua PayOS...';
-      case 'PENDING_REFUND':
-      case 'PENDING_MANUAL_REFUND':
-        return 'Đang chờ xử lý hoàn 2.000đ';
-      case 'REFUND_FAILED':
-        return 'Hoàn 2.000đ chưa thành công';
-      default:
-        return _status == 'VERIFIED'
-            ? 'Đang kích hoạt hoàn lại 2.000đ...'
-            : 'Hệ thống sẽ tự động hoàn lại sau khi nhận 2.000đ';
+  Future<void> _setDefault(Map<String, dynamic> acc) async {
+    final id = (acc['id'] ?? acc['bankAccountId'] ?? '').toString().trim();
+    if (widget.storeId.isEmpty || id.isEmpty || _busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      await MerchantApiService().setDefaultStoreBankAccount(widget.storeId, id);
+      await _reload();
+      widget.onChanged();
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _notice = 'Đã đặt làm tài khoản nhận tiền mặc định.';
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = e is ApiException ? e.message : 'Không đặt được tài khoản mặc định.';
+      });
+    }
+  }
+
+  Future<void> _deleteAccount(Map<String, dynamic> acc) async {
+    final id = (acc['id'] ?? acc['bankAccountId'] ?? '').toString().trim();
+    if (widget.storeId.isEmpty || id.isEmpty || _busy) return;
+    final bankName = (acc['bankName'] ?? '').toString().trim();
+    final masked = (acc['accountNumberMasked'] ?? acc['bankAccountNumber'] ?? '').toString().trim();
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Xóa tài khoản ngân hàng?'),
+        content: Text('Bạn có chắc muốn xóa tài khoản $bankName · $masked không?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Hủy'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: const Color(0xFFDC2626)),
+            child: const Text('Xóa'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      await MerchantApiService().deleteStoreBankAccount(widget.storeId, id);
+      await _reload();
+      widget.onChanged();
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _notice = 'Đã xóa tài khoản ngân hàng.';
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = e is ApiException ? e.message : 'Không thể xóa tài khoản ngân hàng.';
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final qrUrl = (_data['qrCodeUrl'] ?? '').toString().trim();
-    final checkoutUrl =
-        (_data['checkoutUrl'] ?? _data['paymentUrl'] ?? '').toString().trim();
-    final bankName = (_data['recipientBankName'] ?? '').toString().trim();
-    final accNum = (_data['recipientAccountNumber'] ?? '').toString().trim();
-    final holder = (_data['recipientAccountHolder'] ?? '').toString().trim();
-    final content =
-        (_data['transferDescription'] ?? _data['referenceCode'] ?? '')
-            .toString()
-            .trim();
-    final failReason = (_data['failureReason'] ?? '').toString().trim();
-    final isVerified = _status == 'VERIFIED';
-    final isRefunded = _refundStatus == 'REFUNDED';
-
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
@@ -1790,205 +1734,201 @@ class _StoreBankVerificationSheetState extends State<_StoreBankVerificationSheet
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Xác minh chính chủ (2.000 ₫)',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF0F172A),
-                ),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Tài khoản ngân hàng',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: (_loading || _busy) ? null : _reload,
+                    icon: const Icon(LucideIcons.refreshCw, size: 18),
+                    tooltip: 'Tải lại',
+                  ),
+                ],
               ),
-              const SizedBox(height: 6),
               const Text(
-                'Bắt buộc chuyển đúng 2.000đ từ tài khoản cần xác minh. Hệ thống sẽ tự động kiểm tra và hoàn lại 2.000đ ngay sau khi đối soát.',
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.35,
-                  color: Color(0xFF475569),
-                ),
+                'Tài khoản mặc định được dùng để nhận tiền rút từ ví cửa hàng.',
+                style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
               ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: isVerified
-                      ? const Color(0xFFECFDF5)
-                      : const Color(0xFFF0F9FF),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: isVerified
-                        ? const Color(0xFFA7F3D0)
-                        : const Color(0xFFBAE6FD),
+              const SizedBox(height: 12),
+              if (_notice != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFA7F3D0)),
+                  ),
+                  child: Text(
+                    _notice!,
+                    style: const TextStyle(fontSize: 12.5, color: Color(0xFF065F46), fontWeight: FontWeight.w600),
                   ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          isVerified
-                              ? LucideIcons.checkCircle2
-                              : LucideIcons.clock,
-                          size: 17,
-                          color: isVerified
-                              ? const Color(0xFF059669)
-                              : const Color(0xFF0E6BA8),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _statusLabel(),
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                              color: isVerified
-                                  ? const Color(0xFF065F46)
-                                  : const Color(0xFF0C4A6E),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _refundLabel(),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: isRefunded
-                            ? const Color(0xFF059669)
-                            : const Color(0xFF0369A1),
-                      ),
-                    ),
-                    if (failReason.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        failReason,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFFDC2626),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (_checking) ...[
-                const SizedBox(height: 8),
-                const LinearProgressIndicator(minHeight: 2.5),
+                const SizedBox(height: 10),
               ],
               if (_error != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  _error!,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFFDC2626),
-                  ),
-                ),
-              ],
-              if (!isVerified && qrUrl.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                Center(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: Image.network(
-                      qrUrl,
-                      width: 220,
-                      height: 220,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const SizedBox(
-                        height: 80,
-                        child: Center(
-                          child: Text(
-                            'Chưa tải được ảnh VietQR, vui lòng mở link PayOS bên dưới.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-              if (bankName.isNotEmpty || accNum.isNotEmpty || content.isNotEmpty) ...[
-                const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF2F2),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFFECACA)),
+                  ),
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(fontSize: 12.5, color: Color(0xFFDC2626), fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+              if (_loading && _accounts.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (_accounts.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (bankName.isNotEmpty)
-                        Text('Ngân hàng nhận: $bankName',
-                            style: const TextStyle(fontSize: 12.5)),
-                      if (accNum.isNotEmpty)
-                        Text('Số tài khoản: $accNum${holder.isNotEmpty ? ' · $holder' : ''}',
-                            style: const TextStyle(fontSize: 12.5)),
-                      if (content.isNotEmpty)
-                        Row(
+                  child: const Text(
+                    'Chưa có tài khoản ngân hàng. Bấm nút bên dưới để thêm tài khoản nhận tiền.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                  ),
+                )
+              else ...[
+                Text(
+                  'Tài khoản đã lưu (${_accounts.length})',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                for (final acc in _accounts) ...[
+                  Builder(
+                    builder: (_) {
+                      final isDefault = acc['isDefault'] == true;
+                      final bankName = (acc['bankName'] ?? '').toString().trim();
+                      final masked = (acc['accountNumberMasked'] ?? acc['bankAccountNumber'] ?? '').toString().trim();
+                      final holder = (acc['accountName'] ?? acc['bankAccountHolder'] ?? '').toString().trim();
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: isDefault ? const Color(0xFFF0F9FF) : Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isDefault ? const Color(0xFF7DD3FC) : const Color(0xFFE2E8F0),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: Text(
-                                'Nội dung CK: $content',
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    bankName,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF0F172A),
+                                    ),
+                                  ),
                                 ),
+                                if (isDefault)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFE0F2FE),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: const Text(
+                                      'Mặc định',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF0E6BA8),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              masked,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF334155),
                               ),
                             ),
-                            TextButton(
-                              onPressed: () {
-                                Clipboard.setData(ClipboardData(text: content));
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Đã sao chép nội dung chuyển khoản!'),
+                            if (holder.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                holder,
+                                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                              ),
+                            ],
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                if (!isDefault) ...[
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: _busy ? null : () => _setDefault(acc),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: const Color(0xFF0E6BA8),
+                                        side: const BorderSide(color: Color(0xFFBAE6FD)),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                      ),
+                                      child: const Text('Đặt mặc định', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                                    ),
                                   ),
-                                );
-                              },
-                              child: const Text('Chép'),
+                                  const SizedBox(width: 8),
+                                ],
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: _busy ? null : () => _deleteAccount(acc),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: const Color(0xFFDC2626),
+                                      side: const BorderSide(color: Color(0xFFFECACA)),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                    ),
+                                    child: const Text('Xóa tài khoản', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 14),
-              if (!isVerified && checkoutUrl.isNotEmpty) ...[
-                AButton(
-                  label: 'Mở trang thanh toán PayOS (2.000đ)',
-                  onPressed: () async {
-                    final uri = Uri.tryParse(checkoutUrl);
-                    if (uri != null && await canLaunchUrl(uri)) {
-                      await launchUrl(uri, mode: LaunchMode.externalApplication);
-                    }
-                  },
-                ),
-                const SizedBox(height: 10),
-              ],
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _checking ? null : _checkStatus,
-                      icon: const Icon(LucideIcons.refreshCw, size: 15),
-                      label: const Text('Kiểm tra ngay'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Đóng'),
-                    ),
+                      );
+                    },
                   ),
                 ],
+              ],
+              const SizedBox(height: 8),
+              AButton(
+                label: 'Thêm / cập nhật tài khoản',
+                busy: _busy,
+                onPressed: _busy ? null : _openAddOrUpdate,
               ),
             ],
           ),

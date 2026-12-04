@@ -164,6 +164,10 @@ class ApiConfig {
   static const String storeWalletBankAccount = '/store/wallet/bank-account';
   static String storeBankAccounts(String storeId) =>
       '/stores/$storeId/bank-accounts';
+  static String storeBankAccountDefault(String storeId, String id) =>
+      '/stores/$storeId/bank-accounts/$id/default';
+  static String storeBankAccountDetail(String storeId, String id) =>
+      '/stores/$storeId/bank-accounts/$id';
   static const String storeBankAccountVerification =
       '/stores/bank-accounts/verification';
   static String storeBankAccountVerifications(String storeId) =>

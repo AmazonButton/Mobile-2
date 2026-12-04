@@ -206,6 +206,26 @@ class MerchantApiService {
     return _extractList(res);
   }
 
+  Future<Map<String, dynamic>> setDefaultStoreBankAccount(
+    String storeId,
+    String accountId,
+  ) async {
+    final res = await _client.patch(
+      ApiConfig.storeBankAccountDefault(storeId, accountId),
+    );
+    return _extractMap(res);
+  }
+
+  Future<Map<String, dynamic>> deleteStoreBankAccount(
+    String storeId,
+    String accountId,
+  ) async {
+    final res = await _client.delete(
+      ApiConfig.storeBankAccountDetail(storeId, accountId),
+    );
+    return _extractMap(res);
+  }
+
   Future<Map<String, dynamic>> lookupBankAccount({
     required String bankBin,
     required String accountNumber,
