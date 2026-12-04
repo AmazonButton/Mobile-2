@@ -2,24 +2,34 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/address_prediction.dart';
 import '../models/address_model.dart';
+import 'api_client.dart';
 
 class AddressService {
   static final http.Client _http = http.Client();
 
   static Future<List<AddressPrediction>> autocomplete(String query) async {
     const key = String.fromEnvironment('GOONG_API_KEY');
-    if (key.isEmpty) throw StateError('Chưa cấu hình Goong');
     if (query.trim().length < 2) return [];
-    final response = await _http
-        .get(
-          Uri.https('rsapi.goong.io', '/Place/AutoComplete', {
-            'input': query.trim(),
-            'api_key': key,
-          }),
-        )
-        .timeout(const Duration(seconds: 10));
-    if (response.statusCode != 200) throw StateError('Không thể tải gợi ý');
-    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    Map<String, dynamic> data;
+    if (key.isEmpty) {
+      final res = await ApiClient().get(
+        '/maps/autocomplete?input=${Uri.encodeQueryComponent(query.trim())}',
+      );
+      data = Map<String, dynamic>.from(res['data'] ?? res);
+    } else {
+      final response = await _http
+          .get(
+            Uri.https('rsapi.goong.io', '/Place/AutoComplete', {
+              'input': query.trim(),
+              'api_key': key,
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) throw StateError('Không thể tải gợi ý');
+      data = Map<String, dynamic>.from(
+        jsonDecode(utf8.decode(response.bodyBytes)),
+      );
+    }
     if (data['status'] != 'OK' && data['status'] != 'ZERO_RESULTS') {
       throw StateError('Không thể tải gợi ý');
     }
@@ -44,25 +54,37 @@ class AddressService {
     AddressPrediction prediction,
   ) async {
     const key = String.fromEnvironment('GOONG_API_KEY');
-    if (key.isNotEmpty && prediction.placeId.isNotEmpty) {
-      final response = await _http
-          .get(
-            Uri.https('rsapi.goong.io', '/Place/Detail', {
-              'place_id': prediction.placeId,
-              'api_key': key,
-            }),
-          )
-          .timeout(const Duration(seconds: 10));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(utf8.decode(response.bodyBytes));
-        if (data['status'] == 'OK' && data['result'] is Map) {
-          return addressFromPlace({
-            ...Map<String, dynamic>.from(data['result']),
-            'formatted_address': prediction.fullAddress,
-            if (prediction.compound != null && data['result']?['compound'] == null)
-              'compound': prediction.compound,
-          });
+    if (prediction.placeId.isNotEmpty) {
+      Map<String, dynamic>? data;
+      if (key.isEmpty) {
+        try {
+          final res = await ApiClient().get(
+            '/maps/place-detail?placeId=${Uri.encodeQueryComponent(prediction.placeId)}',
+          );
+          data = Map<String, dynamic>.from(res['data'] ?? res);
+        } catch (_) {}
+      } else {
+        final response = await _http
+            .get(
+              Uri.https('rsapi.goong.io', '/Place/Detail', {
+                'place_id': prediction.placeId,
+                'api_key': key,
+              }),
+            )
+            .timeout(const Duration(seconds: 10));
+        if (response.statusCode == 200) {
+          data = Map<String, dynamic>.from(
+            jsonDecode(utf8.decode(response.bodyBytes)),
+          );
         }
+      }
+      if (data != null && data['status'] == 'OK' && data['result'] is Map) {
+        return addressFromPlace({
+          ...Map<String, dynamic>.from(data['result']),
+          'formatted_address': prediction.fullAddress,
+          if (prediction.compound != null && data['result']?['compound'] == null)
+            'compound': prediction.compound,
+        });
       }
     }
     if (prediction.compound != null) {
@@ -72,6 +94,18 @@ class AddressService {
       });
     }
     throw StateError('Không thể tải chi tiết địa chỉ');
+  }
+
+  static Future<String?> reverseGeocode(double lat, double lng) async {
+    try {
+      final res = await ApiClient().get('/maps/reverse?lat=$lat&lng=$lng');
+      final data = Map<String, dynamic>.from(res['data'] ?? res);
+      final results = data['results'];
+      if (results is List && results.isNotEmpty && results.first is Map) {
+        return results.first['formatted_address']?.toString().trim();
+      }
+    } catch (_) {}
+    return null;
   }
 
   static AddressModel addressFromPlace(Map<String, dynamic> place) {

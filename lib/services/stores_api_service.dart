@@ -32,12 +32,18 @@ class StoresApiService {
     String? name,
     String? phone,
     String? address,
+    double? latitude,
+    double? longitude,
   }) async {
     final body = <String, dynamic>{};
     if (name != null && name.trim().isNotEmpty) body['name'] = name.trim();
     if (phone != null && phone.trim().isNotEmpty) body['phone'] = phone.trim();
     if (address != null && address.trim().isNotEmpty) {
       body['address'] = address.trim();
+    }
+    if (latitude != null && longitude != null) {
+      body['latitude'] = latitude;
+      body['longitude'] = longitude;
     }
     final response = await _client.patch(ApiConfig.storeMe, body: body);
     return Map<String, dynamic>.from(response['data'] ?? response);

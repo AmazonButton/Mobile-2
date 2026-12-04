@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:http/http.dart' as http;
+import 'api_client.dart';
 
 class GoongService {
   static const _key = String.fromEnvironment('GOONG_API_KEY');
@@ -8,19 +9,30 @@ class GoongService {
   static final http.Client _http = http.Client();
 
   Future<(double, double)?> geocode(String address) async {
-    if (_key.isEmpty || address.trim().isEmpty) return null;
-    if (_cache.containsKey(address)) return _cache[address];
+    final clean = address.trim();
+    if (clean.isEmpty) return null;
+    if (_cache.containsKey(clean)) return _cache[clean];
     try {
-      final response = await _http
-          .get(
-            Uri.https('rsapi.goong.io', '/Geocode', {
-              'address': address,
-              'api_key': _key,
-            }),
-          )
-          .timeout(const Duration(seconds: 12));
-      if (response.statusCode != 200) return null;
-      final data = jsonDecode(response.body);
+      Map<String, dynamic>? data;
+      if (_key.isNotEmpty) {
+        final response = await _http
+            .get(
+              Uri.https('rsapi.goong.io', '/Geocode', {
+                'address': clean,
+                'api_key': _key,
+              }),
+            )
+            .timeout(const Duration(seconds: 12));
+        if (response.statusCode == 200) {
+          data = Map<String, dynamic>.from(jsonDecode(response.body));
+        }
+      }
+      if (data == null || data['status'] != 'OK' || (data['results'] as List?)?.isEmpty != false) {
+        final res = await ApiClient().get(
+          '/maps/geocode?address=${Uri.encodeQueryComponent(clean)}',
+        );
+        data = Map<String, dynamic>.from(res['data'] ?? res);
+      }
       if (data['status'] != 'OK' || (data['results'] as List).isEmpty) {
         return null;
       }
@@ -29,7 +41,7 @@ class GoongService {
         (location['lat'] as num).toDouble(),
         (location['lng'] as num).toDouble(),
       );
-      _cache[address] = point;
+      _cache[clean] = point;
       return point;
     } catch (_) {
       return null;

@@ -12,7 +12,9 @@ import '../providers/device_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/order_provider.dart';
 import '../providers/user_provider.dart';
+import '../services/address_service.dart';
 import '../services/api_client.dart';
+import '../services/location_guard_service.dart';
 import '../services/socket_service.dart';
 import '../services/stores_api_service.dart';
 import '../services/system_staff_api_service.dart';
@@ -184,9 +186,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final phoneCtrl = TextEditingController(
       text: (store['phone'] ?? '').toString(),
     );
-    final addrCtrl = TextEditingController(
-      text: (store['address'] ?? userProv?.storeAddress ?? '').toString(),
-    );
+    final initialAddress =
+        (store['address'] ?? userProv?.storeAddress ?? '').toString();
+    final addrCtrl = TextEditingController(text: initialAddress);
+    double? storeLat = double.tryParse(store['latitude']?.toString() ?? '');
+    double? storeLng = double.tryParse(store['longitude']?.toString() ?? '');
+    bool gpsBusy = false;
+    bool gpsPicked = false;
     bool saving = false;
     String? sheetError;
 
@@ -267,10 +273,82 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   TextField(
                     controller: addrCtrl,
                     maxLines: 2,
+                    onChanged: (_) {
+                      if (!gpsPicked) {
+                        storeLat = null;
+                        storeLng = null;
+                      }
+                    },
                     decoration: const InputDecoration(
                       labelText: 'Địa chỉ cửa hàng',
                       prefixIcon: Icon(LucideIcons.mapPin, size: 18),
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          storeLat != null && storeLng != null
+                              ? 'GPS: ${storeLat!.toStringAsFixed(5)}, ${storeLng!.toStringAsFixed(5)}'
+                              : 'Tọa độ sẽ tự định vị theo địa chỉ khi lưu',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: storeLat != null && storeLng != null
+                                ? const Color(0xFF047857)
+                                : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: (gpsBusy || saving)
+                            ? null
+                            : () async {
+                                setSheet(() {
+                                  gpsBusy = true;
+                                  sheetError = null;
+                                });
+                                try {
+                                  final pos = await LocationGuardService
+                                      .getVerifiedLocation();
+                                  final rev = await AddressService.reverseGeocode(
+                                    pos.latitude,
+                                    pos.longitude,
+                                  );
+                                  if (!ctx.mounted) return;
+                                  setSheet(() {
+                                    storeLat = pos.latitude;
+                                    storeLng = pos.longitude;
+                                    gpsPicked = true;
+                                    if (rev != null && rev.isNotEmpty) {
+                                      addrCtrl.text = rev;
+                                    }
+                                    gpsBusy = false;
+                                  });
+                                } catch (e) {
+                                  if (!ctx.mounted) return;
+                                  setSheet(() {
+                                    gpsBusy = false;
+                                    sheetError = e is ApiException
+                                        ? e.message
+                                        : 'Không lấy được GPS hiện tại.';
+                                  });
+                                }
+                              },
+                        icon: gpsBusy
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(LucideIcons.crosshair, size: 15),
+                        label: const Text(
+                          'Lấy GPS',
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 18),
                   AButton(
@@ -314,6 +392,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                 name: name,
                                 phone: cleanPhone,
                                 address: address,
+                                latitude: gpsPicked || address == initialAddress
+                                    ? storeLat
+                                    : null,
+                                longitude: gpsPicked || address == initialAddress
+                                    ? storeLng
+                                    : null,
                               );
                               userProv?.updateStoreInfo(
                                 name: res['name']?.toString() ?? name,
