@@ -137,7 +137,9 @@ class NotificationProvider extends ChangeNotifier {
         final label = (data['buttonName'] ?? data['customName'] ?? deviceId).toString().trim();
         final title = errorCode == 'DELIVERY_ADDRESS_REQUIRED'
             ? 'Thiếu địa chỉ giao hàng${label.isNotEmpty ? ': $label' : ''}'
-            : 'Đặt hàng qua nút thất bại${label.isNotEmpty ? ': $label' : ''}';
+            : errorCode == 'ADDRESS_OUTSIDE_DELIVERY_AREA'
+                ? 'Ngoài phạm vi giao hàng 5 km${label.isNotEmpty ? ': $label' : ''}'
+                : 'Đặt hàng qua nút thất bại${label.isNotEmpty ? ': $label' : ''}';
         final msg = (data['message'] ?? '').toString().trim().isNotEmpty
             ? data['message'].toString().trim()
             : 'Khách hàng chưa thiết lập địa chỉ giao hàng mặc định cho nút bấm.';

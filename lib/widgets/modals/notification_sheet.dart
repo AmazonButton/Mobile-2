@@ -415,7 +415,8 @@ class NotificationSheet extends StatelessWidget {
       iconData = LucideIcons.batteryWarning;
       iconBg = const Color(0xFFFEF3C7);
       iconColor = const Color(0xFFD97706);
-    } else if (item.type == 'DEVICE_FAULT_ALERT') {
+    } else if (item.type == 'DEVICE_FAULT_ALERT' ||
+        item.type == 'ORDER_CREATION_FAILED') {
       iconData = LucideIcons.triangleAlert;
       iconBg = const Color(0xFFFEE2E2);
       iconColor = const Color(0xFFDC2626);
