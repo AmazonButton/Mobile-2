@@ -1113,24 +1113,26 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          spacing: 8,
-                          runSpacing: 4,
-                          children: [
-                            Text(
-                              'Cước thuê ($months tháng)',
-                              style: const TextStyle(color: Color(0xFF475569)),
-                            ),
-                            Text(
-                              CurrencyFormatter.format(totalRent),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
+                        if (totalRent > 0) ...[
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              Text(
+                                'Cước thuê ($months tháng)',
+                                style: const TextStyle(color: Color(0xFF475569)),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
+                              Text(
+                                CurrencyFormatter.format(totalRent),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                        ],
                         Wrap(
                           alignment: WrapAlignment.spaceBetween,
                           spacing: 8,
@@ -1705,7 +1707,11 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                       children: [
                                         Flexible(
                                           child: Text(
-                                            CurrencyFormatter.format(price),
+                                            CurrencyFormatter.format(
+                                              deposit > 0
+                                                  ? deposit
+                                                  : 200000 * count,
+                                            ),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: const TextStyle(
@@ -1716,9 +1722,9 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                           ),
                                         ),
                                         const SizedBox(width: 4),
-                                        const Text(
-                                          '/ tháng',
-                                          style: TextStyle(
+                                        Text(
+                                          'cọc ($count nút)',
+                                          style: const TextStyle(
                                             fontSize: 12.5,
                                             fontWeight: FontWeight.w600,
                                             color: Color(0xFF64748B),
@@ -1734,12 +1740,14 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                       mainAxisAlignment:
                                           MainAxisAlignment.spaceBetween,
                                       children: [
-                                        const Flexible(
+                                        Flexible(
                                           child: Text(
-                                            'Tiền cọc thiết bị:',
+                                            price > 0
+                                                ? 'Cước thuê tháng:'
+                                                : 'Hoàn cọc 100% khi trả nút',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
+                                            style: const TextStyle(
                                               fontSize: 12,
                                               color: Color(0xFF64748B),
                                             ),
@@ -1747,15 +1755,13 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                         ),
                                         const SizedBox(width: 8),
                                         Text(
-                                          deposit > 0
-                                              ? CurrencyFormatter.format(
-                                                  deposit,
-                                                )
-                                              : 'Miễn cọc',
+                                          price > 0
+                                              ? '${CurrencyFormatter.format(price)}/tháng'
+                                              : '200.000đ / nút',
                                           style: const TextStyle(
-                                            fontSize: 13.5,
+                                            fontSize: 13,
                                             fontWeight: FontWeight.w700,
-                                            color: Color(0xFF0F172A),
+                                            color: Color(0xFF059669),
                                           ),
                                         ),
                                       ],
