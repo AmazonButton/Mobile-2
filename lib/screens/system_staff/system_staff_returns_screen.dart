@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../services/api_client.dart';
 import '../../services/system_staff_api_service.dart';
+import '../../utils/formatters.dart';
 import '../../widgets/sample_a.dart';
 
 /// Màn hình Thu hồi nút thuê cho SYSTEM_STAFF:
@@ -86,130 +87,168 @@ class _SystemStaffReturnsScreenState extends State<SystemStaffReturnsScreen> {
     );
     String condition = 'GOOD';
     int deductionPercent = 0;
-    bool autoPayout = true;
+    final rawDeposit =
+        row['depositAmount'] ??
+        row['buttonDepositAmount'] ??
+        (row['rental'] is Map ? row['rental']['depositAmount'] : null);
+    final depositAmt = rawDeposit is num
+        ? rawDeposit.toDouble()
+        : (double.tryParse('${rawDeposit ?? ''}') ?? 0);
     bool? ok;
     String noteText = '';
     try {
       ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => StatefulBuilder(
-          builder: (ctx, setDialog) => AlertDialog(
-            title: Text(
-              'Kiểm định & thu hồi ${row['deviceId'] ?? row['returnCode']}',
-              style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Phiếu: ${row['returnCode']} • HĐ: ${row['rentalCode'] ?? '#${row['rentalId']}'}',
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Cửa hàng thu hồi: ${row['store']?['name'] ?? row['storeName'] ?? 'Kho hệ thống'}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF0E6BA8),
+          builder: (ctx, setDialog) {
+            final deductPercent = deductionPercent.clamp(0, 100);
+            final refundPercent = 100 - deductPercent;
+            final deductAmt = (depositAmt * deductPercent / 100).round();
+            final refundAmt = (depositAmt - deductAmt).round().clamp(0, depositAmt.round());
+            return AlertDialog(
+              title: Text(
+                'Kiểm định & thu hồi ${row['deviceId'] ?? row['returnCode']}',
+                style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Phiếu: ${row['returnCode']} • HĐ: ${row['rentalCode'] ?? '#${row['rentalId']}'}',
+                      style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: condition,
-                    decoration: const InputDecoration(
-                      labelText: 'Tình trạng thiết bị',
-                      border: OutlineInputBorder(),
-                      isDense: true,
+                    const SizedBox(height: 4),
+                    Text(
+                      'Cửa hàng thu hồi: ${row['store']?['name'] ?? row['storeName'] ?? 'Kho hệ thống'}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF0E6BA8),
+                      ),
                     ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'GOOD',
-                        child: Text('Nguyên vẹn (GOOD) · Khấu trừ 0%'),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: condition,
+                      decoration: const InputDecoration(
+                        labelText: 'Tình trạng thiết bị',
+                        border: OutlineInputBorder(),
+                        isDense: true,
                       ),
-                      DropdownMenuItem(
-                        value: 'MINOR_DAMAGE',
-                        child: Text('Hư hỏng nhẹ (MINOR_DAMAGE) · Khấu trừ 30%'),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'GOOD',
+                          child: Text('Nguyên vẹn (GOOD) · Khấu trừ 0%'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'MINOR_DAMAGE',
+                          child: Text('Hư hỏng nhẹ (MINOR_DAMAGE) · Khấu trừ 30%'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'SEVERE_DAMAGE',
+                          child: Text('Hư hỏng nặng (SEVERE_DAMAGE) · 70%–100%'),
+                        ),
+                      ],
+                      onChanged: (v) {
+                        if (v == null) return;
+                        setDialog(() {
+                          condition = v;
+                          if (v == 'GOOD') {
+                            deductionPercent = 0;
+                          } else if (v == 'MINOR_DAMAGE') {
+                            deductionPercent = 30;
+                          } else {
+                            deductionPercent = 100;
+                          }
+                        });
+                      },
+                    ),
+                    if (condition == 'SEVERE_DAMAGE') ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        'Mức khấu trừ cọc: $deductionPercent%',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0F172A),
+                        ),
                       ),
-                      DropdownMenuItem(
-                        value: 'SEVERE_DAMAGE',
-                        child: Text('Hư hỏng nặng (SEVERE_DAMAGE) · 70%–100%'),
+                      Slider(
+                        value: deductionPercent.toDouble().clamp(70, 100),
+                        min: 70,
+                        max: 100,
+                        divisions: 6,
+                        label: '$deductionPercent%',
+                        onChanged: (val) =>
+                            setDialog(() => deductionPercent = val.round()),
                       ),
                     ],
-                    onChanged: (v) {
-                      if (v == null) return;
-                      setDialog(() {
-                        condition = v;
-                        if (v == 'GOOD') {
-                          deductionPercent = 0;
-                        } else if (v == 'MINOR_DAMAGE') {
-                          deductionPercent = 30;
-                        } else {
-                          deductionPercent = 100;
-                        }
-                      });
-                    },
-                  ),
-                  if (condition == 'SEVERE_DAMAGE') ...[
                     const SizedBox(height: 10),
-                    Text(
-                      'Mức khấu trừ cọc: $deductionPercent%',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0F172A),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFECFDF5),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFA7F3D0)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            depositAmt > 0
+                                ? 'Khấu trừ $deductPercent% (-${CurrencyFormatter.format(deductAmt)})'
+                                : 'Khấu trừ $deductPercent%',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFFB45309),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            depositAmt > 0
+                                ? 'Hoàn khách trực tiếp $refundPercent%: ${CurrencyFormatter.format(refundAmt)}'
+                                : 'Hoàn khách trực tiếp $refundPercent%',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF047857),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Hoàn tiền mặt trực tiếp cho khách khi thu hồi nút. Hệ thống chốt thẳng trạng thái Đã hoàn cọc (REFUNDED).',
+                            style: TextStyle(fontSize: 11, color: Color(0xFF065F46)),
+                          ),
+                        ],
                       ),
                     ),
-                    Slider(
-                      value: deductionPercent.toDouble().clamp(70, 100),
-                      min: 70,
-                      max: 100,
-                      divisions: 6,
-                      label: '$deductionPercent%',
-                      onChanged: (val) =>
-                          setDialog(() => deductionPercent = val.round()),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: noteCtrl,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: 'Ghi chú kiểm định thiết bị',
+                        border: OutlineInputBorder(),
+                      ),
                     ),
                   ],
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: noteCtrl,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Ghi chú kiểm định thiết bị',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    title: const Text(
-                      'Tự động hoàn cọc (PayOS Payout)',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: const Text(
-                      'Đẩy thẳng sang PENDING_PAYOUT (hoặc REFUNDED nếu khấu trừ 100%).',
-                      style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                    ),
-                    value: autoPayout,
-                    onChanged: (v) => setDialog(() => autoPayout = v),
-                  ),
-                ],
+                ),
               ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Hủy'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Xác nhận thu hồi'),
-              ),
-            ],
-          ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Hủy'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Xác nhận thu hồi & hoàn tiền mặt'),
+                ),
+              ],
+            );
+          },
         ),
       );
       noteText = noteCtrl.text.trim();
@@ -223,9 +262,9 @@ class _SystemStaffReturnsScreenState extends State<SystemStaffReturnsScreen> {
         condition: condition,
         deductionPercent: deductionPercent,
         inspectionNote: noteText,
-        autoPayout: autoPayout,
+        autoPayout: false,
       );
-      _snack(res['message']?.toString() ?? 'Đã thu hồi nút & xử lý hoàn cọc!');
+      _snack(res['message']?.toString() ?? 'Đã thu hồi nút & hoàn tiền mặt trực tiếp!');
       _load();
     } catch (e) {
       _snack(e is ApiException ? e.message : 'Xác nhận thất bại.', error: true);
@@ -359,10 +398,68 @@ class _SystemStaffReturnsScreenState extends State<SystemStaffReturnsScreen> {
                             style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
                           ),
                           if (refund is Map) ...[
-                            const SizedBox(height: 3),
-                            Text(
-                              'Hoàn cọc: ${refund['refundAmount']}₫ (${refund['status']})',
-                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF0E6BA8)),
+                            const SizedBox(height: 4),
+                            Builder(
+                              builder: (context) {
+                                final refundStatus =
+                                    (refund['status'] ?? '').toString().toUpperCase();
+                                final refundAmt = num.tryParse(
+                                      '${refund['refundAmount'] ?? refund['amount'] ?? 0}',
+                                    ) ??
+                                    0;
+                                final deductAmt = num.tryParse(
+                                      '${refund['deductionAmount'] ?? 0}',
+                                    ) ??
+                                    0;
+                                final gross = refundAmt + deductAmt;
+                                final deductPct = num.tryParse(
+                                      '${refund['deductionPercent'] ?? ''}',
+                                    )?.round() ??
+                                    (gross > 0
+                                        ? (deductAmt * 100 / gross).round()
+                                        : 0);
+                                final refundPct = num.tryParse(
+                                      '${refund['refundPercent'] ?? ''}',
+                                    )?.round() ??
+                                    (100 - deductPct);
+                                final statusText = refundStatus == 'REFUNDED'
+                                    ? 'Đã hoàn cọc'
+                                    : refundStatus;
+                                final condText = switch ((refund['damageCondition'] ??
+                                        r['damageCondition'] ??
+                                        '')
+                                    .toString()
+                                    .toUpperCase()) {
+                                  'GOOD' => 'Nguyên vẹn',
+                                  'MINOR_DAMAGE' => 'Hư hỏng nhẹ',
+                                  'SEVERE_DAMAGE' => 'Hư hỏng nặng',
+                                  'LOST' || 'MISSING_PARTS' => 'Mất linh kiện',
+                                  _ => null,
+                                };
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '$statusText: ${CurrencyFormatter.format(refundAmt)} (Hoàn $refundPct% · Khấu trừ $deductPct%)',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: refundStatus == 'REFUNDED'
+                                            ? const Color(0xFF047857)
+                                            : const Color(0xFF0E6BA8),
+                                      ),
+                                    ),
+                                    if (condText != null)
+                                      Text(
+                                        'Tình trạng: $condText',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Color(0xFF475569),
+                                        ),
+                                      ),
+                                  ],
+                                );
+                              },
                             ),
                           ],
                           if ((r['inspectionNote'] ?? '').toString().isNotEmpty) ...[

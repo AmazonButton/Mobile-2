@@ -215,6 +215,236 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
     }
   }
 
+  Widget _buildReturnInspectionSection(
+    List<Map<String, dynamic>> returns,
+    List<Map<String, dynamic>> refunds,
+  ) {
+    if (returns.isEmpty && refunds.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final entries = <Map<String, dynamic>>[];
+    if (returns.isNotEmpty) {
+      for (var i = 0; i < returns.length; i++) {
+        final ret = returns[i];
+        final retId = (ret['returnId'] ?? ret['id'])?.toString();
+        Map<String, dynamic>? matchedRefund;
+        for (final rf in refunds) {
+          final rfRetId = rf['returnId']?.toString();
+          if (retId != null && rfRetId == retId) {
+            matchedRefund = rf;
+            break;
+          }
+        }
+        matchedRefund ??= i < refunds.length ? refunds[i] : null;
+        entries.add({
+          ...?matchedRefund,
+          ...ret,
+          if (matchedRefund != null) '_refundStatus': matchedRefund['status'],
+          if (matchedRefund != null && ret['refundAmount'] == null)
+            'refundAmount': matchedRefund['refundAmount'] ?? matchedRefund['amount'],
+          if (matchedRefund != null && ret['deductionAmount'] == null)
+            'deductionAmount': matchedRefund['deductionAmount'],
+          if (matchedRefund != null && ret['deductionPercent'] == null)
+            'deductionPercent': matchedRefund['deductionPercent'],
+          if (matchedRefund != null && ret['refundPercent'] == null)
+            'refundPercent': matchedRefund['refundPercent'],
+          if (matchedRefund != null && ret['damageCondition'] == null)
+            'damageCondition': matchedRefund['damageCondition'],
+        });
+      }
+    } else {
+      for (final rf in refunds) {
+        entries.add({
+          ...rf,
+          '_refundStatus': rf['status'],
+        });
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final entry in entries) ...[
+          const SizedBox(height: 12),
+          Builder(
+            builder: (context) {
+              final retStatus = (entry['status'] ?? '').toString().toUpperCase();
+              final refundStatus =
+                  (entry['_refundStatus'] ?? entry['refundStatus'] ?? '')
+                      .toString()
+                      .toUpperCase();
+              final isPending =
+                  retStatus == 'PENDING_RECEIPT' && refundStatus != 'REFUNDED';
+              final isRefunded =
+                  retStatus == 'RECEIVED' ||
+                  retStatus == 'REFUNDED' ||
+                  refundStatus == 'REFUNDED';
+              final statusLabel = isPending
+                  ? 'Chờ nhân viên thu hồi & kiểm tra nút'
+                  : (isRefunded ? 'Đã hoàn cọc' : retStatus);
+
+              final condCode =
+                  (entry['damageCondition'] ?? entry['condition'] ?? '')
+                      .toString()
+                      .toUpperCase();
+              final condLabel = switch (condCode) {
+                'GOOD' => 'Nguyên vẹn',
+                'MINOR_DAMAGE' => 'Hư hỏng nhẹ',
+                'SEVERE_DAMAGE' => 'Hư hỏng nặng',
+                'LOST' || 'MISSING_PARTS' => 'Mất linh kiện',
+                _ => null,
+              };
+
+              final refundAmt = _parseNum(
+                entry['refundAmount'] ?? entry['amount'],
+              );
+              final deductAmt = _parseNum(entry['deductionAmount']);
+              final rawDeductPct = entry['deductionPercent'];
+              final deductPct = rawDeductPct != null
+                  ? _parseNum(rawDeductPct).round().clamp(0, 100)
+                  : ((refundAmt + deductAmt) > 0
+                        ? ((deductAmt * 100) / (refundAmt + deductAmt))
+                              .round()
+                              .clamp(0, 100)
+                        : 0);
+              final rawRefundPct = entry['refundPercent'];
+              final refundPct = rawRefundPct != null
+                  ? _parseNum(rawRefundPct).round().clamp(0, 100)
+                  : (100 - deductPct);
+              final note = (entry['inspectionNote'] ?? '').toString().trim();
+
+              return Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isPending
+                      ? const Color(0xFFFFFBEB)
+                      : const Color(0xFFECFDF5),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isPending
+                        ? const Color(0xFFFDE68A)
+                        : const Color(0xFFA7F3D0),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          isPending
+                              ? LucideIcons.clock
+                              : LucideIcons.checkCircle2,
+                          size: 16,
+                          color: isPending
+                              ? const Color(0xFFB45309)
+                              : const Color(0xFF047857),
+                        ),
+                        const SizedBox(width: 6),
+                        const Expanded(
+                          child: Text(
+                            'Kiểm tra trả nút & Hoàn cọc',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            statusLabel,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: isPending
+                                  ? const Color(0xFFB45309)
+                                  : const Color(0xFF047857),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (!isPending) ...[
+                      const SizedBox(height: 8),
+                      if (condLabel != null)
+                        Text(
+                          'Tình trạng nút sau sử dụng: $condLabel',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF1E293B),
+                          ),
+                        ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Tỷ lệ hư hỏng / khấu trừ: $deductPct% (-${CurrencyFormatter.format(deductAmt)})',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF475569),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Tỷ lệ hoàn tiền cọc: $refundPct%',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF475569),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Số tiền cọc được hoàn lại:',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF065F46),
+                            ),
+                          ),
+                          Text(
+                            CurrencyFormatter.format(refundAmt),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFF047857),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (note.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'Ghi chú kiểm tra của Staff: $note',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontStyle: FontStyle.italic,
+                          color: Color(0xFF475569),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ],
+    );
+  }
+
   Future<void> _showRentalDetail(CustomerButtonContract contract) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -277,6 +507,20 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                     for (final b in buttons.whereType<Map>())
                       Text('• ${b['buttonCode'] ?? b['deviceId'] ?? b['id']} (${b['status'] ?? ''})'),
                   ],
+                  _buildReturnInspectionSection(
+                    detail['returns'] is List
+                        ? (detail['returns'] as List)
+                              .whereType<Map>()
+                              .map((e) => Map<String, dynamic>.from(e))
+                              .toList()
+                        : contract.returns,
+                    detail['refunds'] is List
+                        ? (detail['refunds'] as List)
+                              .whereType<Map>()
+                              .map((e) => Map<String, dynamic>.from(e))
+                              .toList()
+                        : contract.refunds,
+                  ),
                 ],
               ),
             ),
@@ -2005,12 +2249,18 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                 'Nút đang tạm ngừng sử dụng. Vui lòng liên hệ cửa hàng.',
                               ),
                             ],
-                            if (contract.status == 'RETURNED') ...[
+                            if (contract.status == 'RETURNED' &&
+                                contract.returns.isEmpty &&
+                                contract.refunds.isEmpty) ...[
                               const SizedBox(height: 12),
                               const ResidentNotice(
-                                'Cửa hàng đã nhận lại nút. Khoản hoàn cọc sẽ được chuyển về tài khoản ngân hàng đã xác minh sau khi được duyệt.',
+                                'Cửa hàng đã thu hồi nút và hoàn tiền cọc trực tiếp.',
                               ),
                             ],
+                            _buildReturnInspectionSection(
+                              contract.returns,
+                              contract.refunds,
+                            ),
                             const SizedBox(height: 12),
                             Wrap(
                               spacing: 8,

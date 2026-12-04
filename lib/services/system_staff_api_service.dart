@@ -484,7 +484,7 @@ class SystemStaffApiService {
     String condition = 'GOOD',
     int? deductionPercent,
     String? inspectionNote,
-    bool autoPayout = true,
+    bool autoPayout = false,
   }) async => _asMap(
     await _client.post(
       ApiConfig.rentalReturnConfirmReceipt(Uri.encodeComponent(returnId)),

@@ -27,6 +27,8 @@ class CustomerButtonContract {
   final String? collectingStoreId;
   final String? deliveryAddress;
   final Set<String> pendingReturnButtonIds;
+  final List<Map<String, dynamic>> returns;
+  final List<Map<String, dynamic>> refunds;
 
   const CustomerButtonContract({
     required this.id,
@@ -46,6 +48,8 @@ class CustomerButtonContract {
     this.collectingStoreId,
     this.deliveryAddress,
     this.pendingReturnButtonIds = const {},
+    this.returns = const [],
+    this.refunds = const [],
   });
 
   factory CustomerButtonContract.fromJson(Map<String, dynamic> json) {
@@ -82,11 +86,14 @@ class CustomerButtonContract {
         .toList();
 
     final pendingReturns = <String>{};
+    final returnsList = <Map<String, dynamic>>[];
     final rawReturns = json['returns'];
     if (rawReturns is List) {
       for (final item in rawReturns.whereType<Map>()) {
-        final retStatus = item['status']?.toString().toUpperCase() ?? '';
-        final btnId = item['buttonId']?.toString().trim();
+        final mapped = Map<String, dynamic>.from(item);
+        returnsList.add(mapped);
+        final retStatus = mapped['status']?.toString().toUpperCase() ?? '';
+        final btnId = mapped['buttonId']?.toString().trim();
         if (btnId != null &&
             btnId.isNotEmpty &&
             retStatus != 'CANCELLED' &&
@@ -95,6 +102,10 @@ class CustomerButtonContract {
         }
       }
     }
+    final refundsList = (json['refunds'] is List ? json['refunds'] as List : const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
     for (final button in buttons) {
       if (button.inventoryState == 'RETURN_IN_TRANSIT') {
         pendingReturns.add(button.id);
@@ -163,6 +174,8 @@ class CustomerButtonContract {
               ? extractedAddress
               : null,
       pendingReturnButtonIds: pendingReturns,
+      returns: returnsList,
+      refunds: refundsList,
     );
   }
 
