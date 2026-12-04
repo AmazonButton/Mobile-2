@@ -5,10 +5,16 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 import '../../models/button_product_model.dart';
+import '../../providers/address_provider.dart';
+import '../../providers/device_provider.dart';
+import '../../screens/store_selection_screen.dart';
 import '../../services/api_client.dart';
 import '../../services/devices_api_service.dart';
+import '../../services/goong_service.dart';
 import '../../services/products_api_service.dart';
+import '../../services/stores_api_service.dart';
 
 /// Minimalist Product Selection Bottom Sheet matching Screen 3 in the design.
 class ProductSelectionSheet extends StatefulWidget {
@@ -80,6 +86,8 @@ class _ProductSelectionSheetState extends State<ProductSelectionSheet>
   String? _saveError;
   String _searchQuery = '';
   String _selectedCategory = 'Tất cả';
+  String? _storeName;
+  double? _storeDistanceKm;
 
   List<String> get _categories => [
     'Tất cả',
@@ -120,6 +128,36 @@ class _ProductSelectionSheetState extends State<ProductSelectionSheet>
       final device = await DevicesApiService().getDeviceById(deviceId);
       final storeId = device['storeId']?.toString();
       if (storeId == null || storeId.isEmpty) throw StateError('Missing store');
+      String? resolvedStoreName = (device['store'] is Map
+              ? (device['store']['name'] ?? device['store']['storeName'])
+              : device['storeName'])
+          ?.toString()
+          .trim();
+      double? resolvedDistKm;
+      try {
+        final addr = mounted ? context.read<AddressProvider?>()?.selectedAddress : null;
+        final stores = await StoresApiService().getStores();
+        final matchedStore = stores.whereType<Map>().firstWhere(
+          (s) => (s['storeId'] ?? s['id'])?.toString() == storeId,
+          orElse: () => <String, dynamic>{},
+        );
+        if ((resolvedStoreName == null || resolvedStoreName.isEmpty) &&
+            matchedStore['name'] != null) {
+          resolvedStoreName = matchedStore['name'].toString().trim();
+        }
+        if (addr?.latitude != null &&
+            addr?.longitude != null &&
+            (addr!.latitude != 0 || addr.longitude != 0)) {
+          final sLat = double.tryParse((matchedStore['latitude'] ?? '').toString());
+          final sLng = double.tryParse((matchedStore['longitude'] ?? '').toString());
+          if (sLat != null && sLng != null && (sLat != 0 || sLng != 0)) {
+            resolvedDistKm = GoongService.distanceKm(
+              (addr.latitude!, addr.longitude!),
+              (sLat, sLng),
+            );
+          }
+        }
+      } catch (_) {}
       final rows = await ProductsApiService().getProducts(storeId: storeId);
       for (final row in rows.whereType<Map>()) {
         StockService.instance.remember(
@@ -157,6 +195,8 @@ class _ProductSelectionSheetState extends State<ProductSelectionSheet>
       if (!mounted) return;
       setState(() {
         _products = products;
+        _storeName = resolvedStoreName;
+        _storeDistanceKm = resolvedDistKm;
         if (!_initialized) {
           _selectedProduct = selected;
           _quantity = savedQuantity;
@@ -301,6 +341,98 @@ class _ProductSelectionSheetState extends State<ProductSelectionSheet>
                               ),
                             ],
                           ),
+                          const SizedBox(height: 8),
+                          if (_storeName != null && _storeName!.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: const Color(0xFFE2E8F0),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    LucideIcons.store,
+                                    size: 15,
+                                    color: Color(0xFF0E6BA8),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      _storeDistanceKm != null
+                                          ? '$_storeName · ${_storeDistanceKm!.toStringAsFixed(1)} km'
+                                          : _storeName!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF334155),
+                                      ),
+                                    ),
+                                  ),
+                                  if (widget.deviceId != null &&
+                                      widget.deviceId!.isNotEmpty)
+                                    TextButton(
+                                      onPressed: _isSaving
+                                          ? null
+                                          : () async {
+                                              final devId = widget.deviceId!;
+                                              final dp = context
+                                                  .read<DeviceProvider?>();
+                                              final changed =
+                                                  await StoreSelectionScreen.show(
+                                                    context: context,
+                                                    deviceId: devId,
+                                                    onSave: (newStoreId) async {
+                                                      if (dp != null) {
+                                                        await dp
+                                                            .updateDeviceStore(
+                                                              devId,
+                                                              newStoreId,
+                                                            );
+                                                      } else {
+                                                        await DevicesApiService()
+                                                            .updateCustomerConfig(
+                                                              devId,
+                                                              storeId:
+                                                                  newStoreId,
+                                                            );
+                                                      }
+                                                    },
+                                                  );
+                                              if (changed == true && mounted) {
+                                                _initialized = false;
+                                                await _loadProducts();
+                                              }
+                                            },
+                                      style: TextButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                        ),
+                                        minimumSize: const Size(0, 28),
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      child: const Text(
+                                        'Đổi cửa hàng',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF0E6BA8),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          const SizedBox(height: 8),
                         ],
                       ),
                     ),

@@ -141,16 +141,26 @@ class _StoreSelectionScreenState extends State<StoreSelectionScreen> {
             if (hasAddrCoords) {
               final sLat = double.tryParse((copy['latitude'] ?? '').toString());
               final sLng = double.tryParse((copy['longitude'] ?? '').toString());
-              if (sLat == null || sLng == null) return null;
-              final km = haversineKm(aLat, aLng, sLat, sLng);
-              if (km == null || km > 5.0) return null;
-              copy['distanceKm'] = km;
+              if (sLat != null && sLng != null) {
+                final km = haversineKm(aLat, aLng, sLat, sLng);
+                if (km != null) {
+                  copy['distanceKm'] = km;
+                }
+              }
             }
             return copy;
           })
-          .whereType<Map<String, dynamic>>()
           .toList()
-        ..sort((a, b) => storePriority(a).compareTo(storePriority(b)));
+        ..sort((a, b) {
+          final dA = a['distanceKm'] is num
+              ? (a['distanceKm'] as num).toDouble()
+              : double.infinity;
+          final dB = b['distanceKm'] is num
+              ? (b['distanceKm'] as num).toDouble()
+              : double.infinity;
+          final cmp = dA.compareTo(dB);
+          return cmp != 0 ? cmp : storePriority(a).compareTo(storePriority(b));
+        });
       setState(() {
         _stores = stores;
         _currentStoreId = device['storeId']?.toString();
@@ -270,14 +280,51 @@ class _StoreSelectionScreenState extends State<StoreSelectionScreen> {
                       : ListView(
                           children: filtered.map((store) {
                             final id = store['storeId'].toString();
+                            final dist = store['distanceKm'] is num
+                                ? (store['distanceKm'] as num).toDouble()
+                                : null;
+                            final isNearby = dist != null && dist <= 5.0;
                             return ListTile(
                               contentPadding: EdgeInsets.zero,
                               leading: const Icon(
                                 LucideIcons.store,
                                 color: SampleA.primary,
                               ),
-                              title: Text(
-                                store['name']?.toString() ?? 'Cửa hàng',
+                              title: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      store['name']?.toString() ?? 'Cửa hàng',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  if (dist != null)
+                                    Container(
+                                      margin: const EdgeInsets.only(left: 6),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: isNearby
+                                            ? const Color(0xFFECFDF5)
+                                            : const Color(0xFFFFFBEB),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Text(
+                                        '${dist.toStringAsFixed(1)} km${!isNearby ? ' · Ngoài 5km' : ''}',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: isNearby
+                                              ? const Color(0xFF047857)
+                                              : const Color(0xFFB45309),
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
                               subtitle: Text(
                                 [
