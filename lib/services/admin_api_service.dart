@@ -262,23 +262,6 @@ class AdminApiService {
     return _extractMap(res);
   }
 
-  // ==================== IDENTITY VERIFICATION (eKYC) ====================
-
-  Future<List<Map<String, dynamic>>> listIdentitySessions({
-    int page = 1,
-    int pageSize = 30,
-  }) async {
-    final res = await _client.get(
-      ApiConfig.identityVerificationSessions,
-      queryParams: {'page': '$page', 'pageSize': '$pageSize'},
-    );
-    return _extractList(res);
-  }
-
-  Future<void> deleteIdentitySession(String sessionId) async {
-    await _client.delete(ApiConfig.identityVerificationSessionDetail(sessionId));
-  }
-
   // ==================== STATS & AUDIT LOGS ====================
 
   Future<Map<String, dynamic>> getDashboard() async {
