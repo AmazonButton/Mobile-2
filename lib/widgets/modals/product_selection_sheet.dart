@@ -64,6 +64,7 @@ class _ProductSelectionSheetState extends State<ProductSelectionSheet>
   List<ButtonProductModel> _products = [];
   ButtonProductModel? _selectedProduct;
   int _quantity = 1;
+  final TextEditingController _qtyController = TextEditingController(text: '1');
   bool get _canSave =>
       _loadError == null &&
       !_isLoading &&
@@ -94,6 +95,7 @@ class _ProductSelectionSheetState extends State<ProductSelectionSheet>
 
   @override
   void dispose() {
+    _qtyController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -158,6 +160,7 @@ class _ProductSelectionSheetState extends State<ProductSelectionSheet>
         if (!_initialized) {
           _selectedProduct = selected;
           _quantity = savedQuantity;
+          _qtyController.text = '$savedQuantity';
           _initialized = true;
         } else {
           final id = _selectedProduct?.id;
@@ -492,6 +495,7 @@ class _ProductSelectionSheetState extends State<ProductSelectionSheet>
                                   setState(() {
                                     if (_selectedProduct?.id != product.id) {
                                       _quantity = 1;
+                                      _qtyController.text = '1';
                                     }
                                     _selectedProduct = product;
                                   });
@@ -643,11 +647,39 @@ class _ProductSelectionSheetState extends State<ProductSelectionSheet>
                             IconButton(
                               tooltip: 'Giảm số lượng',
                               onPressed: !_isSaving && _quantity > 1
-                                  ? () => setState(() => _quantity--)
+                                  ? () => setState(() {
+                                        _quantity--;
+                                        _qtyController.text = '$_quantity';
+                                      })
                                   : null,
                               icon: const Icon(Icons.remove),
                             ),
-                            Text('$_quantity'),
+                            SizedBox(
+                              width: 56,
+                              child: TextField(
+                                controller: _qtyController,
+                                enabled: !_isSaving,
+                                keyboardType: TextInputType.number,
+                                textAlign: TextAlign.center,
+                                decoration: const InputDecoration(
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.symmetric(
+                                    vertical: 8,
+                                    horizontal: 4,
+                                  ),
+                                  border: OutlineInputBorder(),
+                                ),
+                                onChanged: (val) {
+                                  final maxQty =
+                                      _selectedProduct?.stock?.available ?? 99;
+                                  final parsed = int.tryParse(val.trim());
+                                  if (parsed != null) {
+                                    final clamped = parsed.clamp(1, maxQty);
+                                    setState(() => _quantity = clamped);
+                                  }
+                                },
+                              ),
+                            ),
                             IconButton(
                               tooltip: 'Tăng số lượng',
                               onPressed:
@@ -655,7 +687,10 @@ class _ProductSelectionSheetState extends State<ProductSelectionSheet>
                                       _quantity <
                                           (_selectedProduct?.stock?.available ??
                                               99)
-                                  ? () => setState(() => _quantity++)
+                                  ? () => setState(() {
+                                        _quantity++;
+                                        _qtyController.text = '$_quantity';
+                                      })
                                   : null,
                               icon: const Icon(Icons.add),
                             ),
