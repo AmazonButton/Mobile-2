@@ -1,5 +1,6 @@
 import 'api_client.dart';
 import 'api_config.dart';
+import 'payments_api_service.dart';
 
 /// Tổng hợp API vận hành dành cho Chủ cửa hàng (STORE_OWNER / STORE_MANAGER):
 /// Sản phẩm CRUD, Tồn kho, Danh mục, Giảm giá, Gói dịch vụ, Nhân sự, Khách hàng CRM, Xác minh ngân hàng, Phân tích.
@@ -222,6 +223,41 @@ class MerchantApiService {
         'accountHolder': accountHolder.trim(),
       },
     );
+    return _extractMap(res);
+  }
+
+  // ==================== STORE ORDER REFUND OBLIGATIONS ====================
+
+  Future<List<Map<String, dynamic>>> listRefundObligations({
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    final res = await _client.get(
+      ApiConfig.storeRefundObligations,
+      queryParams: {'page': '$page', 'pageSize': '$pageSize'},
+    );
+    return _extractList(res);
+  }
+
+  Future<Map<String, dynamic>> payoutRefundObligation(
+    String id, {
+    String? idempotencyKey,
+    String? note,
+  }) async {
+    final cleanNote = note?.trim() ?? '';
+    final res = await _client.post(
+      ApiConfig.storeRefundObligationPayout(id),
+      headers: {
+        'X-Idempotency-Key':
+            idempotencyKey ?? PaymentsApiService.newPaymentKey(),
+      },
+      body: {if (cleanNote.isNotEmpty) 'note': cleanNote},
+    );
+    return _extractMap(res);
+  }
+
+  Future<Map<String, dynamic>> syncRefundObligation(String id) async {
+    final res = await _client.post(ApiConfig.storeRefundObligationSync(id));
     return _extractMap(res);
   }
 

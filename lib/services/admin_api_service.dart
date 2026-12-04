@@ -153,6 +153,18 @@ class AdminApiService {
     return _extractList(res);
   }
 
+  Future<Map<String, dynamic>> payoutRefundObligation(
+    String id, {
+    String? note,
+  }) async {
+    final cleanNote = note?.trim() ?? '';
+    final res = await _client.post(
+      ApiConfig.adminRefundObligationPayout(id),
+      body: {if (cleanNote.isNotEmpty) 'note': cleanNote},
+    );
+    return _extractMap(res);
+  }
+
   Future<Map<String, dynamic>> syncRefundObligation(String id) async {
     final res = await _client.post(ApiConfig.adminRefundObligationSync(id));
     return _extractMap(res);

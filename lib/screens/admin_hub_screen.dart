@@ -708,43 +708,86 @@ class _AdminHubScreenState extends State<AdminHubScreen>
             ),
             const SizedBox(height: 10),
             for (final ob in _obligations)
-              Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'HĐ/Đơn #${ob['obligationId'] ?? ob['id']} · ${CurrencyFormatter.format(_num(ob['amount']))}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          Text('Trạng thái: ${ob['status']}', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+              Builder(
+                builder: (_) {
+                  final oid = (ob['obligationId'] ?? ob['id'] ?? '').toString();
+                  final orderCode = (ob['order']?['orderCode'] ?? ob['orderCode'] ?? '').toString();
+                  final title = orderCode.isNotEmpty ? 'Đơn #$orderCode' : 'Nghĩa vụ #$oid';
+                  final amt = _num(ob['refundAmount'] ?? ob['amount']);
+                  final status = (ob['status'] ?? '').toString().toUpperCase();
+                  final failReason = ob['failureReason']?.toString().trim() ?? '';
+                  final isDone = status == 'REFUNDED' || status == 'CANCELLED';
+                  final isProcessing = status == 'PROCESSING' || status == 'PENDING_RECONCILIATION';
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                title,
+                                style: const TextStyle(fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                            Text(
+                              CurrencyFormatter.format(amt),
+                              style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF4338CA)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text('Trạng thái: $status', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                        if (failReason.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(failReason, style: const TextStyle(fontSize: 11.5, color: Color(0xFFDC2626))),
                         ],
-                      ),
+                        if (!isDone && oid.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              if (!isProcessing)
+                                FilledButton(
+                                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF059669)),
+                                  onPressed: () async {
+                                    try {
+                                      await _api.payoutRefundObligation(oid);
+                                      _snack('Đã gửi lệnh chi hoàn tiền PayOS!');
+                                      _loadAll();
+                                    } catch (e) {
+                                      _snack(e is ApiException ? e.message : 'Chi hoàn tiền thất bại.', error: true);
+                                    }
+                                  },
+                                  child: const Text('Chi PayOS'),
+                                ),
+                              OutlinedButton(
+                                onPressed: () async {
+                                  try {
+                                    await _api.syncRefundObligation(oid);
+                                    _snack('Đã đồng bộ nghĩa vụ hoàn tiền.');
+                                    _loadAll();
+                                  } catch (e) {
+                                    _snack(e is ApiException ? e.message : 'Đồng bộ thất bại.', error: true);
+                                  }
+                                },
+                                child: const Text('Đồng bộ'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
                     ),
-                    OutlinedButton(
-                      onPressed: () async {
-                        final oid = (ob['obligationId'] ?? ob['id']).toString();
-                        try {
-                          await _api.syncRefundObligation(oid);
-                          _snack('Đã đồng bộ nghĩa vụ hoàn tiền.');
-                          _loadAll();
-                        } catch (e) {
-                          _snack(e is ApiException ? e.message : 'Đồng bộ thất bại.', error: true);
-                        }
-                      },
-                      child: const Text('Đồng bộ'),
-                    ),
-                  ],
-                ),
+                  );
+                },
               ),
           ],
         ],

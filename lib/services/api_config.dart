@@ -253,6 +253,12 @@ class ApiConfig {
       '/admin/payment-refunds/obligations/$id/payout';
   static String adminRefundObligationSync(String id) =>
       '/admin/payment-refunds/obligations/$id/sync';
+  static const String storeRefundObligations =
+      '/store/payment-refunds/obligations';
+  static String storeRefundObligationPayout(String id) =>
+      '/store/payment-refunds/obligations/$id/payout';
+  static String storeRefundObligationSync(String id) =>
+      '/store/payment-refunds/obligations/$id/sync';
   static const String adminAuditLogs = '/admin/audit-logs';
   static const String adminAnalyticsRevenue = '/admin/analytics/revenue';
   static const String adminAnalyticsOperations = '/admin/analytics/operations';

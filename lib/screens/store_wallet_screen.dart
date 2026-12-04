@@ -48,8 +48,10 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
   Map<String, dynamic>? _wallet;
   List<Map<String, dynamic>> _transactions = [];
   List<Map<String, dynamic>> _withdrawals = [];
+  List<Map<String, dynamic>> _refundObligations = [];
   bool _loading = true;
   bool _syncingWithdrawal = false;
+  bool _processingRefund = false;
   String? _error;
   String? _lastFullBankAccountNumber;
 
@@ -80,6 +82,7 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
         _storesApi.getStoreWallet(),
         _storesApi.getStoreTransactions().catchError((_) => <dynamic>[]),
         _storesApi.getStoreWithdrawals().catchError((_) => <Map<String, dynamic>>[]),
+        MerchantApiService().listRefundObligations().catchError((_) => <Map<String, dynamic>>[]),
       ]);
       if (!mounted) return;
       final wallet = results[0] is Map
@@ -93,10 +96,15 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
+      final oblList = (results[3] as List)
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
       setState(() {
         _wallet = wallet;
         _transactions = txList;
         _withdrawals = wdList;
+        _refundObligations = oblList;
         _loading = false;
       });
     } catch (e) {
@@ -107,6 +115,70 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
             : 'Không thể tải ví doanh thu cửa hàng.';
         _loading = false;
       });
+    }
+  }
+
+  Future<void> _payoutRefundObligation(
+    String id,
+    String orderLabel,
+    num amount,
+  ) async {
+    if (_processingRefund) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'Xác nhận hoàn tiền đơn hủy?',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        content: Text(
+          'Hệ thống sẽ chi trả ${_formatVnd(amount)} cho $orderLabel qua PayOS Payout.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF0E6BA8),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Chi hoàn tiền'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _processingRefund = true);
+    try {
+      await MerchantApiService().payoutRefundObligation(id);
+      _snack('Đã gửi yêu cầu hoàn tiền qua PayOS!');
+      await _load();
+    } catch (e) {
+      _snack(
+        e is ApiException ? e.message : 'Không thể chi hoàn tiền.',
+        error: true,
+      );
+    } finally {
+      if (mounted) setState(() => _processingRefund = false);
+    }
+  }
+
+  Future<void> _syncRefundObligation(String id) async {
+    if (_processingRefund) return;
+    setState(() => _processingRefund = true);
+    try {
+      await MerchantApiService().syncRefundObligation(id);
+      _snack('Đã đồng bộ trạng thái hoàn tiền PayOS!');
+      await _load();
+    } catch (e) {
+      _snack(
+        e is ApiException ? e.message : 'Đồng bộ hoàn tiền thất bại.',
+        error: true,
+      );
+    } finally {
+      if (mounted) setState(() => _processingRefund = false);
     }
   }
 
@@ -1007,6 +1079,137 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
                                       : () => _syncWithdrawal(wid),
                                   child: const Text('Đồng bộ'),
                                 ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ],
+
+                if (_refundObligations.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Hoàn tiền đơn hủy',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      Text(
+                        '${_refundObligations.length} khoản',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  for (final ob in _refundObligations) ...[
+                    Builder(
+                      builder: (_) {
+                        final oid = (ob['obligationId'] ?? ob['id'] ?? '').toString();
+                        final orderCode = (ob['order']?['orderCode'] ?? ob['orderCode'] ?? '').toString();
+                        final orderLabel = orderCode.isNotEmpty ? 'Đơn #$orderCode' : 'Nghĩa vụ #$oid';
+                        final st = (ob['status'] ?? 'PENDING').toString().toUpperCase();
+                        final amt = _numValue(ob['refundAmount'] ?? ob['amount']);
+                        final failReason = ob['failureReason']?.toString().trim() ?? '';
+                        final isDone = st == 'REFUNDED';
+                        final isCancelled = st == 'CANCELLED';
+                        final isProcessing = st == 'PROCESSING' || st == 'PENDING_RECONCILIATION';
+                        final isFailed = st == 'FAILED';
+                        final canPayout = oid.isNotEmpty && !isDone && !isCancelled && !isProcessing;
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      orderLabel,
+                                      style: const TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    _formatVnd(amt),
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF0E6BA8),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Trạng thái: $st',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDone
+                                      ? const Color(0xFF059669)
+                                      : (isFailed || isCancelled)
+                                      ? const Color(0xFFDC2626)
+                                      : const Color(0xFFD97706),
+                                ),
+                              ),
+                              if (failReason.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  failReason,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: Color(0xFFDC2626),
+                                  ),
+                                ),
+                              ],
+                              if (!isDone && !isCancelled && oid.isNotEmpty) ...[
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  children: [
+                                    if (canPayout)
+                                      FilledButton(
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor: const Color(0xFF0E6BA8),
+                                        ),
+                                        onPressed: _processingRefund
+                                            ? null
+                                            : () => _payoutRefundObligation(
+                                                  oid,
+                                                  orderLabel,
+                                                  amt,
+                                                ),
+                                        child: const Text('Chi hoàn tiền'),
+                                      ),
+                                    OutlinedButton(
+                                      onPressed: _processingRefund
+                                          ? null
+                                          : () => _syncRefundObligation(oid),
+                                      child: const Text('Đồng bộ'),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ],
                           ),
                         );
