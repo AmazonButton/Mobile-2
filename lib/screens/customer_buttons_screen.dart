@@ -4,7 +4,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'customer_bank_accounts_screen.dart';
 import '../models/customer_button_contract.dart';
 import '../services/api_client.dart';
 import '../services/customer_buttons_api_service.dart';
@@ -865,20 +864,6 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
               LucideIcons.refreshCw,
               size: 20,
               color: Color(0xFF2563EB),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Tài khoản hoàn cọc',
-            icon: const Icon(
-              LucideIcons.landmark,
-              size: 20,
-              color: Color(0xFF64748B),
-            ),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => const CustomerBankAccountsScreen(),
-              ),
             ),
           ),
         ],

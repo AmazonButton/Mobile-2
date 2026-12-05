@@ -2,7 +2,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/sample_a.dart';
 import '../widgets/user_avatar.dart';
-import 'customer_bank_accounts_screen.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -685,25 +684,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         iconColor: const Color(0xFF0E6BA8),
                         title: 'Địa chỉ giao hàng',
                         onTap: _openEditAddressModal,
-                      ),
-                      rowDivider,
-                      _menuRow(
-                        key: widget.tour?.key(TourStep.bank),
-                        icon: LucideIcons.landmark,
-                        iconColor: const Color(0xFF0E6BA8),
-                        title: 'Ngân hàng & hoàn tiền',
-                        onTap: () async {
-                          final tour = widget.tour;
-                          tour?.openBank();
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  CustomerBankAccountsScreen(tour: tour),
-                            ),
-                          );
-                          tour?.bankClosed();
-                        },
                       ),
                     ] else if (isStoreOwner) ...[
                       rowDivider,

@@ -122,7 +122,10 @@ class _SystemStaffReturnsScreenState extends State<SystemStaffReturnsScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Cửa hàng thu hồi: ${row['store']?['name'] ?? row['storeName'] ?? 'Kho hệ thống'}',
+                      (row['store']?['name'] ?? row['storeName']) != null &&
+                              (row['store']?['name'] ?? row['storeName']).toString().trim().isNotEmpty
+                          ? 'Kho tiếp nhận: Kho Nút Bấm Trống (Hệ thống) · Thu hồi từ: ${row['store']?['name'] ?? row['storeName']}'
+                          : 'Kho tiếp nhận: Kho Nút Bấm Trống (Hệ thống)',
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -210,7 +213,7 @@ class _SystemStaffReturnsScreenState extends State<SystemStaffReturnsScreen> {
                           ),
                           const SizedBox(height: 4),
                           const Text(
-                            'Hoàn tiền mặt trực tiếp cho khách khi thu hồi nút. Hệ thống chốt thẳng trạng thái Đã hoàn cọc (REFUNDED).',
+                            'Hoàn tiền mặt trực tiếp cho khách khi thu hồi nút, khôi phục cài đặt gốc về Kho Nút Bấm Trống và chốt trạng thái Đã hoàn cọc (REFUNDED).',
                             style: TextStyle(fontSize: 11, color: Color(0xFF065F46)),
                           ),
                         ],

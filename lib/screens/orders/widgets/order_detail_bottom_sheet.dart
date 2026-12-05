@@ -12,7 +12,6 @@ import '../../../services/order_updates.dart';
 import '../../../services/orders_api_service.dart';
 import '../../../services/payments_api_service.dart';
 import '../../../widgets/sample_a.dart';
-import '../../customer_bank_accounts_screen.dart';
 import 'order_card_item.dart';
 import 'order_server_timeline.dart';
 import 'payos_qr_payment_sheet.dart';
@@ -768,7 +767,7 @@ class _OrderDetailContent extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         const Text(
-                          'Đơn đã thanh toán trước khi hủy. Vui lòng cập nhật tài khoản ngân hàng chính chủ để hệ thống chi trả qua PayOS Payout (12–24h làm việc).',
+                          'Đơn đã thanh toán trước khi hủy. Hệ thống đang xử lý hoàn tiền tự động theo giao dịch thanh toán gốc.',
                           style: TextStyle(
                             fontSize: 12,
                             height: 1.35,
@@ -794,23 +793,6 @@ class _OrderDetailContent extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            if (!isStoreOwner && !isAdmin)
-                              FilledButton.icon(
-                                onPressed: () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => const CustomerBankAccountsScreen(),
-                                  ),
-                                ),
-                                icon: const Icon(LucideIcons.landmark, size: 14),
-                                label: const Text('Cập nhật tài khoản ngân hàng'),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFF0E6BA8),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
-                                  ),
-                                ),
-                              ),
                           ],
                         ),
                       ],
