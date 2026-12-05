@@ -368,32 +368,39 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: SampleA.pale,
-                          borderRadius: BorderRadius.circular(10),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: SampleA.pale,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            _isEditing ? LucideIcons.pencil : LucideIcons.mapPin,
+                            size: 18,
+                            color: SampleA.primary,
+                          ),
                         ),
-                        child: Icon(
-                          _isEditing ? LucideIcons.pencil : LucideIcons.mapPin,
-                          size: 18,
-                          color: SampleA.primary,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            _isEditing ? 'Sửa địa chỉ' : 'Thêm địa chỉ nhận hàng',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF1E293B),
+                              letterSpacing: -0.3,
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        _isEditing ? 'Sửa địa chỉ' : 'Thêm địa chỉ nhận hàng',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF1E293B),
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   IconButton(
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(
@@ -466,21 +473,30 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'SỐ NHÀ / CĂN HỘ / TÒA NHÀ',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF64748B),
-                              letterSpacing: 0.5,
+                          const Expanded(
+                            child: Text(
+                              'SỐ NHÀ / CĂN HỘ / TÒA NHÀ',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF64748B),
+                                letterSpacing: 0.5,
+                              ),
                             ),
                           ),
-                          Text(
-                            'VD: P.1204 - Tòa S2.05',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: const Color(0xFF94A3B8),
-                              fontStyle: FontStyle.italic,
+                          const SizedBox(width: 8),
+                          const Flexible(
+                            child: Text(
+                              'VD: P.1204 - Tòa S2.05',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Color(0xFF94A3B8),
+                                fontStyle: FontStyle.italic,
+                              ),
                             ),
                           ),
                         ],
@@ -710,37 +726,46 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Row(
-                              children: [
-                                Icon(
-                                  LucideIcons.checkCircle2,
-                                  size: 18,
-                                  color: SampleA.primary,
-                                ),
-                                SizedBox(width: 10),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Đặt làm địa chỉ mặc định',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        color: Color(0xFF1E293B),
-                                      ),
+                            const Expanded(
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    LucideIcons.checkCircle2,
+                                    size: 18,
+                                    color: SampleA.primary,
+                                  ),
+                                  SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Đặt làm địa chỉ mặc định',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFF1E293B),
+                                          ),
+                                        ),
+                                        SizedBox(height: 2),
+                                        Text(
+                                          'Ưu tiên khi bấm nút đặt hàng',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: Color(0xFF64748B),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    SizedBox(height: 2),
-                                    Text(
-                                      'Ưu tiên khi bấm nút đặt hàng',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: Color(0xFF64748B),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                  ),
+                                ],
+                              ),
                             ),
+                            const SizedBox(width: 8),
                             Switch(
                               value: _isDefault,
                               activeThumbColor: SampleA.primary,

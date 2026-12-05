@@ -178,24 +178,31 @@ class _HomeQuickShopShelfState extends State<HomeQuickShopShelf> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
-                Text(
-                  'Khám phá cửa hàng',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F172A),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Khám phá cửa hàng',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0F172A),
+                    ),
                   ),
-                ),
-                SizedBox(height: 2),
-                Text(
-                  'Chọn cửa hàng để xem sản phẩm',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-                ),
-              ],
+                  SizedBox(height: 2),
+                  Text(
+                    'Chọn cửa hàng để xem sản phẩm',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
@@ -207,12 +214,16 @@ class _HomeQuickShopShelfState extends State<HomeQuickShopShelf> {
                 children: [
                   Icon(LucideIcons.store, size: 12, color: Color(0xFF2563EB)),
                   SizedBox(width: 4),
-                  Text(
-                    'Đối tác uy tín',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF2563EB),
+                  Flexible(
+                    child: Text(
+                      'Đối tác uy tín',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF2563EB),
+                      ),
                     ),
                   ),
                 ],
@@ -469,7 +480,10 @@ class _StoreCard extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Row(
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
@@ -493,8 +507,7 @@ class _StoreCard extends StatelessWidget {
                               ],
                             ),
                           ),
-                          if (distanceKm != null) ...[
-                            const SizedBox(width: 5),
+                          if (distanceKm != null)
                             Text(
                               '• ${distanceKm.toStringAsFixed(1)} km',
                               style: const TextStyle(
@@ -502,34 +515,18 @@ class _StoreCard extends StatelessWidget {
                                 fontWeight: FontWeight.w600,
                                 color: Color(0xFF64748B),
                               ),
-                            ),
-                          ] else if (store['distanceUnavailable'] == true) ...[
-                            const SizedBox(width: 5),
+                            )
+                          else if (store['distanceUnavailable'] == true)
                             const Text(
                               '• Chưa xác định khoảng cách',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
                                 color: Color(0xFF94A3B8),
                               ),
                             ),
-                          ],
-                          const SizedBox(width: 5),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEFF6FF),
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            child: const Text(
-                              'Freeship 5km',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF2563EB),
-                              ),
-                            ),
-                          ),
                         ],
                       ),
                     ],

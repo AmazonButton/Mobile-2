@@ -496,28 +496,34 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                           const SizedBox(width: 14),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'SMARTORDER',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 23,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.8,
+                          Flexible(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'SMARTORDER',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 23,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.8,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Đặt hàng 1 chạm · Giao siêu tốc',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.92),
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w500,
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Đặt hàng 1 chạm · Giao siêu tốc',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.92),
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ],
                       ),
@@ -607,14 +613,18 @@ class _LoginScreenState extends State<LoginScreen> {
                                                       : _inkMuted,
                                                 ),
                                                 const SizedBox(width: 6),
-                                                Text(
-                                                  'Khách hàng',
-                                                  style: TextStyle(
-                                                    fontSize: 13.5,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: _selectedRole == 'CUSTOMER'
-                                                        ? Colors.white
-                                                        : _inkDark,
+                                                Flexible(
+                                                  child: Text(
+                                                    'Khách hàng',
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 13.5,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: _selectedRole == 'CUSTOMER'
+                                                          ? Colors.white
+                                                          : _inkDark,
+                                                    ),
                                                   ),
                                                 ),
                                               ],
@@ -650,14 +660,18 @@ class _LoginScreenState extends State<LoginScreen> {
                                                       : _inkMuted,
                                                 ),
                                                 const SizedBox(width: 6),
-                                                Text(
-                                                  'Cửa hàng',
-                                                  style: TextStyle(
-                                                    fontSize: 13.5,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: _selectedRole == 'STORE_OWNER'
-                                                        ? Colors.white
-                                                        : _inkDark,
+                                                Flexible(
+                                                  child: Text(
+                                                    'Cửa hàng',
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 13.5,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: _selectedRole == 'STORE_OWNER'
+                                                          ? Colors.white
+                                                          : _inkDark,
+                                                    ),
                                                   ),
                                                 ),
                                               ],
@@ -765,22 +779,26 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ),
                                     ),
                                     const SizedBox(width: 8),
-                                    GestureDetector(
-                                      onTap: _isLoading
-                                          ? null
-                                          : () => setState(
-                                              () => _rememberMe = !_rememberMe,
-                                            ),
-                                      child: const Text(
-                                        'Ghi nhớ đăng nhập',
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w500,
-                                          color: Color(0xFF334155),
+                                    Expanded(
+                                      child: GestureDetector(
+                                        onTap: _isLoading
+                                            ? null
+                                            : () => setState(
+                                                () => _rememberMe = !_rememberMe,
+                                              ),
+                                        child: const Text(
+                                          'Ghi nhớ đăng nhập',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500,
+                                            color: Color(0xFF334155),
+                                          ),
                                         ),
                                       ),
                                     ),
-                                    const Spacer(),
+                                    const SizedBox(width: 8),
                                     TextButton(
                                       style: TextButton.styleFrom(
                                         padding: const EdgeInsets.symmetric(

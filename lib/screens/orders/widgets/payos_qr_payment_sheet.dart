@@ -852,13 +852,17 @@ class _PayosQrPaymentSheetState extends State<PayosQrPaymentSheet>
                 children: [
                   Icon(LucideIcons.externalLink, size: 16, color: Colors.white),
                   SizedBox(width: 8),
-                  Text(
-                    'Mở cổng thanh toán PayOS',
-                    style: TextStyle(
-                      fontFamily: SampleA.fontFamily,
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                  Flexible(
+                    child: Text(
+                      'Mở cổng thanh toán PayOS',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: SampleA.fontFamily,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ],
@@ -902,15 +906,19 @@ class _PayosQrPaymentSheetState extends State<PayosQrPaymentSheet>
                     ),
                     const SizedBox(width: 8),
                   ],
-                  Text(
-                    _isChecking
-                        ? 'Đang kiểm tra giao dịch...'
-                        : 'Tôi đã chuyển khoản xong',
-                    style: const TextStyle(
-                      fontFamily: SampleA.fontFamily,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.bold,
-                      color: SampleA.primary,
+                  Flexible(
+                    child: Text(
+                      _isChecking
+                          ? 'Đang kiểm tra giao dịch...'
+                          : 'Tôi đã chuyển khoản xong',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: SampleA.fontFamily,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.bold,
+                        color: SampleA.primary,
+                      ),
                     ),
                   ),
                 ],

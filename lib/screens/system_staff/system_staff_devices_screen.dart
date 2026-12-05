@@ -1632,8 +1632,15 @@ class _SystemStaffDevicesScreenState extends State<SystemStaffDevicesScreen> {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        Text('$invState • Pin ${bat ?? '--'}%', style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
-                        const Spacer(),
+                        Expanded(
+                          child: Text(
+                            '$invState • Pin ${bat ?? '--'}%',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         TextButton.icon(
                           onPressed: () => _showDeviceOpsSheet(dev),
                           icon: const Icon(LucideIcons.wrench, size: 14),
@@ -1658,7 +1665,14 @@ class _SystemStaffDevicesScreenState extends State<SystemStaffDevicesScreen> {
                       : null,
                   child: const Text('← Trang trước'),
                 ),
-                Text('Trang $_page/$_totalPages', style: const TextStyle(fontSize: 12)),
+                Flexible(
+                  child: Text(
+                    'Trang $_page/$_totalPages',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
                 TextButton(
                   onPressed: _page < _totalPages
                       ? () {

@@ -1680,21 +1680,28 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Row(
-                              children: [
-                                Icon(LucideIcons.mapPin, size: 16, color: _brandBlue),
-                                SizedBox(width: 6),
-                                Text(
-                                  'Địa chỉ giao hàng mặc định',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF0F172A),
+                            const Expanded(
+                              child: Row(
+                                children: [
+                                  Icon(LucideIcons.mapPin, size: 16, color: _brandBlue),
+                                  SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      'Địa chỉ giao hàng mặc định',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF0F172A),
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                            if (_addresses.isNotEmpty)
+                            if (_addresses.isNotEmpty) ...[
+                              const SizedBox(width: 8),
                               TextButton(
                                 onPressed: _savingAddress
                                     ? null
@@ -1713,6 +1720,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                                   ),
                                 ),
                               ),
+                            ],
                           ],
                         ),
                         const SizedBox(height: 8),

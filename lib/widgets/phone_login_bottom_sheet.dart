@@ -35,6 +35,7 @@ class PhoneLoginBottomSheet extends StatefulWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) =>
           PhoneLoginBottomSheet(onSuccess: onSuccess, onRegister: onRegister),
@@ -309,7 +310,9 @@ class _PhoneLoginBottomSheetState extends State<PhoneLoginBottomSheet> {
             left: 24,
             right: 24,
             top: 20,
-            bottom: bottomInset > 0 ? bottomInset + 20 : 36,
+            bottom: bottomInset > 0
+                ? bottomInset + 20
+                : MediaQuery.paddingOf(context).bottom + 24,
           ),
           decoration: const BoxDecoration(
             color: Colors.white,

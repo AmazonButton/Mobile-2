@@ -622,13 +622,17 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
                               color: Color(0xFFBAE6FD),
                             ),
                             const SizedBox(width: 5),
-                            Text(
-                              'Đang đối soát / tạm giữ: ${_formatVnd(frozen)}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFFE0F2FE),
-                                fontFeatures: [FontFeature.tabularFigures()],
+                            Expanded(
+                              child: Text(
+                                'Đang đối soát / tạm giữ: ${_formatVnd(frozen)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFFE0F2FE),
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
                               ),
                             ),
                           ],
@@ -788,14 +792,19 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Lịch sử rút tiền',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF0F172A),
+                      const Expanded(
+                        child: Text(
+                          'Lịch sử rút tiền',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0F172A),
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Text(
                         '${_withdrawals.length} lệnh',
                         style: const TextStyle(

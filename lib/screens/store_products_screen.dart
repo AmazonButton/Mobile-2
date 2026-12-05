@@ -1263,40 +1263,48 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
                               const SizedBox(height: 6),
                               Row(
                                 children: [
-                                  Text(
-                                    _formatVnd(price),
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF0E6BA8),
-                                      fontFeatures: [FontFeature.tabularFigures()],
+                                  Expanded(
+                                    child: Text(
+                                      _formatVnd(price),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF0E6BA8),
+                                        fontFeatures: [FontFeature.tabularFigures()],
+                                      ),
                                     ),
                                   ),
-                                  const Spacer(),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: isOut || status != 'ACTIVE'
-                                          ? const Color(0xFFFEF2F2)
-                                          : isLow
-                                          ? const Color(0xFFFFFBEB)
-                                          : const Color(0xFFE0F2FE),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      isOut
-                                          ? 'Hết hàng'
-                                          : isLow
-                                          ? 'Sắp hết: $stock'
-                                          : 'Tồn kho: $stock',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
                                         color: isOut || status != 'ACTIVE'
-                                            ? const Color(0xFFDC2626)
+                                            ? const Color(0xFFFEF2F2)
                                             : isLow
-                                            ? const Color(0xFFD97706)
-                                            : const Color(0xFF0E6BA8),
+                                            ? const Color(0xFFFFFBEB)
+                                            : const Color(0xFFE0F2FE),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        isOut
+                                            ? 'Hết hàng'
+                                            : isLow
+                                            ? 'Sắp hết: $stock'
+                                            : 'Tồn kho: $stock',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: isOut || status != 'ACTIVE'
+                                              ? const Color(0xFFDC2626)
+                                              : isLow
+                                              ? const Color(0xFFD97706)
+                                              : const Color(0xFF0E6BA8),
+                                        ),
                                       ),
                                     ),
                                   ),

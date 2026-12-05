@@ -196,20 +196,25 @@ class HomeAccountSheet extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  isAdmin
-                      ? 'Tài khoản quản trị'
-                      : isSystemStaff
-                          ? 'Tài khoản nhân viên hệ thống'
-                          : isStoreOwner
-                              ? 'Tài khoản đại lý'
-                              : 'Tài khoản cá nhân',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E293B),
+                Expanded(
+                  child: Text(
+                    isAdmin
+                        ? 'Tài khoản quản trị'
+                        : isSystemStaff
+                            ? 'Tài khoản nhân viên hệ thống'
+                            : isStoreOwner
+                                ? 'Tài khoản đại lý'
+                                : 'Tài khoản cá nhân',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1E293B),
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 IconButton(
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close, color: Color(0xFF94A3B8)),
@@ -245,33 +250,37 @@ class HomeAccountSheet extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isAdmin
-                                  ? const Color(0xFFEEF2FF)
-                                  : isSystemStaff
-                                      ? const Color(0xFFECFEFF)
-                                      : const Color(0xFFE0F2FE),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              roleLabel,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
                                 color: isAdmin
-                                    ? const Color(0xFF4338CA)
+                                    ? const Color(0xFFEEF2FF)
                                     : isSystemStaff
+                                        ? const Color(0xFFECFEFF)
+                                        : const Color(0xFFE0F2FE),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                roleLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: isAdmin
+                                      ? const Color(0xFF4338CA)
+                                      : isSystemStaff
                                         ? const Color(0xFF0E7490)
                                         : isStoreOwner
                                             ? const Color(0xFF0E6BA8)
                                             : const Color(0xFF0369A1),
                               ),
                             ),
+                          ),
                           ),
                         ],
                       ),

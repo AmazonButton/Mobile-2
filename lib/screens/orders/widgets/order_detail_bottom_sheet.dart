@@ -183,13 +183,17 @@ class _OrderDetailBottomSheetState extends State<OrderDetailBottomSheet>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Padding(
-                    padding: EdgeInsets.only(left: 14),
-                    child: Text(
-                      'Ảnh xác thực giao hàng (POD)',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
+                  const Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(left: 14),
+                      child: Text(
+                        'Ảnh xác thực giao hàng (POD)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),

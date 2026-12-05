@@ -345,23 +345,28 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                             ),
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            statusLabel,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: isPending
-                                  ? const Color(0xFFB45309)
-                                  : const Color(0xFF047857),
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              statusLabel,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: isPending
+                                    ? const Color(0xFFB45309)
+                                    : const Color(0xFF047857),
+                              ),
                             ),
                           ),
                         ),
@@ -398,14 +403,19 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Số tiền cọc được hoàn lại:',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF065F46),
+                          const Expanded(
+                            child: Text(
+                              'Số tiền cọc được hoàn lại:',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF065F46),
+                              ),
                             ),
                           ),
+                          const SizedBox(width: 8),
                           Text(
                             CurrencyFormatter.format(refundAmt),
                             style: const TextStyle(
@@ -1517,7 +1527,11 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                         ? null
                                         : () => _showRentalDetail(contract),
                                     icon: const Icon(LucideIcons.fileText, size: 15),
-                                    label: const Text('Chi tiết'),
+                                    label: const Text(
+                                      'Chi tiết',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                     style: OutlinedButton.styleFrom(
                                       padding: const EdgeInsets.symmetric(vertical: 11),
                                       shape: RoundedRectangleBorder(
@@ -1543,6 +1557,8 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                                 contract.status == 'EXPIRED')
                                             ? 'Hủy & trả nút'
                                             : 'Hủy hợp đồng',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(color: Color(0xFFDC2626)),
                                       ),
                                       style: OutlinedButton.styleFrom(

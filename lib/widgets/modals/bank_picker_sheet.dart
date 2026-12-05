@@ -185,17 +185,17 @@ class _BankPickerSheetContentState extends State<_BankPickerSheetContent> {
             return name.contains(q) || shortName.contains(q) || bin.contains(q);
           }).toList();
 
-    return SafeArea(
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.74,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            18,
-            0,
-            18,
-            MediaQuery.viewInsetsOf(context).bottom + 12,
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.74,
           ),
-          child: Column(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
@@ -357,6 +357,8 @@ class _BankPickerSheetContentState extends State<_BankPickerSheetContent> {
           ),
         ),
       ),
+      ),
     );
   }
 }
+

@@ -286,15 +286,20 @@ class _StepOtpVerificationState extends State<StepOtpVerification> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                PhoneFormatter.formatMasked(widget.phone),
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: SignupTheme.figmaDark,
-                  fontFamily: SignupTheme.fontFamily,
+              Expanded(
+                child: Text(
+                  PhoneFormatter.formatMasked(widget.phone),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: SignupTheme.figmaDark,
+                    fontFamily: SignupTheme.fontFamily,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               GestureDetector(
                 onTap: _isBusy || _verified ? null : widget.onEditPhone,
                 child: const Text(
@@ -313,7 +318,9 @@ class _StepOtpVerificationState extends State<StepOtpVerification> {
 
           // 6-digit Pinput
           Center(
-            child: Pinput(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Pinput(
               controller: _otpController,
               focusNode: _otpFocusNode,
               length: 6,
@@ -351,6 +358,7 @@ class _StepOtpVerificationState extends State<StepOtpVerification> {
                 style: TextStyle(color: SignupTheme.figmaMuted, fontSize: 16),
               ),
               onCompleted: (pin) => _verifyOtp(pin),
+            ),
             ),
           ),
 

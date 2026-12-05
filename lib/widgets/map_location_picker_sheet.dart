@@ -278,48 +278,6 @@ class _MapLocationPickerSheetState extends State<MapLocationPickerSheet> {
                     ),
                   ),
                 ),
-                if (_predictions.isNotEmpty)
-                  Container(
-                    margin: const EdgeInsets.only(top: 6),
-                    constraints: const BoxConstraints(maxHeight: 180),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: _predictions.length,
-                      separatorBuilder: (_, _) => const Divider(height: 1),
-                      itemBuilder: (_, idx) {
-                        final p = _predictions[idx];
-                        return ListTile(
-                          dense: true,
-                          leading: const Icon(
-                            LucideIcons.mapPin,
-                            size: 16,
-                            color: _brandBlue,
-                          ),
-                          title: Text(
-                            p.primaryText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          subtitle: Text(
-                            p.secondaryText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 11.5),
-                          ),
-                          onTap: () => _selectPrediction(p),
-                        );
-                      },
-                    ),
-                  ),
               ],
             ),
           ),
@@ -446,6 +404,61 @@ class _MapLocationPickerSheetState extends State<MapLocationPickerSheet> {
                         ],
                       ),
                     ),
+                    if (_predictions.isNotEmpty)
+                      Positioned(
+                        top: 8,
+                        left: 12,
+                        right: 12,
+                        child: Container(
+                          constraints: BoxConstraints(
+                            maxHeight: (h - 16).clamp(80.0, 180.0),
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.12),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: _predictions.length,
+                            separatorBuilder: (_, _) => const Divider(height: 1),
+                            itemBuilder: (_, idx) {
+                              final p = _predictions[idx];
+                              return ListTile(
+                                dense: true,
+                                leading: const Icon(
+                                  LucideIcons.mapPin,
+                                  size: 16,
+                                  color: _brandBlue,
+                                ),
+                                title: Text(
+                                  p.primaryText,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  p.secondaryText,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 11.5),
+                                ),
+                                onTap: () => _selectPrediction(p),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
                   ],
                 );
               },
