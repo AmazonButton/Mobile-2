@@ -130,21 +130,33 @@ class _OrderDetailBottomSheetState extends State<OrderDetailBottomSheet>
     if (_advancing) return;
     setState(() => _advancing = true);
     try {
-      final res = await _api.getPodViewUrl(_order.id);
-      var url = (res['viewUrl'] ??
-              res['signedUrl'] ??
-              res['url'] ??
-              res['podUrl'] ??
-              res['podImageUrl'] ??
-              '')
-          .toString()
-          .trim();
-      if (url.isNotEmpty &&
-          !url.startsWith('http://') &&
-          !url.startsWith('https://')) {
-        final origin = Uri.parse(ApiConfig.baseUrl).origin;
-        url = url.startsWith('/') ? '$origin$url' : '$origin/$url';
+      String resolveUrl(String raw) {
+        var u = raw.trim();
+        if (u.isEmpty) return '';
+        if (!u.startsWith('http://') && !u.startsWith('https://')) {
+          final baseUri = Uri.parse(ApiConfig.baseUrl);
+          if (u.startsWith('/api/')) {
+            u = '${baseUri.origin}$u';
+          } else {
+            final base = ApiConfig.baseUrl.endsWith('/')
+                ? ApiConfig.baseUrl.substring(0, ApiConfig.baseUrl.length - 1)
+                : ApiConfig.baseUrl;
+            u = u.startsWith('/') ? '$base$u' : '$base/$u';
+          }
+        }
+        return u;
       }
+
+      Map<String, dynamic> res = await _api.getPodViewUrl(_order.id);
+      var url = resolveUrl(
+        (res['viewUrl'] ??
+                res['signedUrl'] ??
+                res['url'] ??
+                res['podUrl'] ??
+                res['podImageUrl'] ??
+                '')
+            .toString(),
+      );
       if (!mounted) return;
       if (url.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -152,12 +164,14 @@ class _OrderDetailBottomSheetState extends State<OrderDetailBottomSheet>
         );
         return;
       }
-      final apiHost = Uri.parse(ApiConfig.baseUrl).host;
-      final urlHost = Uri.tryParse(url)?.host ?? '';
-      final token = ApiClient().accessToken;
-      final headers = (urlHost == apiHost && token != null && token.isNotEmpty)
-          ? <String, String>{'Authorization': 'Bearer $token'}
-          : null;
+      Map<String, String>? headersFor(String targetUrl) {
+        final apiHost = Uri.parse(ApiConfig.baseUrl).host;
+        final urlHost = Uri.tryParse(targetUrl)?.host ?? '';
+        final token = ApiClient().accessToken;
+        return (urlHost == apiHost && token != null && token.isNotEmpty)
+            ? <String, String>{'Authorization': 'Bearer $token'}
+            : null;
+      }
       await showDialog<void>(
         context: context,
         builder: (ctx) => Dialog(
@@ -188,7 +202,7 @@ class _OrderDetailBottomSheetState extends State<OrderDetailBottomSheet>
               InteractiveViewer(
                 child: Image.network(
                   url,
-                  headers: headers,
+                  headers: headersFor(url),
                   fit: BoxFit.contain,
                   height: 360,
                   loadingBuilder: (context, child, progress) {
@@ -203,7 +217,8 @@ class _OrderDetailBottomSheetState extends State<OrderDetailBottomSheet>
                   errorBuilder: (_, _, _) => const Padding(
                     padding: EdgeInsets.all(24),
                     child: Text(
-                      'Không tải được ảnh POD.',
+                      'Không tải được ảnh POD. Vui lòng kiểm tra kết nối mạng hoặc thử lại sau.',
+                      textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white70),
                     ),
                   ),

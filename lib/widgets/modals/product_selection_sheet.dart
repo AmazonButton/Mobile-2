@@ -544,33 +544,6 @@ class _ProductSelectionSheetState extends State<ProductSelectionSheet>
                     ),
 
                     const SizedBox(height: 12),
-
-                    // ── Freeship Notification ──
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
-                        children: [
-                          Icon(
-                            LucideIcons.check,
-                            size: 15,
-                            color: Color(0xFF16A34A),
-                          ),
-                          SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              'Freeship cho đơn từ 150.000đ',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w500,
-                                color: Color(0xFF16A34A),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 12),
                   ],
                 ),
               ),

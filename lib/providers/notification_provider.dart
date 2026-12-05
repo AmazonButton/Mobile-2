@@ -568,7 +568,7 @@ class NotificationProvider extends ChangeNotifier {
     final deviceId = (payload['deviceId'] ?? payload['id'] ?? '').toString().trim();
     if (deviceId.isEmpty) return;
     final alertType =
-        (payload['alertType'] ?? payload['type'] ?? 'HARDWARE_FAULT')
+        (payload['faultType'] ?? payload['alertType'] ?? payload['type'] ?? 'HARDWARE_FAULT')
             .toString()
             .toUpperCase();
     final buttonName =
@@ -598,10 +598,10 @@ class NotificationProvider extends ChangeNotifier {
         'Nút "$buttonName" ($deviceId) vừa gửi cảnh báo dung lượng pin thấp dưới 20%.',
       ),
       _ => (
-        'Sự cố phần cứng nút: $buttonName',
+        'Cảnh báo thiết bị: $buttonName',
         (payload['message']?.toString().trim().isNotEmpty == true)
             ? payload['message'].toString()
-            : 'Nút "$buttonName" ($deviceId) báo lỗi phần cứng ($alertType). Bạn có thể tạo phiếu bảo hành đổi 1-1.',
+            : 'Nút "$buttonName" ($deviceId) gặp sự cố kết nối hoặc phần cứng. Vui lòng kiểm tra nguồn pin và Wi-Fi của nút.',
       ),
     };
 

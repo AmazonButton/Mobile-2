@@ -1509,49 +1509,52 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                               contract.refunds,
                             ),
                             const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
+                            Row(
                               children: [
-                                OutlinedButton.icon(
-                                  onPressed: _busy
-                                      ? null
-                                      : () => _showRentalDetail(contract),
-                                  icon: const Icon(LucideIcons.fileText, size: 15),
-                                  label: const Text('Chi tiết'),
-                                ),
-                                if (contract.canExtend)
-                                  FilledButton.icon(
+                                Expanded(
+                                  child: OutlinedButton.icon(
                                     onPressed: _busy
                                         ? null
-                                        : () => _extendContract(contract),
-                                    icon: const Icon(LucideIcons.calendarPlus, size: 15),
-                                    label: const Text('Gia hạn thuê'),
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: const Color(0xFF2563EB),
-                                    ),
-                                  ),
-                                if (contract.canCancelBeforeHandover)
-                                  OutlinedButton.icon(
-                                    onPressed: _busy
-                                        ? null
-                                        : () => _confirmCancelRental(contract),
-                                    icon: const Icon(
-                                      LucideIcons.xCircle,
-                                      size: 15,
-                                      color: Color(0xFFDC2626),
-                                    ),
-                                    label: Text(
-                                      (contract.status == 'ACTIVE' ||
-                                              contract.status == 'EXPIRED')
-                                          ? 'Hủy & trả nút'
-                                          : 'Hủy hợp đồng',
-                                      style: const TextStyle(color: Color(0xFFDC2626)),
-                                    ),
+                                        : () => _showRentalDetail(contract),
+                                    icon: const Icon(LucideIcons.fileText, size: 15),
+                                    label: const Text('Chi tiết'),
                                     style: OutlinedButton.styleFrom(
-                                      side: const BorderSide(color: Color(0xFFFECACA)),
+                                      padding: const EdgeInsets.symmetric(vertical: 11),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
                                     ),
                                   ),
+                                ),
+                                if (contract.canCancelBeforeHandover) ...[
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: _busy
+                                          ? null
+                                          : () => _confirmCancelRental(contract),
+                                      icon: const Icon(
+                                        LucideIcons.xCircle,
+                                        size: 15,
+                                        color: Color(0xFFDC2626),
+                                      ),
+                                      label: Text(
+                                        (contract.status == 'ACTIVE' ||
+                                                contract.status == 'EXPIRED')
+                                            ? 'Hủy & trả nút'
+                                            : 'Hủy hợp đồng',
+                                        style: const TextStyle(color: Color(0xFFDC2626)),
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(vertical: 11),
+                                        side: const BorderSide(color: Color(0xFFFECACA)),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ],

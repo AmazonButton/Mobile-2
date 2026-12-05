@@ -1239,7 +1239,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                         Text(
                           (context.read<UserProvider?>()?.isStoreOwner ?? false)
                               ? 'Cửa hàng chưa được cấp phát nút bấm'
-                              : 'Chưa có gói cọc nút bấm đủ điều kiện',
+                              : 'Chưa được kích hoạt gói',
                           style: const TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700,
@@ -1250,7 +1250,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                         Text(
                           (context.read<UserProvider?>()?.isStoreOwner ?? false)
                               ? 'Cửa hàng của bạn chưa được Admin cấp phát nút bấm nào vào kho. Vui lòng chờ Admin cấp phát nút trước khi quét và kết nối.'
-                              : 'Bạn cần mua và thanh toán gói cọc nút bấm (trạng thái Chờ nhận nút hoặc Đang hoạt động) trước khi kết nối BLE và cấu hình nút.',
+                              : 'Chưa được kích hoạt gói, hãy ra cửa hàng đặt cọc nút và kích hoạt nhé.',
                           style: const TextStyle(
                             fontSize: 12.5,
                             color: Color(0xFF78350F),
@@ -1278,7 +1278,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                               ),
                             ),
                             child: const Text(
-                              'Mua gói cọc nút bấm ngay',
+                              'Xem gói & hợp đồng thuê nút',
                               style: TextStyle(fontWeight: FontWeight.w700),
                             ),
                           ),

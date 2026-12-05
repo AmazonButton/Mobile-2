@@ -49,8 +49,6 @@ class DeviceCard extends StatelessWidget {
     final showLiveTelemetry = isOnline && isPaired;
     final hasInactivityNote =
         isPaired && inactivityText != null && inactivityText!.trim().isNotEmpty;
-    final ordering = state == 'ordering';
-    final ordered = state == 'ordered';
     final cardTap = selectionMode ? (onToggleSelect ?? onTap) : onTap;
 
     return TactilePress(
@@ -417,75 +415,6 @@ class DeviceCard extends StatelessWidget {
                         ),
                       ),
                     ],
-                  ),
-                ),
-              ),
-            ] else if (!selectionMode &&
-                showOrderButton &&
-                onOrder != null &&
-                showLiveTelemetry &&
-                canOrder &&
-                !unassigned) ...[
-              const SizedBox(height: 10),
-              InkWell(
-                onTap: ordering
-                    ? null
-                    : () {
-                        HapticFeedback.mediumImpact();
-                        onOrder?.call();
-                      },
-                borderRadius: BorderRadius.circular(10),
-                child: AnimatedContainer(
-                  width: double.infinity,
-                  duration: AppMotion.fastDuration,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: ordered
-                        ? const Color(0xFF059669)
-                        : const Color(0xFF0E6BA8),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Center(
-                    child: ordering
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                Colors.white,
-                              ),
-                            ),
-                          )
-                        : Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                ordered
-                                    ? LucideIcons.check
-                                    : LucideIcons.zap,
-                                size: 14,
-                                color: Colors.white,
-                              ),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  ordered ? 'Đã đặt' : 'Đặt nhanh',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
                   ),
                 ),
               ),

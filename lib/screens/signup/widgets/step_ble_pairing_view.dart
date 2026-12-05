@@ -457,7 +457,7 @@ class StepBlePairingViewState extends State<StepBlePairingView> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text(
-                    'Chưa có gói cọc nút bấm đủ điều kiện',
+                    'Chưa được kích hoạt gói',
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
@@ -466,7 +466,7 @@ class StepBlePairingViewState extends State<StepBlePairingView> {
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Bạn cần mua và thanh toán gói cọc nút bấm trước khi quét Bluetooth và ghép nối nút. Hãy bỏ qua bước này để vào app đăng ký gói cọc nút nhé.',
+                    'Chưa được kích hoạt gói, hãy ra cửa hàng đặt cọc nút và kích hoạt nhé.',
                     style: TextStyle(
                       fontSize: 12.5,
                       color: Color(0xFF78350F),
