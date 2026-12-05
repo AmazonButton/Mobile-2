@@ -10,11 +10,9 @@ import '../../../services/api_config.dart';
 import '../../../services/media_api_service.dart';
 import '../../../services/order_updates.dart';
 import '../../../services/orders_api_service.dart';
-import '../../../services/payments_api_service.dart';
 import '../../../widgets/sample_a.dart';
 import 'order_card_item.dart';
 import 'order_server_timeline.dart';
-import 'payos_qr_payment_sheet.dart';
 
 class OrderDetailBottomSheet extends StatefulWidget {
   final OrderModel order;
@@ -87,45 +85,6 @@ class _OrderDetailBottomSheetState extends State<OrderDetailBottomSheet>
     }
   }
 
-  Future<void> _handleSwitchPaymentMethod() async {
-    if (_advancing) return;
-    final target = _order.isPayos ? 'COD' : 'PAYOS';
-    final label = target == 'PAYOS' ? 'Chuyển khoản PayOS' : 'Tiền mặt (COD)';
-    setState(() => _advancing = true);
-    try {
-      await PaymentsApiService().changeOrderPaymentMethod(
-        orderId: _order.id,
-        paymentMethod: target,
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: const Color(0xFF059669),
-          content: Text('Đã đổi phương thức thanh toán sang $label.'),
-        ),
-      );
-      await _reload();
-      if (mounted && target == 'PAYOS') {
-        await PayosQrPaymentSheet.show(context, order: _order);
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: const Color(0xFFDC2626),
-            content: Text(
-              e is ApiException
-                  ? e.message
-                  : 'Không thể đổi phương thức thanh toán.',
-            ),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _advancing = false);
-    }
-  }
-
   Future<void> _handleViewPodPhoto() async {
     if (_advancing) return;
     setState(() => _advancing = true);
@@ -135,7 +94,7 @@ class _OrderDetailBottomSheetState extends State<OrderDetailBottomSheet>
         if (u.isEmpty) return '';
         if (!u.startsWith('http://') && !u.startsWith('https://')) {
           final baseUri = Uri.parse(ApiConfig.baseUrl);
-          if (u.startsWith('/api/')) {
+          if (u.startsWith('/api/') || u.startsWith('/uploads/')) {
             u = '${baseUri.origin}$u';
           } else {
             final base = ApiConfig.baseUrl.endsWith('/')
@@ -608,14 +567,6 @@ class _OrderDetailBottomSheetState extends State<OrderDetailBottomSheet>
       onStoreFailDelivery: widget.isStoreOwner && rawSt == 'SHIPPING'
           ? _handleStoreFailDelivery
           : null,
-      onSwitchPaymentMethod:
-          !widget.isStoreOwner &&
-              !widget.isAdmin &&
-              !_order.isPaid &&
-              !_order.isCancelled &&
-              !_order.isCompleted
-          ? _handleSwitchPaymentMethod
-          : null,
       onViewPodPhoto: (rawSt == 'DELIVERED' || rawSt == 'COMPLETED')
           ? _handleViewPodPhoto
           : null,
@@ -635,7 +586,6 @@ class _OrderDetailContent extends StatelessWidget {
       onAdvanceStatus,
       onStoreReject,
       onStoreFailDelivery,
-      onSwitchPaymentMethod,
       onViewPodPhoto;
   final bool isStoreOwner, isAdmin, advancing;
   final String? storeActionLabel;
@@ -654,7 +604,6 @@ class _OrderDetailContent extends StatelessWidget {
     this.onAdvanceStatus,
     this.onStoreReject,
     this.onStoreFailDelivery,
-    this.onSwitchPaymentMethod,
     this.onViewPodPhoto,
     required this.entries,
     required this.loading,
@@ -849,7 +798,10 @@ class _OrderDetailContent extends StatelessWidget {
               OrderTimeline(rawStatus: order.rawStatus),
               const SizedBox(height: 16),
               if (entries.isNotEmpty || (!loading && timelineError == null))
-                OrderServerTimeline(entries: entries),
+                OrderServerTimeline(
+                  entries: entries,
+                  onViewPodPhoto: onViewPodPhoto,
+                ),
               if (order.apartment.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 ACard(
@@ -915,15 +867,6 @@ class _OrderDetailContent extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                order.isPaid
-                    ? 'Đã thanh toán · ${order.paymentMethod}'
-                    : order.isPayos
-                    ? 'Chưa thanh toán · PayOS'
-                    : 'Thanh toán khi nhận hàng',
-                style: SampleA.caption,
-              ),
               const SizedBox(height: 24),
               if (isStoreOwner && storeActionLabel != null && onAdvanceStatus != null) ...[
                 AButton(
@@ -948,27 +891,6 @@ class _OrderDetailContent extends StatelessWidget {
                   kind: AButtonKind.danger,
                   busy: advancing,
                   onPressed: advancing ? null : onStoreReject,
-                ),
-                const SizedBox(height: 12),
-              ],
-              if (!isStoreOwner && !isAdmin && order.canPay) ...[
-                AButton(
-                  label: order.isPayos
-                      ? 'Thanh toán'
-                      : 'Thanh toán trước bằng PayOS',
-                  onPressed: () =>
-                      PayosQrPaymentSheet.show(context, order: order),
-                ),
-                const SizedBox(height: 12),
-              ],
-              if (onSwitchPaymentMethod != null) ...[
-                AButton(
-                  label: order.isPayos
-                      ? 'Đổi sang thanh toán tiền mặt (COD)'
-                      : 'Đổi sang thanh toán PayOS',
-                  kind: AButtonKind.secondary,
-                  busy: advancing,
-                  onPressed: advancing ? null : onSwitchPaymentMethod,
                 ),
                 const SizedBox(height: 12),
               ],

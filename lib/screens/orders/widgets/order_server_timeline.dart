@@ -7,7 +7,12 @@ import '../../../widgets/sample_a.dart';
 
 class OrderServerTimeline extends StatelessWidget {
   final List<OrderTimelineEntry> entries;
-  const OrderServerTimeline({super.key, required this.entries});
+  final VoidCallback? onViewPodPhoto;
+  const OrderServerTimeline({
+    super.key,
+    required this.entries,
+    this.onViewPodPhoto,
+  });
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -50,8 +55,12 @@ class OrderServerTimeline extends StatelessWidget {
                         height: 80,
                         child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
                       ),
-                      errorWidget: (_, _, _) =>
-                          const Text('Không thể tải ảnh xác nhận giao hàng.'),
+                      errorWidget: (_, _, _) => onViewPodPhoto != null
+                          ? TextButton(
+                              onPressed: onViewPodPhoto,
+                              child: const Text('Nhấn để xem ảnh xác nhận giao hàng (POD)'),
+                            )
+                          : const Text('Không thể tải ảnh xác nhận giao hàng.'),
                     ),
                   ),
                 ),
