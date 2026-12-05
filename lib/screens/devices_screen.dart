@@ -607,28 +607,41 @@ class _DevicesScreenState extends State<DevicesScreen> {
                             ),
                           ],
                           if (isCustomer) ...[
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
+                            Row(
                               children: [
-                                _filterChip(
-                                  'ALL',
-                                  'Tất cả (${sorted.length})',
-                                  _filter == 'ALL',
+                                Expanded(
+                                  child: _filterChip(
+                                    'ALL',
+                                    'Tất cả (${sorted.length})',
+                                    _filter == 'ALL',
+                                  ),
                                 ),
-                                _filterChip(
-                                  'PAIRED',
-                                  'Đã ghép nối (${pairedList.length})',
-                                  _filter == 'PAIRED',
-                                  activeColor: const Color(0xFF059669),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _filterChip(
+                                    'PAIRED',
+                                    'Đã ghép nối (${pairedList.length})',
+                                    _filter == 'PAIRED',
+                                    activeColor: const Color(0xFF059669),
+                                  ),
                                 ),
-                                _filterChip(
-                                  'UNPAIRED',
-                                  'Chưa ghép nối (${unpairedList.length})',
-                                  _filter == 'UNPAIRED',
-                                  activeColor: const Color(0xFF64748B),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _filterChip(
+                                    'UNPAIRED',
+                                    'Chưa ghép nối (${unpairedList.length})',
+                                    _filter == 'UNPAIRED',
+                                    activeColor: const Color(0xFF64748B),
+                                  ),
                                 ),
-                                if (sorted.length > 1 || unpairedList.isNotEmpty)
+                              ],
+                            ),
+                            if (sorted.length > 1 || unpairedList.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
                                   InkWell(
                                     onTap: () {
                                       setState(() {
@@ -688,8 +701,9 @@ class _DevicesScreenState extends State<DevicesScreen> {
                                       ),
                                     ),
                                   ),
-                              ],
-                            ),
+                                ],
+                              ),
+                            ],
                             const SizedBox(height: 12),
                             if (_cleanupMode) ...[
                               Container(
@@ -905,7 +919,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
       onTap: () => setState(() => _filter = value),
       borderRadius: BorderRadius.circular(20),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: active ? activeColor.withValues(alpha: 0.1) : Colors.white,
           borderRadius: BorderRadius.circular(20),
@@ -913,12 +927,18 @@ class _DevicesScreenState extends State<DevicesScreen> {
             color: active ? activeColor : const Color(0xFFE2E8F0),
           ),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: active ? activeColor : const Color(0xFF475569),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: active ? activeColor : const Color(0xFF475569),
+              ),
+            ),
           ),
         ),
       ),
