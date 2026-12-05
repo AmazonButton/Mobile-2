@@ -296,7 +296,7 @@ class DeviceProvider extends ChangeNotifier {
         await forgetPairedDeviceId(id);
       } catch (e) {
         failed++;
-        lastError = e.toString().replaceFirst('Exception: ', '');
+        lastError = friendlyErrorMessage(e, fallback: 'Không thể gỡ thiết bị.');
       }
     }
 

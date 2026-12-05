@@ -124,7 +124,10 @@ class OrderProvider extends ChangeNotifier with WidgetsBindingObserver {
       onOrdersLoaded?.call(_orders);
     } catch (error) {
       if (!_disposed && version == _generation) {
-        _errorMessage = error.toString();
+        _errorMessage = friendlyErrorMessage(
+          error,
+          fallback: 'Không thể tải danh sách đơn hàng.',
+        );
       }
     } finally {
       if (!_disposed && version == _generation) {

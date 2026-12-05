@@ -417,13 +417,18 @@ class _StoreCatalogScreenState extends State<StoreCatalogScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              'Tổng tạm tính',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF334155),
+                            const Expanded(
+                              child: Text(
+                                'Tổng tạm tính',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF334155),
+                                ),
                               ),
                             ),
+                            const SizedBox(width: 8),
                             Text(
                               _formatVnd(_totalCartAmount),
                               style: const TextStyle(

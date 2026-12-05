@@ -603,7 +603,15 @@ class _CashflowScreenState extends State<CashflowScreen> {
                   : null,
               child: const Text('Trang trước'),
             ),
-            Text('Trang $_page / $_totalPages', style: const TextStyle(fontWeight: FontWeight.w700)),
+            Flexible(
+              child: Text(
+                'Trang $_page / $_totalPages',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
             OutlinedButton(
               onPressed: _page < _totalPages
                   ? () {

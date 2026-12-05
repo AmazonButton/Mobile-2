@@ -531,7 +531,7 @@ class NotificationProvider extends ChangeNotifier {
           id: 'dev_lowbat_${d.id}',
           title: 'Pin yếu ($effectiveBat%): ${d.name}',
           body:
-              'Pin của nút "${d.name}" (${d.id}) chỉ còn $effectiveBat% (ngưỡng cảnh báo ≤ 20%). Vui lòng sạc hoặc gửi yêu cầu đổi bảo hành 1-1.',
+              'Pin của nút "${d.name}" (${d.id}) chỉ còn $effectiveBat% (ngưỡng cảnh báo ≤ 20%). Vui lòng sạc pin cho nút để đảm bảo đặt hàng ổn định.',
           type: 'LOW_BATTERY',
           deviceId: d.id,
         )) {

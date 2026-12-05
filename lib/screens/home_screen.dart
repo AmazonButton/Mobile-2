@@ -1093,7 +1093,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 ),
                 const SizedBox(height: 10),
                 const Text(
-                  'Kho nút bấm, Bảo hành & Thu hồi',
+                  'Kho nút bấm & Thu hồi thiết bị',
                   style: TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.w800,
@@ -1102,7 +1102,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Nhập kho, cấp phát nút cho đại lý, triển khai mẫu hàng loạt, xử lý bảo hành 1-1 và kiểm tra nút khách trả.',
+                  'Nhập kho, cấp phát nút cho đại lý, triển khai mẫu hàng loạt và kiểm tra thu hồi nút khách trả.',
                   style: TextStyle(
                     fontSize: 12.5,
                     height: 1.45,
@@ -1246,9 +1246,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 accent: const Color(0xFF0891B2),
                 softBg: const Color(0xFFECFEFF),
                 icon: LucideIcons.shieldCheck,
-                title: 'Bảo hành kỹ thuật (Đổi 1-1 & Khóa nút)',
+                title: 'Giám sát thiết bị & Xử lý sự cố',
                 subtitle:
-                    'Xử lý phiếu bảo hành, đổi nút kế thừa hợp đồng thuê, khóa nút lỗi gửi Admin duyệt hoàn cọc.',
+                    'Theo dõi nhịp tim kết nối, pin yếu và thu hồi nút lỗi về Kho Nút Bấm Trống.',
                 onTap: () => MainLayout.switchToTab(context, 2),
               ),
               const SizedBox(height: 10),

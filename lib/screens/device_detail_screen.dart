@@ -53,6 +53,69 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
   _DevicePage _page = _DevicePage.overview;
   bool _wifiChanged = false;
   bool _checkingLiveness = false;
+  bool _submittingReturn = false;
+  bool _returnRequestedLocally = false;
+
+  Future<void> _handleRequestDeviceReturn(String targetDeviceId) async {
+    final cleanId = targetDeviceId.trim();
+    if (cleanId.isEmpty) {
+      _showToast('Không xác định được mã thiết bị để gửi yêu cầu trả nút.');
+      return;
+    }
+    if (_submittingReturn) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text(
+          'Xác nhận gửi yêu cầu trả nút?',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+        ),
+        content: SingleChildScrollView(
+          child: Text(
+            'Yêu cầu trả nút $cleanId sẽ được gửi ngay sang bộ phận Nhận nút trả. Nhân viên sẽ đến thu hồi nút, kiểm tra tình trạng hư hỏng và hoàn cọc tiền mặt trực tiếp theo tỷ lệ nguyên vẹn.',
+            style: const TextStyle(fontSize: 13.5, height: 1.45, color: Color(0xFF475569)),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB45309)),
+            child: const Text('Gửi yêu cầu trả nút'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _submittingReturn = true);
+    try {
+      final res = await DevicesApiService().requestDeviceReturn(cleanId);
+      if (!mounted) return;
+      setState(() => _returnRequestedLocally = true);
+      try {
+        await context.read<DeviceProvider>().refreshDevices();
+      } catch (_) {}
+      final msg = (res['message'] ?? '').toString().trim();
+      _showToast(
+        msg.isNotEmpty
+            ? msg
+            : 'Đã gửi yêu cầu trả nút! Nhân viên sẽ đến thu hồi nút.',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      _showToast(
+        e is ApiException
+            ? e.message
+            : 'Không thể gửi yêu cầu trả nút lúc này. Vui lòng thử lại.',
+      );
+    } finally {
+      if (mounted) setState(() => _submittingReturn = false);
+    }
+  }
 
   @override
   void initState() {
@@ -558,6 +621,10 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
     final isReady = isPaired && !offline && (device?.canOrder ?? true);
     final String? inactivityLabel = device?.inactivitySummary() as String?;
     final bool prolongedInactive = device?.isProlongedInactive() == true;
+    final bool isReturnRequested =
+        _returnRequestedLocally ||
+        device?.inventoryState == 'RETURN_IN_TRANSIT' ||
+        device?.rentalStatus == 'RETURN_REQUESTED';
 
     return PopScope(
       canPop: _page == _DevicePage.overview,
@@ -1644,16 +1711,30 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                             ),
                             const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
                             _SettingsTile(
-                              icon: LucideIcons.rotateCcw,
+                              icon: isReturnRequested ? LucideIcons.clock : LucideIcons.rotateCcw,
                               iconColor: const Color(0xFFB45309),
                               iconBg: const Color(0xFFFEF3C7),
-                              title: 'Thu hồi / Trả nút về kho',
-                              subtitle: 'Gửi yêu cầu trả nút thuê & nhận hoàn tiền cọc',
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => const CustomerButtonsScreen(initialTab: 1),
-                                ),
-                              ),
+                              title: isReturnRequested
+                                  ? 'Đã gửi yêu cầu trả nút · Chờ nhân viên thu hồi'
+                                  : _submittingReturn
+                                      ? 'Đang gửi yêu cầu trả nút...'
+                                      : 'Gửi yêu cầu trả nút',
+                              subtitle: isReturnRequested
+                                  ? 'Chạm để theo dõi hợp đồng & kiểm tra hoàn cọc'
+                                  : 'Thu hồi nút & nhận hoàn tiền cọc trực tiếp',
+                              onTap: isReturnRequested
+                                  ? () => Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => const CustomerButtonsScreen(initialTab: 1),
+                                        ),
+                                      )
+                                  : () {
+                                      if (!_submittingReturn) {
+                                        _handleRequestDeviceReturn(
+                                          device?.id ?? widget.deviceId ?? '',
+                                        );
+                                      }
+                                    },
                             ),
                             const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
                             _SettingsTile(

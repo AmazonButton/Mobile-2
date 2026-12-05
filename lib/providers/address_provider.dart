@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/address_model.dart';
 import '../services/address_api_service.dart';
+import '../services/api_client.dart';
 import '../services/user_profile_service.dart';
 
 class AddressProvider extends ChangeNotifier {
@@ -60,7 +61,7 @@ class AddressProvider extends ChangeNotifier {
       _addresses = [];
       _selectedAddress = null;
       _userProfileService.updateAddress('');
-      _errorMessage = e.toString();
+      _errorMessage = friendlyErrorMessage(e, fallback: 'Không thể tải danh sách địa chỉ.');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -89,7 +90,7 @@ class AddressProvider extends ChangeNotifier {
       notifyListeners();
       return created;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = friendlyErrorMessage(e, fallback: 'Không thể thêm địa chỉ.');
       notifyListeners();
       return null;
     } finally {
@@ -126,7 +127,7 @@ class AddressProvider extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = friendlyErrorMessage(e, fallback: 'Không thể cập nhật địa chỉ.');
       notifyListeners();
       return false;
     } finally {
@@ -159,7 +160,7 @@ class AddressProvider extends ChangeNotifier {
       notifyListeners();
       return success;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = friendlyErrorMessage(e, fallback: 'Không thể xóa địa chỉ.');
       notifyListeners();
       return false;
     } finally {
@@ -184,7 +185,7 @@ class AddressProvider extends ChangeNotifier {
         return true;
       }
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = friendlyErrorMessage(e, fallback: 'Không thể đặt địa chỉ mặc định.');
       notifyListeners();
     }
     return false;

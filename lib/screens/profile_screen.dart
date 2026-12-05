@@ -802,8 +802,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         isSystemStaff
                             ? const [
                                 '1. Kho & cấp phát nút: đăng ký mới, sinh lô, nhập CSV, cấp phát về custodyStoreId của đại lý và quản lý mẫu nút.',
-                                '2. Bảo hành thiết bị: lập phiếu, duyệt đổi 1-1 kế thừa hợp đồng thuê hoặc khóa nút lỗi chuyển hoàn cọc chờ Admin duyệt.',
-                                '3. Nhận nút trả: kiểm tra ngoại quan thiết bị khách hoàn trả và xác nhận nhập lại kho.',
+                                '2. Giám sát & thu hồi: theo dõi tình trạng thiết bị và kiểm định trả nút theo mức A/B/C/D.',
+                                '3. Nhận nút trả: kiểm tra ngoại quan thiết bị khách hoàn trả, hoàn cọc tiền mặt trực tiếp và khôi phục về Kho Nút Bấm Trống.',
                               ]
                             : isStoreOwner
                                 ? const [
@@ -845,7 +845,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         'Điều khoản dịch vụ',
                         const [
                           'Người dùng chịu trách nhiệm bảo mật thông tin đăng nhập, mã ghép nối thiết bị và kiểm tra chính xác sản phẩm gắn trên nút bấm.',
-                          'Mọi thao tác thuê nút, bảo hành đổi 1-1 và hoàn cọc tuân thủ đúng quy trình đối soát giữa khách hàng, cửa hàng và nền tảng.',
+                          'Mọi thao tác thuê nút, thu hồi kiểm định A/B/C/D và hoàn cọc tuân thủ đúng quy trình đối soát giữa khách hàng, cửa hàng và nền tảng.',
                           'Tổng đài hỗ trợ kỹ thuật SmartOrder: 1900 6868.',
                         ],
                       ),

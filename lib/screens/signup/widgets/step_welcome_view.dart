@@ -42,9 +42,9 @@ class _StepWelcomeViewState extends State<StepWelcomeView> {
     ),
     (
       icon: LucideIcons.shieldCheck,
-      badge: 'An toàn & Đổi mới 1-1',
+      badge: 'Bảo mật IoT',
       title: 'Bảo mật IoT chuẩn HMAC-SHA256.',
-      subtitle: 'Cửa sổ 60s hủy đơn nếu bấm nhầm, đại lý chính hãng freeship 5km.',
+      subtitle: 'Cửa sổ 60s hủy đơn nếu bấm nhầm, giao nhanh từ đại lý chính hãng.',
       accent: Color(0xFF059669),
       softBg: Color(0xFFECFDF5),
     ),

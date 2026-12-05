@@ -580,7 +580,10 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
         setState(() {
           _busy = false;
           _bleScanning = false;
-          _error = e.toString().replaceFirst('Exception: ', '').replaceFirst('Bad state: ', '');
+          _error = friendlyErrorMessage(
+            e,
+            fallback: 'Không thể quét Bluetooth. Vui lòng thử lại.',
+          );
         });
       }
     }
@@ -659,7 +662,10 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = 'Không thể đọc dữ liệu từ nút Bluetooth: $e';
+          _error = friendlyErrorMessage(
+            e,
+            fallback: 'Không thể đọc dữ liệu từ nút Bluetooth. Vui lòng giữ nút 5 giây và thử lại.',
+          );
         });
       }
     }

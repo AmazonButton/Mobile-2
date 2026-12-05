@@ -438,9 +438,10 @@ class _WifiProvisioningSheetState extends State<WifiProvisioningSheet> {
       await _rememberWifiSsid(cleanSsid);
     } catch (e) {
       if (!mounted) return;
-      final msg = e is ApiException
-          ? e.message
-          : e.toString().replaceFirst('Bad state: ', '').replaceFirst('Exception: ', '');
+      final msg = friendlyErrorMessage(
+        e,
+        fallback: 'Nạp Wi-Fi thất bại. Vui lòng thử lại.',
+      );
       setState(() {
         _isConnecting = false;
         _wifiError = msg;

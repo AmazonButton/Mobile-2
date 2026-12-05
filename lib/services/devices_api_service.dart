@@ -297,6 +297,17 @@ class DevicesApiService {
         : <String, dynamic>{'data': response};
   }
 
+  /// Khách hàng gửi yêu cầu trả nút bấm trực tiếp (POST /devices/:id/return-requests)
+  Future<Map<String, dynamic>> requestDeviceReturn(String deviceId) async {
+    final response = await _client.post(
+      '/devices/${Uri.encodeComponent(deviceId)}/return-requests',
+    );
+    invalidateUsageCache();
+    return response is Map<String, dynamic>
+        ? response
+        : <String, dynamic>{'data': response};
+  }
+
   /// Khách hàng tạo phiên chuyển nhượng nút bấm (POST /devices/:id/transfer)
   Future<Map<String, dynamic>> transferDevice(String deviceId) async {
     final response = await _client.post(

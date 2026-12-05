@@ -208,7 +208,7 @@ class ApiClient {
     }
 
     // Handle error envelope from NestJS
-    String errorMessage = 'Yêu cầu thất bại (HTTP $statusCode)';
+    String errorMessage = 'Yêu cầu chưa thể xử lý. Vui lòng thử lại.';
     String? errorCode;
     dynamic details;
 
@@ -409,14 +409,14 @@ class ApiClient {
       }
       throw ApiException(
         message:
-            'Không thể kết nối đến máy chủ (${ApiConfig.baseUrl}). Vui lòng kiểm tra kết nối mạng.',
+            'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.',
         statusCode: 0,
         errorCode: 'NETWORK_ERROR',
       );
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        message: 'Lỗi truyền tải mạng: ${e.toString()}',
+        message: 'Kết nối mạng bị gián đoạn. Vui lòng thử lại.',
         statusCode: -1,
       );
     }
@@ -552,9 +552,53 @@ class ApiClient {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        message: 'Lỗi tải tệp: ${e.toString()}',
+        message: 'Không thể tải tệp lên lúc này. Vui lòng thử lại.',
         statusCode: -1,
       );
     }
   }
+}
+
+/// Chuyển mọi exception kỹ thuật/BLE/mạng thành thông báo tiếng Việt thân thiện cho người dùng.
+String friendlyErrorMessage(
+  Object error, {
+  String fallback = 'Đã xảy ra lỗi. Vui lòng thử lại.',
+}) {
+  if (error is ApiException) {
+    final msg = error.message.trim();
+    return msg.isNotEmpty ? msg : fallback;
+  }
+  if (error is TimeoutException) {
+    return 'Kết nối quá thời gian chờ. Vui lòng thử lại.';
+  }
+  if (error is SocketException) {
+    return 'Không thể kết nối mạng. Vui lòng kiểm tra Wi-Fi hoặc dữ liệu di động.';
+  }
+  if (error is FormatException) {
+    final msg = error.message.trim();
+    return msg.isNotEmpty ? msg : 'Dữ liệu không đúng định dạng.';
+  }
+  final raw = error.toString().trim();
+  final lower = raw.toLowerCase();
+  if (lower.contains('gatt') ||
+      lower.contains('bluetooth') ||
+      lower.contains('flutterblueplus') ||
+      lower.contains('fbp') ||
+      lower.contains('characteristic') ||
+      lower.contains('service not found')) {
+    return 'Kết nối Bluetooth với nút bấm bị gián đoạn. Hãy giữ nút 5 giây (đèn xanh dương nhấp nháy) rồi thử kết nối lại.';
+  }
+  if (lower.contains('socketexception') ||
+      lower.contains('failed host lookup') ||
+      lower.contains('connection refused') ||
+      lower.contains('network')) {
+    return 'Không thể kết nối mạng. Vui lòng kiểm tra lại kết nối Internet.';
+  }
+  if (lower.contains('timeout')) {
+    return 'Kết nối quá thời gian chờ. Vui lòng thử lại.';
+  }
+  if (lower.contains('permission')) {
+    return 'Ứng dụng chưa được cấp quyền cần thiết. Vui lòng kiểm tra cài đặt quyền.';
+  }
+  return fallback;
 }

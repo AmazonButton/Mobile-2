@@ -306,9 +306,10 @@ class StepWifiSetupViewState extends State<StepWifiSetupView> {
       if (!mounted) return;
       setState(() {
         _step4SubPhase = 1;
-        _error = e is ApiException
-            ? e.message
-            : 'Nạp Wi-Fi thất bại: ${e.toString().replaceFirst('Bad state: ', '').replaceFirst('Exception: ', '')}';
+        _error = friendlyErrorMessage(
+          e,
+          fallback: 'Nạp Wi-Fi vào nút thất bại. Vui lòng thử lại.',
+        );
       });
     }
   }
@@ -414,14 +415,19 @@ class StepWifiSetupViewState extends State<StepWifiSetupView> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Mạng Wi-Fi xung quanh',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: SignupTheme.figmaDark,
+                const Expanded(
+                  child: Text(
+                    'Mạng Wi-Fi xung quanh',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: SignupTheme.figmaDark,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 TextButton.icon(
                   onPressed: _isScanningNearby
                       ? null
@@ -774,7 +780,8 @@ class StepWifiSetupViewState extends State<StepWifiSetupView> {
 
           const Spacer(),
           Container(
-            height: 56,
+            constraints: const BoxConstraints(minHeight: 56),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             width: double.infinity,
             decoration: BoxDecoration(
               color: SignupTheme.figmaBlue,
@@ -792,13 +799,17 @@ class StepWifiSetupViewState extends State<StepWifiSetupView> {
                   ),
                 ),
                 SizedBox(width: 12),
-                Text(
-                  'Đang kết nối',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    fontFamily: SignupTheme.fontFamily,
+                Flexible(
+                  child: Text(
+                    'Đang kết nối',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: SignupTheme.fontFamily,
+                    ),
                   ),
                 ),
               ],

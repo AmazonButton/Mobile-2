@@ -266,7 +266,10 @@ class StepBlePairingViewState extends State<StepBlePairingView> {
       if (!mounted) return;
       setState(() {
         _isScanningBle = false;
-        _error = 'Lỗi quét Bluetooth: ${e.toString().replaceFirst('Exception: ', '')}. Bạn có thể nhập mã nút thủ công bên dưới.';
+        _error = friendlyErrorMessage(
+          e,
+          fallback: 'Không thể quét Bluetooth. Bạn có thể nhập mã nút thủ công bên dưới.',
+        );
       });
     }
   }
@@ -391,9 +394,10 @@ class StepBlePairingViewState extends State<StepBlePairingView> {
       if (!mounted) return;
       setState(() {
         _step3SubPhase = 1;
-        _error = e is ApiException
-            ? e.message
-            : 'Ghép nối thất bại: ${e.toString().replaceFirst('Exception: ', '')}';
+        _error = friendlyErrorMessage(
+          e,
+          fallback: 'Ghép nối nút thất bại. Vui lòng thử lại.',
+        );
       });
     }
   }
