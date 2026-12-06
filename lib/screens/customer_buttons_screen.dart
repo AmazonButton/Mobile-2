@@ -274,8 +274,17 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                   retStatus == 'REFUNDED' ||
                   refundStatus == 'REFUNDED';
               final statusLabel = isPending
-                  ? 'Chờ nhân viên thu hồi & kiểm tra nút'
-                  : (isRefunded ? 'Đã hoàn cọc' : retStatus);
+                  ? 'Chờ thu hồi & kiểm tra'
+                  : isRefunded
+                  ? 'Đã hoàn cọc'
+                  : switch (retStatus) {
+                      'PENDING_APPROVAL' => 'Chờ duyệt hoàn cọc',
+                      'APPROVED' => 'Đã duyệt hoàn cọc',
+                      'PROCESSING' => 'Đang hoàn cọc',
+                      'REJECTED' => 'Từ chối hoàn cọc',
+                      'CANCELLED' => 'Đã hủy',
+                      _ => retStatus,
+                    };
 
               final condCode =
                   (entry['damageCondition'] ?? entry['condition'] ?? '')
@@ -345,28 +354,27 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                             ),
                           ),
                         ),
-                        Flexible(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              statusLabel,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.end,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: isPending
-                                    ? const Color(0xFFB45309)
-                                    : const Color(0xFF047857),
-                              ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            statusLabel,
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: isPending
+                                  ? const Color(0xFFB45309)
+                                  : const Color(0xFF047857),
                             ),
                           ),
                         ),
@@ -466,65 +474,84 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
           final rawStatus = (detail['status'] ?? contract.status).toString().toUpperCase();
           final expiryRaw = detail['effectiveExpiresAt'] ?? detail['endDate'] ?? contract.displayExpiryDate;
           final rentAmount = detail['totalRentAmount'] ?? detail['rentTotal'];
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Chi tiết hợp đồng ${contract.code}',
-                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          String formatButtonStatus(String raw) {
+            return switch (raw.trim().toUpperCase()) {
+              'ACTIVE' => 'Đang hoạt động',
+              'PENDING_HANDOVER' => 'Chờ bàn giao',
+              'DISABLED' => 'Tạm khóa',
+              'RETURN_REQUESTED' => 'Chờ trả nút',
+              'RETURNED' => 'Đã hoàn trả',
+              'AVAILABLE' || 'IN_WAREHOUSE' => 'Trong kho',
+              _ => raw,
+            };
+          }
+
+          return SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Chi tiết hợp đồng ${contract.code}',
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                          ),
                         ),
-                      ),
-                      IconButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        icon: const Icon(LucideIcons.x, size: 18),
-                      ),
-                    ],
-                  ),
-                  const Divider(height: 16),
-                  Text('Trạng thái: ${rawStatus == contract.status ? contract.statusLabel : rawStatus}'),
-                  const SizedBox(height: 4),
-                  if (detail['startDate'] != null || contract.startDate != null)
-                    Text('Ngày bắt đầu: ${_formatVnDate(detail['startDate'] ?? contract.startDate)}'),
-                  if (expiryRaw != null)
-                    Text('Hết hạn hiệu lực: ${_formatVnDate(expiryRaw, withTime: true)}'),
-                  if (detail['monthlyFee'] != null || contract.monthlyFee != null)
-                    Text(
-                      'Cước hàng tháng: ${CurrencyFormatter.format(_parseNum(detail['monthlyFee'] ?? contract.monthlyFee))}',
+                        IconButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(LucideIcons.x, size: 18),
+                        ),
+                      ],
                     ),
-                  if (rentAmount != null)
-                    Text('Tổng cước gói đã tính: ${CurrencyFormatter.format(_parseNum(rentAmount))}'),
-                  Text(
-                    'Tiền cọc hoàn 100%: ${CurrencyFormatter.format(_parseNum(detail['depositAmount'], fallback: contract.depositAmount))}',
-                    style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
-                  ),
-                  if (buttons.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    const Text('Thiết bị thuộc hợp đồng:', style: TextStyle(fontWeight: FontWeight.w700)),
-                    for (final b in buttons.whereType<Map>())
-                      Text('• ${b['buttonCode'] ?? b['deviceId'] ?? b['id']} (${b['status'] ?? ''})'),
+                    const Divider(height: 16),
+                    Text('Trạng thái: ${rawStatus == contract.status ? contract.statusLabel : rawStatus}'),
+                    const SizedBox(height: 4),
+                    if (detail['startDate'] != null || contract.startDate != null)
+                      Text('Ngày bắt đầu: ${_formatVnDate(detail['startDate'] ?? contract.startDate)}'),
+                    if (expiryRaw != null)
+                      Text('Hết hạn hiệu lực: ${_formatVnDate(expiryRaw, withTime: true)}'),
+                    if (detail['monthlyFee'] != null || contract.monthlyFee != null)
+                      Text(
+                        'Cước hàng tháng: ${CurrencyFormatter.format(_parseNum(detail['monthlyFee'] ?? contract.monthlyFee))}',
+                      ),
+                    if (rentAmount != null)
+                      Text('Tổng cước gói đã tính: ${CurrencyFormatter.format(_parseNum(rentAmount))}'),
+                    Text(
+                      'Tiền cọc hoàn 100%: ${CurrencyFormatter.format(_parseNum(detail['depositAmount'], fallback: contract.depositAmount))}',
+                      style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                    ),
+                    if (buttons.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      const Text('Thiết bị thuộc hợp đồng:', style: TextStyle(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      for (final b in buttons.whereType<Map>())
+                        Text(
+                          '• ${b['buttonCode'] ?? b['deviceId'] ?? b['id']} (${formatButtonStatus((b['status'] ?? '').toString())})',
+                        ),
+                    ],
+                    _buildReturnInspectionSection(
+                      detail['returns'] is List
+                          ? (detail['returns'] as List)
+                                .whereType<Map>()
+                                .map((e) => Map<String, dynamic>.from(e))
+                                .toList()
+                          : contract.returns,
+                      detail['refunds'] is List
+                          ? (detail['refunds'] as List)
+                                .whereType<Map>()
+                                .map((e) => Map<String, dynamic>.from(e))
+                                .toList()
+                          : contract.refunds,
+                    ),
+                    const SizedBox(height: 8),
                   ],
-                  _buildReturnInspectionSection(
-                    detail['returns'] is List
-                        ? (detail['returns'] as List)
-                              .whereType<Map>()
-                              .map((e) => Map<String, dynamic>.from(e))
-                              .toList()
-                        : contract.returns,
-                    detail['refunds'] is List
-                        ? (detail['refunds'] as List)
-                              .whereType<Map>()
-                              .map((e) => Map<String, dynamic>.from(e))
-                              .toList()
-                        : contract.refunds,
-                  ),
-                ],
+                ),
               ),
             ),
           );
