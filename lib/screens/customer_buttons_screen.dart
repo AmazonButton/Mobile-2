@@ -1567,7 +1567,9 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                     ),
                                   ),
                                 ),
-                                if (contract.canCancelBeforeHandover) ...[
+                                if (contract.canCancelBeforeHandover &&
+                                    (contract.status == 'ACTIVE' ||
+                                        contract.status == 'EXPIRED')) ...[
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: OutlinedButton.icon(
