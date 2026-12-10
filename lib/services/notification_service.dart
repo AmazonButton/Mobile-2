@@ -32,13 +32,56 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
 
   bool _isInitialized = false;
+  bool _localReady = false;
   String? _cachedToken;
   DateTime? _lastNavTime;
+  final Map<String, DateTime> _recentAlertKeys = {};
 
   String? get cachedToken => _cachedToken;
 
+  /// Khởi tạo hệ thống thông báo cục bộ Android (Channel + Quyền Android 13+) độc lập với Firebase
+  Future<void> initializeLocal() async {
+    if (_localReady) return;
+    try {
+      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const initSettings = InitializationSettings(android: androidInit);
+
+      await _localNotifications.initialize(
+        initSettings,
+        onDidReceiveNotificationResponse: (NotificationResponse response) {
+          if (response.payload != null && response.payload!.isNotEmpty) {
+            _navigateToOrderFromPayload(response.payload);
+          }
+        },
+      );
+
+      final androidPlatform = _localNotifications
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+
+      if (androidPlatform != null) {
+        await androidPlatform.createNotificationChannel(
+          const AndroidNotificationChannel(
+            channelId,
+            channelName,
+            description: channelDescription,
+            importance: Importance.max,
+            playSound: true,
+            enableVibration: true,
+          ),
+        );
+        await androidPlatform.requestNotificationsPermission();
+      }
+      _localReady = true;
+    } catch (e) {
+      debugPrint('[NotificationService] Local notification init error: $e');
+    }
+  }
+
   /// Khởi tạo toàn bộ thiết lập FCM, Notification Channel và Local Notifications
   Future<void> initialize() async {
+    await initializeLocal();
     if (_isInitialized) return;
 
     try {
@@ -57,39 +100,7 @@ class NotificationService {
         '[NotificationService] Notification permission status: ${settings.authorizationStatus}',
       );
 
-      // 2. Khởi tạo plugin hiển thị thông báo cục bộ (Heads-up notification)
-      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-      const initSettings = InitializationSettings(android: androidInit);
-
-      await _localNotifications.initialize(
-        initSettings,
-        onDidReceiveNotificationResponse: (NotificationResponse response) {
-          if (response.payload != null && response.payload!.isNotEmpty) {
-            _navigateToOrderFromPayload(response.payload);
-          }
-        },
-      );
-
-      // 3. Tạo Notification Channel ưu tiên cao cho Android
-      final androidPlatform = _localNotifications
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >();
-
-      if (androidPlatform != null) {
-        await androidPlatform.createNotificationChannel(
-          const AndroidNotificationChannel(
-            channelId,
-            channelName,
-            description: channelDescription,
-            importance: Importance.max,
-            playSound: true,
-            enableVibration: true,
-          ),
-        );
-      }
-
-      // 4. Lắng nghe thông báo khi ứng dụng đang mở (Foreground)
+      // 2. Lắng nghe thông báo khi ứng dụng đang mở (Foreground)
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
         debugPrint(
           '[NotificationService] Foreground message received: ${message.messageId}',
@@ -260,21 +271,24 @@ class NotificationService {
         type: type,
       );
 
-      const androidDetails = AndroidNotificationDetails(
+      final androidDetails = AndroidNotificationDetails(
         channelId,
         channelName,
         channelDescription: channelDescription,
         importance: Importance.max,
         priority: Priority.high,
+        visibility: NotificationVisibility.public,
+        styleInformation: BigTextStyleInformation(body),
         showWhen: true,
         playSound: true,
         enableVibration: true,
         icon: '@mipmap/ic_launcher',
       );
 
-      const details = NotificationDetails(android: androidDetails);
+      final details = NotificationDetails(android: androidDetails);
       final id = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
+      await initializeLocal();
       await _localNotifications.show(
         id,
         title,
@@ -284,6 +298,62 @@ class NotificationService {
       );
     } catch (e) {
       debugPrint('[NotificationService] Error showing local notification: $e');
+    }
+  }
+
+  /// Hiển thị thông báo hệ thống Android (trạng thái + màn hình khóa) có chống trùng lặp
+  Future<void> showSystemAlert({
+    required String dedupeKey,
+    required String title,
+    required String body,
+    String? orderId,
+    String? orderCode,
+    String? type,
+  }) async {
+    final now = DateTime.now();
+    final lastSeen = _recentAlertKeys[dedupeKey];
+    if (lastSeen != null && now.difference(lastSeen).inSeconds < 5) {
+      return;
+    }
+    _recentAlertKeys[dedupeKey] = now;
+    if (_recentAlertKeys.length > 50) {
+      _recentAlertKeys.remove(_recentAlertKeys.keys.first);
+    }
+
+    await initializeLocal();
+    await _recordInAppNotification(
+      title: title,
+      body: body,
+      orderId: orderId,
+      orderCode: orderCode,
+      type: type,
+    );
+
+    try {
+      final androidDetails = AndroidNotificationDetails(
+        channelId,
+        channelName,
+        channelDescription: channelDescription,
+        importance: Importance.max,
+        priority: Priority.high,
+        visibility: NotificationVisibility.public,
+        styleInformation: BigTextStyleInformation(body),
+        showWhen: true,
+        playSound: true,
+        enableVibration: true,
+        icon: '@mipmap/ic_launcher',
+      );
+      final details = NotificationDetails(android: androidDetails);
+      final notifIntId = dedupeKey.hashCode.abs() % 2147483647;
+      await _localNotifications.show(
+        notifIntId,
+        title,
+        body,
+        details,
+        payload: orderId,
+      );
+    } catch (e) {
+      debugPrint('[NotificationService] Error showing system alert: $e');
     }
   }
 

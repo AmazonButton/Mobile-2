@@ -202,6 +202,7 @@ class DevicesApiService {
     String? buttonName,
     String? productId,
     String? storeId,
+    String? addressId,
     int? defaultQuantity,
     int? quantity,
     bool? isActive,
@@ -213,12 +214,34 @@ class DevicesApiService {
     if (buttonName != null) body['buttonName'] = buttonName;
     if (productId != null) body['productId'] = productId;
     if (storeId != null) body['storeId'] = storeId;
+    if (addressId != null) body['addressId'] = addressId;
     if (quantity != null || defaultQuantity != null) {
       body['quantity'] = quantity ?? defaultQuantity;
     }
 
     final response = await _client.put(
       ApiConfig.deviceCustomerConfig(id),
+      body: body,
+    );
+    return response['data'] ?? response;
+  }
+
+  /// Cập nhật keymap nhiều phím (1..9) đa cửa hàng (PUT /devices/:id/keymap)
+  Future<Map<String, dynamic>> updateDeviceKeymap(
+    String id, {
+    String? activeStoreId,
+    String? addressId,
+    bool? replaceAll,
+    required List<Map<String, dynamic>> keymap,
+  }) async {
+    final body = <String, dynamic>{
+      'keymap': keymap,
+      if (activeStoreId != null) 'activeStoreId': activeStoreId,
+      if (addressId != null) 'addressId': addressId,
+      if (replaceAll != null) 'replaceAll': replaceAll,
+    };
+    final response = await _client.put(
+      ApiConfig.deviceKeymap(id),
       body: body,
     );
     return response['data'] ?? response;

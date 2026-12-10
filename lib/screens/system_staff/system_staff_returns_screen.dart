@@ -117,7 +117,7 @@ class _SystemStaffReturnsScreenState extends State<SystemStaffReturnsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Phiếu: ${row['returnCode']} • HĐ: ${row['rentalCode'] ?? '#${row['rentalId']}'}',
+                      'Phiếu: ${row['returnCode']} • HĐ: ${row['rentalCode'] ?? (row['rentalId'] != null ? '#${row['rentalId']}' : 'Gắn trực tiếp')}',
                       style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                     ),
                     const SizedBox(height: 4),
@@ -397,7 +397,7 @@ class _SystemStaffReturnsScreenState extends State<SystemStaffReturnsScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Khách: ${r['customerName'] ?? '—'} • HĐ: ${r['rentalCode'] ?? '#${r['rentalId']}'}',
+                            'Khách: ${r['customerName'] ?? '—'} • HĐ: ${r['rentalCode'] ?? (r['rentalId'] != null ? '#${r['rentalId']}' : 'Gắn trực tiếp')}',
                             style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
                           ),
                           if (refund is Map) ...[

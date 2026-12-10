@@ -327,6 +327,63 @@ class MerchantApiService {
     return _extractMap(res);
   }
 
+  Future<Map<String, dynamic>> createStoreRental(
+    String storeId,
+    Map<String, dynamic> body,
+  ) async {
+    final res = await _client.post(ApiConfig.storeRentals(storeId), body: body);
+    return _extractMap(res);
+  }
+
+  Future<Map<String, dynamic>> handoverActivateStoreRental(
+    String storeId,
+    String rentalId,
+    List<String> buttonIds,
+  ) async {
+    final res = await _client.post(
+      ApiConfig.storeRentalHandoverActivate(storeId, rentalId),
+      body: {'buttonIds': buttonIds},
+    );
+    return _extractMap(res);
+  }
+
+  Future<Map<String, dynamic>> getStoreRentalCustomers(
+    String storeId, {
+    String? search,
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    final q = search != null && search.trim().isNotEmpty
+        ? '&search=${Uri.encodeQueryComponent(search.trim())}'
+        : '';
+    final res = await _client.get(
+      '${ApiConfig.storeRentalCustomers(storeId)}?page=$page&pageSize=$pageSize$q',
+    );
+    return _extractMap(res);
+  }
+
+  Future<Map<String, dynamic>> lookupStoreCustomer(
+    String storeId,
+    String query,
+  ) async {
+    final res = await _client.get(
+      '${ApiConfig.storeCustomerLookup(storeId)}?query=${Uri.encodeQueryComponent(query.trim())}',
+    );
+    return _extractMap(res);
+  }
+
+  Future<Map<String, dynamic>> refundStoreDeposit(
+    String storeId,
+    String rentalId, {
+    String? note,
+  }) async {
+    final res = await _client.post(
+      ApiConfig.storeRentalRefundDeposit(storeId, rentalId),
+      body: {if (note != null && note.trim().isNotEmpty) 'note': note.trim()},
+    );
+    return _extractMap(res);
+  }
+
   // ==================== ANALYTICS ====================
 
   Future<Map<String, dynamic>> getDashboardAnalytics() async {

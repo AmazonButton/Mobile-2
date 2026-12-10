@@ -1175,7 +1175,7 @@ class _SystemStaffDevicesScreenState extends State<SystemStaffDevicesScreen> {
           'doublePressAction': 'CANCEL_ORDER',
           'longPressAction': 'WIFI_CONFIGURATION',
           'defaultQuantity': 1,
-          'cancelWindowSeconds': 60,
+          'cancelWindowSeconds': 120,
         },
       };
       if (isEdit) {

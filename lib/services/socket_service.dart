@@ -4,6 +4,7 @@ import 'package:socket_io_client/socket_io_client.dart' as io;
 
 import 'api_client.dart';
 import 'api_config.dart';
+import 'notification_service.dart';
 import 'order_updates.dart';
 
 class SocketEvent {
@@ -72,17 +73,26 @@ class SocketService with WidgetsBindingObserver {
     'ORDER_PAYMENT_CHANGED',
     'ORDER_DUPLICATE_THROTTLED',
     'ORDER_CREATION_FAILED',
+    'ORDER_REFUND_REQUIRED',
+    'KEYPAD_ORDER',
     'RENTAL_CREATED',
+    'RENTAL_PAID',
+    'RENTAL_ACTIVATED',
     'RENTAL_CASH_VISIT_CREATED',
     'RENTAL_PAYMENT_CONFIRMED',
     'RENTAL_CASH_COLLECTED',
     'RENTAL_HANDOVER_COMPLETED',
     'RENTAL_CANCELLED',
+    'RENTAL_REFUNDED',
+    'RENTAL_EXPIRING_SOON',
+    'RENTAL_EXPIRED',
+    'RENTAL_OVERDUE',
   ];
 
   static const _deviceEventNames = <String>[
     'DEVICE_HEARTBEAT',
     'DEVICE_PROVISIONED',
+    'DEVICE_FACTORY_RESET',
     'DEVICE_FAULT_ALERT',
     'BUTTON_PRESSING',
     'BUTTON_RELEASED',
@@ -283,18 +293,32 @@ class SocketService with WidgetsBindingObserver {
         if (eventName == 'ORDER_PAYMENT_CONFIRMED') {
           _paymentConfirmedController.add(map);
         }
+        _notifySystemFromOrderEvent(eventName, map, orderId);
       });
     }
 
     for (final eventName in _deviceEventNames) {
       socket.on(eventName, (data) {
-        final evt = SocketEvent(eventName, _asMap(data));
+        final map = _asMap(data);
+        final evt = SocketEvent(eventName, map);
         _deviceEventsController.add(evt);
         if (eventName == 'DEVICE_FAULT_ALERT' ||
             eventName == 'DEVICES_ALLOCATED' ||
             eventName == 'devices:allocated' ||
             eventName == 'DEVICE_PROVISIONED') {
           _notificationTriggerController.add(evt);
+        }
+        if (eventName == 'DEVICE_FAULT_ALERT') {
+          final devId = map['deviceId']?.toString() ?? 'Thiết bị';
+          final fault = map['faultType']?.toString() ?? 'Cảnh báo thiết bị';
+          NotificationService().showSystemAlert(
+            dedupeKey: 'fault:$devId:$fault',
+            title: 'Cảnh báo nút bấm $devId',
+            body: fault == 'LOW_BATTERY'
+                ? 'Pin nút bấm $devId sắp hết (${map['batteryLevel'] ?? '?'}%). Vui lòng kiểm tra sạc.'
+                : 'Phát hiện sự cố trên nút bấm $devId: $fault',
+            type: eventName,
+          );
         }
       });
     }
@@ -398,5 +422,76 @@ class SocketService with WidgetsBindingObserver {
     }
     final direct = map['orderId'] ?? map['id'] ?? map['orderCode'];
     return direct?.toString();
+  }
+
+  static void _notifySystemFromOrderEvent(
+    String eventName,
+    Map<String, dynamic> map,
+    String? orderId,
+  ) {
+    final nested = map['order'] is Map ? map['order'] as Map : null;
+    final orderCode = (map['orderCode'] ?? nested?['orderCode'] ?? orderId)?.toString();
+    final codeLabel = (orderCode != null && orderCode.isNotEmpty) ? '#$orderCode' : 'mới';
+    final status = (map['orderStatus'] ?? map['status'] ?? nested?['orderStatus'] ?? '').toString().toUpperCase();
+
+    String? title;
+    String? body;
+    switch (eventName) {
+      case 'ORDER_CREATED':
+      case 'order:created':
+      case 'KEYPAD_ORDER':
+        title = 'Đơn hàng $codeLabel đã được tạo';
+        body = (map['message']?.toString().isNotEmpty ?? false)
+            ? map['message'].toString()
+            : 'Hệ thống vừa tiếp nhận đơn hàng $codeLabel. Bấm để xem chi tiết.';
+        break;
+      case 'ORDER_CONFIRMED':
+        title = 'Đơn hàng $codeLabel đã được xác nhận';
+        body = 'Cửa hàng đã xác nhận và đang chuẩn bị đơn hàng $codeLabel.';
+        break;
+      case 'ORDER_READY_FOR_DELIVERY':
+        title = 'Đơn hàng $codeLabel đang giao';
+        body = 'Nhân viên đang trên đường giao đơn hàng $codeLabel đến bạn.';
+        break;
+      case 'ORDER_DELIVERED':
+        title = 'Giao hàng thành công ($codeLabel)';
+        body = 'Đơn hàng $codeLabel đã được giao hoàn tất.';
+        break;
+      case 'ORDER_CANCELLED':
+      case 'order:cancelled':
+        title = 'Đơn hàng $codeLabel đã hủy';
+        body = (map['reason']?.toString().isNotEmpty ?? false)
+            ? 'Lý do: ${map['reason']}'
+            : 'Đơn hàng $codeLabel đã được hủy.';
+        break;
+      case 'ORDER_PAYMENT_CONFIRMED':
+        title = 'Thanh toán thành công ($codeLabel)';
+        body = 'Đơn hàng $codeLabel đã được xác nhận thanh toán.';
+        break;
+      case 'ORDER_CREATION_FAILED':
+        title = 'Đặt đơn từ nút bấm thất bại';
+        body = (map['message']?.toString().isNotEmpty ?? false)
+            ? map['message'].toString()
+            : 'Không thể tạo đơn từ nút bấm IoT. Vui lòng kiểm tra tồn kho hoặc địa chỉ.';
+        break;
+      case 'ORDER_STATUS_CHANGED':
+      case 'order:status_changed':
+        if (status.isNotEmpty) {
+          title = 'Cập nhật đơn hàng $codeLabel';
+          body = 'Trạng thái mới của đơn hàng $codeLabel: $status';
+        }
+        break;
+    }
+
+    if (title != null && body != null) {
+      NotificationService().showSystemAlert(
+        dedupeKey: '$eventName:${orderId ?? orderCode ?? status}',
+        title: title,
+        body: body,
+        orderId: orderId,
+        orderCode: orderCode,
+        type: eventName,
+      );
+    }
   }
 }

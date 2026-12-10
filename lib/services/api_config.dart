@@ -52,6 +52,7 @@ class ApiConfig {
       '/devices/stores/$storeId/inventory';
   static String deviceCustomerConfig(String id) =>
       '/devices/$id/customer-config';
+  static String deviceKeymap(String id) => '/devices/$id/keymap';
   static String deviceEnable(String id) => '/devices/$id/enable';
   static String deviceDisable(String id) => '/devices/$id/disable';
   static String deviceStatus(String id) => '/devices/$id/status';
@@ -187,6 +188,14 @@ class ApiConfig {
   static String storeRentals(String storeId) => '/stores/$storeId/rentals';
   static String storeRentalHandoverPreview(String storeId, String rentalId) =>
       '/stores/$storeId/rentals/$rentalId/handover-preview';
+  static String storeRentalHandoverActivate(String storeId, String rentalId) =>
+      '/stores/$storeId/rentals/$rentalId/handover-activate';
+  static String storeRentalRefundDeposit(String storeId, String rentalId) =>
+      '/stores/$storeId/rentals/$rentalId/refund-deposit';
+  static String storeRentalCustomers(String storeId) =>
+      '/stores/$storeId/rental-customers';
+  static String storeCustomerLookup(String storeId) =>
+      '/stores/$storeId/customers/lookup';
   static const String storeStaffRoles = '/store-staff-roles';
   static String storeStaff(String storeId) => '/stores/$storeId/staff';
   static String storeStaffDetail(String id) => '/store-staff/$id';

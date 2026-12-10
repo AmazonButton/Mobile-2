@@ -16,6 +16,9 @@ import 'services/services.dart';
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   try {
     await Firebase.initializeApp();
+    if (message.notification == null && message.data.isNotEmpty) {
+      await NotificationService().showLocalNotification(message);
+    }
   } catch (_) {
     // Graceful fallback for test or unconfigured environments
   }
@@ -26,9 +29,9 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> _initFirebaseInBackground() async {
   try {
-    await Firebase.initializeApp().timeout(const Duration(seconds: 4));
+    await Firebase.initializeApp().timeout(const Duration(seconds: 6));
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-    await NotificationService().initialize().timeout(const Duration(seconds: 4));
+    await NotificationService().initialize();
   } catch (e) {
     debugPrint('Firebase background initialization note: $e');
   }
@@ -48,6 +51,7 @@ void main() async {
   }
   // Read cached tokens locally (<5ms) so first frame paints immediately
   await ApiClient().init();
+  await NotificationService().initializeLocal();
   SocketService.instance.init();
   runApp(const SmartOrderButtonApp());
   // Initialize Firebase & FCM asynchronously without blocking app startup
