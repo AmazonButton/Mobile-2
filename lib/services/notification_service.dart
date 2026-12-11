@@ -254,12 +254,14 @@ class NotificationService {
     String? dedupeKey,
     String? orderId,
     String? orderCode,
+    String? type,
   }) {
     final now = DateTime.now();
+    final scope = (type != null && type.isNotEmpty) ? type : 'EVT';
     final keys = <String>[
       if (dedupeKey != null && dedupeKey.isNotEmpty) dedupeKey,
-      if (orderId != null && orderId.isNotEmpty) 'oid:$orderId',
-      if (orderCode != null && orderCode.isNotEmpty) 'ocode:$orderCode',
+      if (orderId != null && orderId.isNotEmpty) '$scope:oid:$orderId',
+      if (orderCode != null && orderCode.isNotEmpty) '$scope:ocode:$orderCode',
     ];
     for (final k in keys) {
       final last = _recentAlertKeys[k];
@@ -287,20 +289,27 @@ class NotificationService {
       final type = data['type']?.toString();
       final status = data['status']?.toString();
 
+      final isCancelled = type == 'ORDER_CANCELLED' || status == 'CANCELLED';
       final title =
           notification?.title ??
-          (type == 'ORDER_PAYMENT_CONFIRMED' || status == 'PAID'
-              ? 'Thanh toán thành công'
-              : (type == 'ORDER_CREATED'
-                    ? 'Đơn hàng mới'
-                    : 'Cập nhật đơn hàng'));
+          (isCancelled
+              ? 'Đơn hàng đã hủy'
+              : (type == 'ORDER_PAYMENT_CONFIRMED' || status == 'PAID'
+                    ? 'Thanh toán thành công'
+                    : (type == 'ORDER_CREATED'
+                          ? 'Đơn hàng mới'
+                          : 'Cập nhật đơn hàng')));
       final body =
           notification?.body ??
           (orderCode != null
-              ? (type == 'ORDER_PAYMENT_CONFIRMED' || status == 'PAID'
-                    ? 'Đơn #$orderCode đã thanh toán thành công.'
-                    : 'Đơn #$orderCode đã được tiếp nhận.')
-              : 'Bạn có thông báo mới');
+              ? (isCancelled
+                    ? 'Đơn #$orderCode đã được hủy.'
+                    : (type == 'ORDER_PAYMENT_CONFIRMED' || status == 'PAID'
+                          ? 'Đơn #$orderCode đã thanh toán thành công.'
+                          : 'Đơn #$orderCode đã được tiếp nhận.'))
+              : (isCancelled
+                    ? 'Một đơn hàng của bạn vừa được hủy.'
+                    : 'Bạn có thông báo mới'));
 
       // Kích hoạt callback xác nhận thanh toán real-time
       if (type == 'ORDER_PAYMENT_CONFIRMED' || status == 'PAID') {
@@ -313,6 +322,7 @@ class NotificationService {
         dedupeKey: type != null ? '$type:${orderId ?? orderCode ?? ''}' : null,
         orderId: orderId,
         orderCode: orderCode,
+        type: type ?? (isCancelled ? 'ORDER_CANCELLED' : null),
       )) {
         return;
       }
@@ -358,6 +368,7 @@ class NotificationService {
       dedupeKey: dedupeKey,
       orderId: orderId,
       orderCode: orderCode,
+      type: type,
     )) {
       return;
     }

@@ -106,6 +106,9 @@ class OrderProvider extends ChangeNotifier with WidgetsBindingObserver {
       ]);
       if (_disposed || version != _generation) return;
       final previousIds = _orders.map((o) => o.id).toSet();
+      final previousStatuses = {
+        for (final o in _orders) o.id: o.rawStatus.toUpperCase(),
+      };
       final hadInitialOrders = _orders.isNotEmpty;
       final loaded = <String, OrderModel>{};
       var lastPage = 1;
@@ -123,9 +126,10 @@ class OrderProvider extends ChangeNotifier with WidgetsBindingObserver {
       _orders = loaded.values.toList();
       if (silent && hadInitialOrders) {
         for (final order in _orders) {
-          if (!previousIds.contains(order.id) &&
-              order.rawStatus.toUpperCase() == 'PENDING') {
-            final code = order.orderCode.isNotEmpty ? '#${order.orderCode}' : 'mới';
+          final statusUpper = order.rawStatus.toUpperCase();
+          final prevStatus = previousStatuses[order.id];
+          final code = order.orderCode.isNotEmpty ? '#${order.orderCode}' : 'mới';
+          if (!previousIds.contains(order.id) && statusUpper == 'PENDING') {
             NotificationService().showSystemAlert(
               dedupeKey: 'ORDER_CREATED:${order.id}',
               title: 'Đơn hàng $code đã được tạo',
@@ -133,6 +137,15 @@ class OrderProvider extends ChangeNotifier with WidgetsBindingObserver {
               orderId: order.id,
               orderCode: order.orderCode,
               type: 'ORDER_CREATED',
+            );
+          } else if (statusUpper == 'CANCELLED' && prevStatus != 'CANCELLED') {
+            NotificationService().showSystemAlert(
+              dedupeKey: 'ORDER_CANCELLED:${order.id}',
+              title: 'Đơn hàng $code đã hủy',
+              body: '${order.product} (${order.buttonName}) đã được hủy.',
+              orderId: order.id,
+              orderCode: order.orderCode,
+              type: 'ORDER_CANCELLED',
             );
           }
         }
