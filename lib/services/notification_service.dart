@@ -143,6 +143,9 @@ class NotificationService {
       _cachedToken = await getDeviceToken();
       if (_cachedToken != null) {
         await _saveCachedToken(_cachedToken!);
+        if (ApiClient().isAuthenticated) {
+          unawaited(syncTokenWithBackend(overrideToken: _cachedToken));
+        }
       }
 
       _isInitialized = true;

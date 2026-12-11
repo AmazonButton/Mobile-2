@@ -4,6 +4,7 @@ import '../services/socket_service.dart';
 import 'package:flutter/material.dart';
 import '../models/order_model.dart';
 import '../services/api_client.dart';
+import '../services/notification_service.dart';
 import '../services/orders_api_service.dart';
 
 class OrderProvider extends ChangeNotifier with WidgetsBindingObserver {
@@ -104,6 +105,8 @@ class OrderProvider extends ChangeNotifier with WidgetsBindingObserver {
           ),
       ]);
       if (_disposed || version != _generation) return;
+      final previousIds = _orders.map((o) => o.id).toSet();
+      final hadInitialOrders = _orders.isNotEmpty;
       final loaded = <String, OrderModel>{};
       var lastPage = 1;
       var hasNext = false;
@@ -118,6 +121,22 @@ class OrderProvider extends ChangeNotifier with WidgetsBindingObserver {
         if (!batch.hasNextPage) break;
       }
       _orders = loaded.values.toList();
+      if (silent && hadInitialOrders) {
+        for (final order in _orders) {
+          if (!previousIds.contains(order.id) &&
+              order.rawStatus.toUpperCase() == 'PENDING') {
+            final code = order.orderCode.isNotEmpty ? '#${order.orderCode}' : 'mới';
+            NotificationService().showSystemAlert(
+              dedupeKey: 'ORDER_CREATED:${order.id}',
+              title: 'Đơn hàng $code đã được tạo',
+              body: '${order.product} (${order.buttonName}). Bấm để xem chi tiết.',
+              orderId: order.id,
+              orderCode: order.orderCode,
+              type: 'ORDER_CREATED',
+            );
+          }
+        }
+      }
       _page = lastPage;
       _hasMore = hasNext;
       _totalItems = total;

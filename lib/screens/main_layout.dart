@@ -152,6 +152,21 @@ class _MainLayoutState extends State<MainLayout> {
                 0,
           )
         : 0;
+    final activeCustomerOrders = (!isStoreOwner && !isAdmin && !isSystemStaff)
+        ? context.select<OrderProvider?, int>(
+            (p) =>
+                p?.orders
+                    .where((o) {
+                      final st = o.rawStatus.toUpperCase();
+                      return st == 'PENDING' ||
+                          st == 'CONFIRMED' ||
+                          st == 'DELIVERING' ||
+                          st == 'OUT_FOR_DELIVERY';
+                    })
+                    .length ??
+                0,
+          )
+        : 0;
 
     final roleKey = '$account:$role';
     if (_lastRoleKey != null && _lastRoleKey != roleKey && _currentIndex != 0) {
@@ -295,7 +310,11 @@ class _MainLayoutState extends State<MainLayout> {
           compactLabels: isStoreOwner || isSystemStaff || isAdmin,
           accentColor: accentColor,
           accentSoftColor: accentSoftColor,
-          badges: pendingStoreOrders > 0 ? {3: pendingStoreOrders} : const {},
+          badges: isStoreOwner
+              ? (pendingStoreOrders > 0 ? {3: pendingStoreOrders} : const {})
+              : (!isAdmin && !isSystemStaff && activeCustomerOrders > 0
+                    ? {2: activeCustomerOrders}
+                    : const {}),
         ),
       ),
     );
