@@ -443,7 +443,7 @@ class SocketService with WidgetsBindingObserver {
         title = 'Đơn hàng $codeLabel đã được tạo';
         body = (map['message']?.toString().isNotEmpty ?? false)
             ? map['message'].toString()
-            : 'Hệ thống vừa tiếp nhận đơn hàng $codeLabel. Bấm để xem chi tiết.';
+            : 'Đã tiếp nhận đơn hàng $codeLabel.';
         break;
       case 'ORDER_CONFIRMED':
         title = 'Đơn hàng $codeLabel đã được xác nhận';

@@ -232,6 +232,50 @@ class NotificationService {
     }
   }
 
+  static AndroidNotificationDetails _buildAndroidDetails(String body) {
+    return AndroidNotificationDetails(
+      channelId,
+      channelName,
+      channelDescription: channelDescription,
+      importance: Importance.max,
+      priority: Priority.high,
+      color: const Color(0xFF0E6BA8),
+      largeIcon: const DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
+      visibility: NotificationVisibility.public,
+      styleInformation: BigTextStyleInformation(body),
+      showWhen: true,
+      playSound: true,
+      enableVibration: true,
+      icon: '@mipmap/ic_launcher',
+    );
+  }
+
+  bool _shouldSkipDuplicate({
+    String? dedupeKey,
+    String? orderId,
+    String? orderCode,
+  }) {
+    final now = DateTime.now();
+    final keys = <String>[
+      if (dedupeKey != null && dedupeKey.isNotEmpty) dedupeKey,
+      if (orderId != null && orderId.isNotEmpty) 'oid:$orderId',
+      if (orderCode != null && orderCode.isNotEmpty) 'ocode:$orderCode',
+    ];
+    for (final k in keys) {
+      final last = _recentAlertKeys[k];
+      if (last != null && now.difference(last).inSeconds < 15) {
+        return true;
+      }
+    }
+    for (final k in keys) {
+      _recentAlertKeys[k] = now;
+    }
+    while (_recentAlertKeys.length > 60) {
+      _recentAlertKeys.remove(_recentAlertKeys.keys.first);
+    }
+    return false;
+  }
+
   Future<void> showLocalNotification(RemoteMessage message) async {
     _invalidateOrder(message.data);
     try {
@@ -254,15 +298,23 @@ class NotificationService {
           notification?.body ??
           (orderCode != null
               ? (type == 'ORDER_PAYMENT_CONFIRMED' || status == 'PAID'
-                    ? 'Đơn hàng #$orderCode đã được thanh toán thành công qua PayOS.'
-                    : 'Đơn hàng #$orderCode của bạn đã được cập nhật')
-              : 'Bạn có thông báo mới từ hệ thống');
+                    ? 'Đơn #$orderCode đã thanh toán thành công.'
+                    : 'Đơn #$orderCode đã được tiếp nhận.')
+              : 'Bạn có thông báo mới');
 
       // Kích hoạt callback xác nhận thanh toán real-time
       if (type == 'ORDER_PAYMENT_CONFIRMED' || status == 'PAID') {
         if (orderId != null && orderId.isNotEmpty) {
           onPaymentConfirmed?.call(orderId, orderCode);
         }
+      }
+
+      if (_shouldSkipDuplicate(
+        dedupeKey: type != null ? '$type:${orderId ?? orderCode ?? ''}' : null,
+        orderId: orderId,
+        orderCode: orderCode,
+      )) {
+        return;
       }
 
       // Lưu vào danh sách thông báo in-app
@@ -274,22 +326,11 @@ class NotificationService {
         type: type,
       );
 
-      final androidDetails = AndroidNotificationDetails(
-        channelId,
-        channelName,
-        channelDescription: channelDescription,
-        importance: Importance.max,
-        priority: Priority.high,
-        visibility: NotificationVisibility.public,
-        styleInformation: BigTextStyleInformation(body),
-        showWhen: true,
-        playSound: true,
-        enableVibration: true,
-        icon: '@mipmap/ic_launcher',
-      );
-
-      final details = NotificationDetails(android: androidDetails);
-      final id = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final details = NotificationDetails(android: _buildAndroidDetails(body));
+      final id = (orderId ?? orderCode ?? DateTime.now().millisecondsSinceEpoch.toString())
+              .hashCode
+              .abs() %
+          2147483647;
 
       await initializeLocal();
       await _localNotifications.show(
@@ -313,14 +354,12 @@ class NotificationService {
     String? orderCode,
     String? type,
   }) async {
-    final now = DateTime.now();
-    final lastSeen = _recentAlertKeys[dedupeKey];
-    if (lastSeen != null && now.difference(lastSeen).inSeconds < 5) {
+    if (_shouldSkipDuplicate(
+      dedupeKey: dedupeKey,
+      orderId: orderId,
+      orderCode: orderCode,
+    )) {
       return;
-    }
-    _recentAlertKeys[dedupeKey] = now;
-    if (_recentAlertKeys.length > 50) {
-      _recentAlertKeys.remove(_recentAlertKeys.keys.first);
     }
 
     await initializeLocal();
@@ -333,21 +372,8 @@ class NotificationService {
     );
 
     try {
-      final androidDetails = AndroidNotificationDetails(
-        channelId,
-        channelName,
-        channelDescription: channelDescription,
-        importance: Importance.max,
-        priority: Priority.high,
-        visibility: NotificationVisibility.public,
-        styleInformation: BigTextStyleInformation(body),
-        showWhen: true,
-        playSound: true,
-        enableVibration: true,
-        icon: '@mipmap/ic_launcher',
-      );
-      final details = NotificationDetails(android: androidDetails);
-      final notifIntId = dedupeKey.hashCode.abs() % 2147483647;
+      final details = NotificationDetails(android: _buildAndroidDetails(body));
+      final notifIntId = (orderId ?? orderCode ?? dedupeKey).hashCode.abs() % 2147483647;
       await _localNotifications.show(
         notifIntId,
         title,
