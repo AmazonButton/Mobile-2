@@ -43,7 +43,7 @@ class NotificationService {
   Future<void> initializeLocal() async {
     if (_localReady) return;
     try {
-      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidInit = AndroidInitializationSettings('@drawable/ic_launcher_foreground');
       const initSettings = InitializationSettings(android: androidInit);
 
       await _localNotifications.initialize(
@@ -240,14 +240,38 @@ class NotificationService {
       importance: Importance.max,
       priority: Priority.high,
       color: const Color(0xFF0E6BA8),
-      largeIcon: const DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
+      largeIcon: const DrawableResourceAndroidBitmap('@drawable/ic_launcher_foreground'),
       visibility: NotificationVisibility.public,
       styleInformation: BigTextStyleInformation(body),
       showWhen: true,
       playSound: true,
       enableVibration: true,
-      icon: '@mipmap/ic_launcher',
+      icon: '@drawable/ic_launcher_foreground',
     );
+  }
+
+  static String _normalizeEventScope(String? type) {
+    final t = (type ?? '').trim().toUpperCase();
+    if (t == 'KEYPAD_ORDER' || t == 'ORDER:CREATED' || t == 'ORDER_CREATED') {
+      return 'ORDER_CREATED';
+    }
+    if (t == 'ORDER:CANCELLED' || t == 'ORDER_CANCELLED') {
+      return 'ORDER_CANCELLED';
+    }
+    if (t == 'ORDER:STATUS_CHANGED' || t == 'ORDER_STATUS_CHANGED') {
+      return 'ORDER_STATUS_CHANGED';
+    }
+    return t.isNotEmpty ? t : 'EVT';
+  }
+
+  static String _formatShortCode(String? orderCode) {
+    if (orderCode == null || orderCode.trim().isEmpty) return '';
+    final clean = orderCode.trim().replaceFirst(RegExp(r'^#'), '');
+    if (clean.contains('-')) {
+      final last = clean.split('-').last;
+      if (last.isNotEmpty) return '#$last';
+    }
+    return '#$clean';
   }
 
   bool _shouldSkipDuplicate({
@@ -257,7 +281,7 @@ class NotificationService {
     String? type,
   }) {
     final now = DateTime.now();
-    final scope = (type != null && type.isNotEmpty) ? type : 'EVT';
+    final scope = _normalizeEventScope(type);
     final keys = <String>[
       if (dedupeKey != null && dedupeKey.isNotEmpty) dedupeKey,
       if (orderId != null && orderId.isNotEmpty) '$scope:oid:$orderId',
@@ -290,26 +314,31 @@ class NotificationService {
       final status = data['status']?.toString();
 
       final isCancelled = type == 'ORDER_CANCELLED' || status == 'CANCELLED';
-      final title =
-          notification?.title ??
-          (isCancelled
-              ? 'Đơn hàng đã hủy'
-              : (type == 'ORDER_PAYMENT_CONFIRMED' || status == 'PAID'
-                    ? 'Thanh toán thành công'
-                    : (type == 'ORDER_CREATED'
-                          ? 'Đơn hàng mới'
-                          : 'Cập nhật đơn hàng')));
-      final body =
-          notification?.body ??
-          (orderCode != null
-              ? (isCancelled
-                    ? 'Đơn #$orderCode đã được hủy.'
-                    : (type == 'ORDER_PAYMENT_CONFIRMED' || status == 'PAID'
-                          ? 'Đơn #$orderCode đã thanh toán thành công.'
-                          : 'Đơn #$orderCode đã được tiếp nhận.'))
-              : (isCancelled
-                    ? 'Một đơn hàng của bạn vừa được hủy.'
-                    : 'Bạn có thông báo mới'));
+      final shortCode = _formatShortCode(orderCode);
+      final codeSuffix = shortCode.isNotEmpty ? ' $shortCode' : '';
+      final canonicalType = isCancelled ? 'ORDER_CANCELLED' : type;
+
+      final title = isCancelled
+          ? 'Đã hủy đơn$codeSuffix'
+          : (type == 'ORDER_CREATED'
+                ? 'Đặt hàng thành công$codeSuffix'
+                : (type == 'ORDER_PAYMENT_CONFIRMED' || status == 'PAID'
+                      ? 'Thanh toán thành công$codeSuffix'
+                      : (notification?.title ?? 'Cập nhật đơn$codeSuffix')));
+      final body = isCancelled
+          ? (shortCode.isNotEmpty
+                ? 'Đơn $shortCode đã được hủy.'
+                : 'Một đơn hàng của bạn vừa được hủy.')
+          : (type == 'ORDER_CREATED'
+                ? (shortCode.isNotEmpty
+                      ? 'Đơn $shortCode đã được tiếp nhận.'
+                      : 'Đơn hàng mới đã được tiếp nhận.')
+                : (notification?.body ??
+                      (shortCode.isNotEmpty
+                          ? (type == 'ORDER_PAYMENT_CONFIRMED' || status == 'PAID'
+                                ? 'Đơn $shortCode đã thanh toán thành công.'
+                                : 'Đơn $shortCode đã được cập nhật.')
+                          : 'Bạn có thông báo mới')));
 
       // Kích hoạt callback xác nhận thanh toán real-time
       if (type == 'ORDER_PAYMENT_CONFIRMED' || status == 'PAID') {
@@ -319,10 +348,12 @@ class NotificationService {
       }
 
       if (_shouldSkipDuplicate(
-        dedupeKey: type != null ? '$type:${orderId ?? orderCode ?? ''}' : null,
+        dedupeKey: canonicalType != null
+            ? '${_normalizeEventScope(canonicalType)}:${orderId ?? orderCode ?? ''}'
+            : null,
         orderId: orderId,
         orderCode: orderCode,
-        type: type ?? (isCancelled ? 'ORDER_CANCELLED' : null),
+        type: canonicalType,
       )) {
         return;
       }
@@ -333,11 +364,11 @@ class NotificationService {
         body: body,
         orderId: orderId,
         orderCode: orderCode,
-        type: type,
+        type: canonicalType,
       );
 
       final details = NotificationDetails(android: _buildAndroidDetails(body));
-      final id = (orderId ?? orderCode ?? DateTime.now().millisecondsSinceEpoch.toString())
+      final id = ('${_normalizeEventScope(canonicalType)}:${orderId ?? orderCode ?? DateTime.now().millisecondsSinceEpoch}')
               .hashCode
               .abs() %
           2147483647;
@@ -384,7 +415,8 @@ class NotificationService {
 
     try {
       final details = NotificationDetails(android: _buildAndroidDetails(body));
-      final notifIntId = (orderId ?? orderCode ?? dedupeKey).hashCode.abs() % 2147483647;
+      final scope = _normalizeEventScope(type);
+      final notifIntId = ('$scope:${orderId ?? orderCode ?? dedupeKey}').hashCode.abs() % 2147483647;
       await _localNotifications.show(
         notifIntId,
         title,

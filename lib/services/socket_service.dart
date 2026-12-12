@@ -424,6 +424,35 @@ class SocketService with WidgetsBindingObserver {
     return direct?.toString();
   }
 
+  static String _shortCodeLabel(String? orderCode, String? orderId) {
+    final raw = (orderCode != null && orderCode.trim().isNotEmpty)
+        ? orderCode.trim()
+        : (orderId ?? '').trim();
+    if (raw.isEmpty) return '';
+    final clean = raw.replaceFirst(RegExp(r'^#'), '');
+    if (clean.contains('-')) {
+      final last = clean.split('-').last;
+      if (last.isNotEmpty) return '#$last';
+    }
+    return '#$clean';
+  }
+
+  static String? _extractItemSummary(Map? nested) {
+    final items = nested?['items'];
+    if (items is List && items.isNotEmpty) {
+      final first = items.first;
+      if (first is Map) {
+        final name = (first['productName'] ?? first['name'])?.toString().trim();
+        final qty = first['quantity'] ?? 1;
+        if (name != null && name.isNotEmpty) {
+          final extra = items.length > 1 ? ' +${items.length - 1} món' : '';
+          return '$qty× $name$extra';
+        }
+      }
+    }
+    return null;
+  }
+
   static void _notifySystemFromOrderEvent(
     String eventName,
     Map<String, dynamic> map,
@@ -431,66 +460,85 @@ class SocketService with WidgetsBindingObserver {
   ) {
     final nested = map['order'] is Map ? map['order'] as Map : null;
     final orderCode = (map['orderCode'] ?? nested?['orderCode'] ?? orderId)?.toString();
-    final codeLabel = (orderCode != null && orderCode.isNotEmpty) ? '#$orderCode' : 'mới';
+    final codeLabel = _shortCodeLabel(orderCode, orderId);
+    final codeSuffix = codeLabel.isNotEmpty ? ' $codeLabel' : '';
     final status = (map['orderStatus'] ?? map['status'] ?? nested?['orderStatus'] ?? '').toString().toUpperCase();
+    final itemSummary = _extractItemSummary(nested);
 
     String? title;
     String? body;
+    String resolvedType = eventName;
     switch (eventName) {
       case 'ORDER_CREATED':
       case 'order:created':
       case 'KEYPAD_ORDER':
-        title = 'Đơn hàng $codeLabel đã được tạo';
-        body = (map['message']?.toString().isNotEmpty ?? false)
-            ? map['message'].toString()
-            : 'Đã tiếp nhận đơn hàng $codeLabel.';
+        resolvedType = 'ORDER_CREATED';
+        title = 'Đặt hàng thành công$codeSuffix';
+        body = itemSummary != null
+            ? '$itemSummary · Đã tiếp nhận.'
+            : 'Đơn$codeSuffix đã được tiếp nhận.';
         break;
       case 'ORDER_CONFIRMED':
-        title = 'Đơn hàng $codeLabel đã được xác nhận';
-        body = 'Cửa hàng đã xác nhận và đang chuẩn bị đơn hàng $codeLabel.';
+        title = 'Đã xác nhận đơn$codeSuffix';
+        body = 'Cửa hàng đang chuẩn bị đơn$codeSuffix.';
         break;
       case 'ORDER_READY_FOR_DELIVERY':
-        title = 'Đơn hàng $codeLabel đang giao';
-        body = 'Nhân viên đang trên đường giao đơn hàng $codeLabel đến bạn.';
+        title = 'Đang giao đơn$codeSuffix';
+        body = 'Đơn$codeSuffix đang trên đường giao đến bạn.';
         break;
       case 'ORDER_DELIVERED':
-        title = 'Giao hàng thành công ($codeLabel)';
-        body = 'Đơn hàng $codeLabel đã được giao hoàn tất.';
+        title = 'Giao thành công$codeSuffix';
+        body = 'Đơn$codeSuffix đã giao hoàn tất.';
         break;
       case 'ORDER_CANCELLED':
       case 'order:cancelled':
-        title = 'Đơn hàng $codeLabel đã hủy';
-        body = (map['reason']?.toString().isNotEmpty ?? false)
-            ? 'Lý do: ${map['reason']}'
-            : 'Đơn hàng $codeLabel đã được hủy.';
+        resolvedType = 'ORDER_CANCELLED';
+        title = 'Đã hủy đơn$codeSuffix';
+        body = itemSummary != null
+            ? '$itemSummary đã được hủy.'
+            : ((map['reason']?.toString().isNotEmpty ?? false)
+                  ? 'Lý do: ${map['reason']}'
+                  : 'Đơn$codeSuffix đã được hủy.');
         break;
       case 'ORDER_PAYMENT_CONFIRMED':
-        title = 'Thanh toán thành công ($codeLabel)';
-        body = 'Đơn hàng $codeLabel đã được xác nhận thanh toán.';
+        title = 'Thanh toán thành công$codeSuffix';
+        body = 'Đơn$codeSuffix đã xác nhận thanh toán.';
         break;
       case 'ORDER_CREATION_FAILED':
-        title = 'Đặt đơn từ nút bấm thất bại';
+        title = 'Đặt đơn thất bại';
         body = (map['message']?.toString().isNotEmpty ?? false)
             ? map['message'].toString()
-            : 'Không thể tạo đơn từ nút bấm IoT. Vui lòng kiểm tra tồn kho hoặc địa chỉ.';
+            : 'Không thể tạo đơn từ nút bấm. Vui lòng kiểm tra lại.';
         break;
       case 'ORDER_STATUS_CHANGED':
       case 'order:status_changed':
-        if (status.isNotEmpty) {
-          title = 'Cập nhật đơn hàng $codeLabel';
-          body = 'Trạng thái mới của đơn hàng $codeLabel: $status';
+        if (status == 'CANCELLED' || status == 'REJECTED') {
+          resolvedType = 'ORDER_CANCELLED';
+          title = 'Đã hủy đơn$codeSuffix';
+          body = itemSummary != null
+              ? '$itemSummary đã được hủy.'
+              : 'Đơn$codeSuffix đã được hủy.';
+        } else if (status == 'DELIVERED' || status == 'COMPLETED') {
+          title = 'Giao thành công$codeSuffix';
+          body = 'Đơn$codeSuffix đã giao hoàn tất.';
+        } else if (status == 'SHIPPING' || status == 'OUT_FOR_DELIVERY') {
+          title = 'Đang giao đơn$codeSuffix';
+          body = 'Đơn$codeSuffix đang trên đường giao đến bạn.';
+        } else if (status.isNotEmpty) {
+          title = 'Cập nhật đơn$codeSuffix';
+          body = 'Trạng thái mới: $status';
         }
         break;
     }
 
     if (title != null && body != null) {
       NotificationService().showSystemAlert(
-        dedupeKey: '$eventName:${orderId ?? orderCode ?? status}',
+        dedupeKey: '$resolvedType:${orderId ?? orderCode ?? status}',
         title: title,
         body: body,
         orderId: orderId,
         orderCode: orderCode,
-        type: eventName,
+        type: resolvedType,
       );
     }
   }

@@ -128,12 +128,15 @@ class OrderProvider extends ChangeNotifier with WidgetsBindingObserver {
         for (final order in _orders) {
           final statusUpper = order.rawStatus.toUpperCase();
           final prevStatus = previousStatuses[order.id];
-          final code = order.orderCode.isNotEmpty ? '#${order.orderCode}' : 'mới';
+          final rawCode = order.orderCode.trim().replaceFirst(RegExp(r'^#'), '');
+          final shortCode = rawCode.isEmpty
+              ? ''
+              : (rawCode.contains('-') ? ' #${rawCode.split('-').last}' : ' #$rawCode');
           if (!previousIds.contains(order.id) && statusUpper == 'PENDING') {
             NotificationService().showSystemAlert(
               dedupeKey: 'ORDER_CREATED:${order.id}',
-              title: 'Đơn hàng $code đã được tạo',
-              body: '${order.product} (${order.buttonName}). Bấm để xem chi tiết.',
+              title: 'Đặt hàng thành công$shortCode',
+              body: '${order.product} · ${order.buttonName}',
               orderId: order.id,
               orderCode: order.orderCode,
               type: 'ORDER_CREATED',
@@ -141,8 +144,8 @@ class OrderProvider extends ChangeNotifier with WidgetsBindingObserver {
           } else if (statusUpper == 'CANCELLED' && prevStatus != 'CANCELLED') {
             NotificationService().showSystemAlert(
               dedupeKey: 'ORDER_CANCELLED:${order.id}',
-              title: 'Đơn hàng $code đã hủy',
-              body: '${order.product} (${order.buttonName}) đã được hủy.',
+              title: 'Đã hủy đơn$shortCode',
+              body: '${order.product} · ${order.buttonName} đã hủy',
               orderId: order.id,
               orderCode: order.orderCode,
               type: 'ORDER_CANCELLED',
