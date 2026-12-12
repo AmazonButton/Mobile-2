@@ -166,8 +166,7 @@ class SocketService with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _paused = false;
       connectIfAuthenticated();
-    } else if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
+    } else if (state == AppLifecycleState.detached) {
       _paused = true;
       _reconnectTimer?.cancel();
       _socket?.disconnect();

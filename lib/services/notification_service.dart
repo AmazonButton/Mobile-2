@@ -1,7 +1,9 @@
 import 'order_updates.dart';
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../main.dart' show navigatorKey;
@@ -35,6 +37,7 @@ class NotificationService {
   bool _localReady = false;
   String? _cachedToken;
   DateTime? _lastNavTime;
+  Uint8List? _logoBytes;
   final Map<String, DateTime> _recentAlertKeys = {};
 
   String? get cachedToken => _cachedToken;
@@ -72,6 +75,14 @@ class NotificationService {
           ),
         );
         await androidPlatform.requestNotificationsPermission();
+      }
+      if (_logoBytes == null) {
+        try {
+          final data = await rootBundle.load('assets/smart_order_button_logo.png');
+          _logoBytes = data.buffer.asUint8List();
+        } catch (e) {
+          debugPrint('[NotificationService] Logo asset load error: $e');
+        }
       }
       _localReady = true;
     } catch (e) {
@@ -232,7 +243,10 @@ class NotificationService {
     }
   }
 
-  static AndroidNotificationDetails _buildAndroidDetails(String body) {
+  AndroidNotificationDetails _buildAndroidDetails(String title, String body) {
+    final logoBitmap = _logoBytes != null
+        ? ByteArrayAndroidBitmap(_logoBytes!)
+        : const DrawableResourceAndroidBitmap('@drawable/ic_launcher_foreground');
     return AndroidNotificationDetails(
       channelId,
       channelName,
@@ -240,9 +254,17 @@ class NotificationService {
       importance: Importance.max,
       priority: Priority.high,
       color: const Color(0xFF0E6BA8),
-      largeIcon: const DrawableResourceAndroidBitmap('@drawable/ic_launcher_foreground'),
+      largeIcon: logoBitmap,
       visibility: NotificationVisibility.public,
-      styleInformation: BigTextStyleInformation(body),
+      styleInformation: _logoBytes != null
+          ? BigPictureStyleInformation(
+              logoBitmap,
+              largeIcon: logoBitmap,
+              contentTitle: title,
+              summaryText: body,
+              hideExpandedLargeIcon: false,
+            )
+          : BigTextStyleInformation(body),
       showWhen: true,
       playSound: true,
       enableVibration: true,
@@ -367,13 +389,13 @@ class NotificationService {
         type: canonicalType,
       );
 
-      final details = NotificationDetails(android: _buildAndroidDetails(body));
+      await initializeLocal();
+      final details = NotificationDetails(android: _buildAndroidDetails(title, body));
       final id = ('${_normalizeEventScope(canonicalType)}:${orderId ?? orderCode ?? DateTime.now().millisecondsSinceEpoch}')
               .hashCode
               .abs() %
           2147483647;
 
-      await initializeLocal();
       await _localNotifications.show(
         id,
         title,
@@ -414,7 +436,7 @@ class NotificationService {
     );
 
     try {
-      final details = NotificationDetails(android: _buildAndroidDetails(body));
+      final details = NotificationDetails(android: _buildAndroidDetails(title, body));
       final scope = _normalizeEventScope(type);
       final notifIntId = ('$scope:${orderId ?? orderCode ?? dedupeKey}').hashCode.abs() % 2147483647;
       await _localNotifications.show(
