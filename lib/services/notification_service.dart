@@ -244,7 +244,7 @@ class NotificationService {
   }
 
   AndroidNotificationDetails _buildAndroidDetails(String title, String body) {
-    final logoBitmap = _logoBytes != null
+    final AndroidBitmap<Object> logoBitmap = _logoBytes != null
         ? ByteArrayAndroidBitmap(_logoBytes!)
         : const DrawableResourceAndroidBitmap('@drawable/ic_launcher_foreground');
     return AndroidNotificationDetails(
