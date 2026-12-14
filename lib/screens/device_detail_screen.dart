@@ -10,6 +10,7 @@ import '../services/devices_api_service.dart';
 import '../services/system_staff_api_service.dart';
 import '../widgets/devices/device_order_sheet.dart';
 import '../widgets/modals/connect_device_sheet.dart';
+import '../widgets/modals/keymap_config_sheet.dart';
 import '../widgets/modals/product_selection_sheet.dart';
 import '../widgets/modals/rename_device_dialog.dart';
 import '../widgets/modals/wifi_provisioning_sheet.dart';
@@ -220,6 +221,29 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
       () => _deviceName = provider.getDeviceById(id)?.name ?? _deviceName,
     );
     _showToast('Đã đổi tên nút');
+  }
+
+  Future<void> _handleOpenKeymapConfig() async {
+    HapticFeedback.lightImpact();
+    final deviceId = widget.deviceId;
+    if (deviceId == null || deviceId.isEmpty) {
+      _showToast('Không tìm thấy thiết bị');
+      return;
+    }
+    final saved = await KeymapConfigSheet.show(
+      context: context,
+      deviceId: deviceId,
+      deviceName: _deviceName,
+    );
+    if (!mounted || saved != true) return;
+    final provider = context.read<DeviceProvider>();
+    final device = provider.getDeviceById(deviceId);
+    if (device != null) {
+      setState(() {
+        _productName = device.product;
+        _productPrice = device.price;
+      });
+    }
   }
 
   void _handleChangeProduct() {
@@ -1669,6 +1693,15 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                         ),
                         child: Column(
                           children: [
+                            _SettingsTile(
+                              icon: LucideIcons.grid3x3,
+                              iconColor: const Color(0xFF0E6BA8),
+                              iconBg: const Color(0xFFE0F2FE),
+                              title: 'Cấu hình 9 phím đa cửa hàng',
+                              subtitle: 'Gán món & số lượng cho từng phím 1–9 dễ thao tác',
+                              onTap: _handleOpenKeymapConfig,
+                            ),
+                            const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
                             _SettingsTile(
                               icon: LucideIcons.activity,
                               iconColor: const Color(0xFF0E6BA8),
