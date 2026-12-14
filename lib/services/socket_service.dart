@@ -310,12 +310,22 @@ class SocketService with WidgetsBindingObserver {
         if (eventName == 'DEVICE_FAULT_ALERT') {
           final devId = map['deviceId']?.toString() ?? 'Thiết bị';
           final fault = map['faultType']?.toString() ?? 'Cảnh báo thiết bị';
+          String bodyText;
+          if (fault == 'LOW_BATTERY') {
+            bodyText = 'Pin nút bấm $devId sắp hết (${map['batteryLevel'] ?? '?'}%). Vui lòng sạc pin.';
+          } else if (fault == 'BLE_HARDWARE_FAULT') {
+            bodyText = 'Nút $devId báo lỗi chip/stack Bluetooth (BLE).';
+          } else if (fault.startsWith('KEY_STUCK_')) {
+            bodyText = 'Nút $devId phát hiện kẹt/chập phím ${fault.replaceFirst('KEY_STUCK_', '')}.';
+          } else if (fault == 'KEYPAD_FAULT') {
+            bodyText = 'Nút $devId phát hiện phím hỏng khi test bàn phím 4×4.';
+          } else {
+            bodyText = 'Phát hiện sự cố trên nút bấm $devId: $fault';
+          }
           NotificationService().showSystemAlert(
             dedupeKey: 'fault:$devId:$fault',
             title: 'Cảnh báo nút bấm $devId',
-            body: fault == 'LOW_BATTERY'
-                ? 'Pin nút bấm $devId sắp hết (${map['batteryLevel'] ?? '?'}%). Vui lòng kiểm tra sạc.'
-                : 'Phát hiện sự cố trên nút bấm $devId: $fault',
+            body: bodyText,
             type: eventName,
           );
         }
