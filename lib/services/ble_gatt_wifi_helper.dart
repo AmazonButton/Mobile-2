@@ -4,6 +4,26 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+class BleDiagnosticsResult {
+  final String? deviceId;
+  final String? firmware;
+  final int? battery;
+  final double? voltage;
+  final bool? oledReady;
+  final String? keypad;
+  final String statusMessage;
+
+  const BleDiagnosticsResult({
+    this.deviceId,
+    this.firmware,
+    this.battery,
+    this.voltage,
+    this.oledReady,
+    this.keypad,
+    required this.statusMessage,
+  });
+}
+
 /// Shared native BLE GATT helper for ESP32 / ESP32-S3 Smart Order Button:
 /// - FFF1: Read device identity JSON (`{"deviceId":"...","battery":...}`)
 /// - FFF2: Write `ssid:password`
@@ -313,6 +333,115 @@ class BleGattWifiHelper {
       pollTimer?.cancel();
       await sub?.cancel();
       await connSub.cancel();
+    }
+  }
+
+  /// System Staff BLE Diagnostics (FFF1 Info, FFF2 URL:<url>, FFF5 Test, FFF6 SYNC)
+  static Future<BleDiagnosticsResult> runStaffDiagnostics({
+    String? cloudUrl,
+    String? fff5Command,
+    bool syncKeymap = true,
+  }) async {
+    if (kIsWeb) {
+      throw StateError('Chức năng BLE native chỉ hỗ trợ trên ứng dụng Android/iOS.');
+    }
+    await ensureWirelessPermissions();
+    final dev = await findNearbyButton(timeout: const Duration(seconds: 4));
+    if (dev == null) {
+      throw StateError(
+        'Không tìm thấy nút bấm đang bật BLE. Hãy giữ phím A 5 giây trên mạch để mở Bluetooth!',
+      );
+    }
+
+    final service = await _findService(dev);
+    if (service == null) {
+      try {
+        await dev.disconnect();
+      } catch (_) {}
+      throw StateError('Không tìm thấy dịch vụ BLE FFF0 trên thiết bị ${dev.platformName}.');
+    }
+
+    BluetoothCharacteristic? infoChar;
+    BluetoothCharacteristic? wifiChar;
+    BluetoothCharacteristic? statusChar;
+    BluetoothCharacteristic? diagChar;
+    BluetoothCharacteristic? keymapChar;
+
+    for (final c in service.characteristics) {
+      final uuid = c.uuid.toString().toLowerCase();
+      if (uuid.contains('fff1')) infoChar = c;
+      if (uuid.contains('fff2')) wifiChar = c;
+      if (uuid.contains('fff3')) statusChar = c;
+      if (uuid.contains('fff5')) diagChar = c;
+      if (uuid.contains('fff6')) keymapChar = c;
+    }
+
+    String? deviceId;
+    String? firmware;
+    int? battery;
+    double? voltage;
+    bool? oledReady;
+    String? keypad;
+    final notes = <String>[];
+
+    try {
+      if (infoChar != null) {
+        final rawInfo = utf8.decode(await infoChar.read(), allowMalformed: true).trim();
+        try {
+          final parsed = json.decode(rawInfo);
+          if (parsed is Map) {
+            deviceId = parsed['deviceId']?.toString();
+            firmware = parsed['firmware']?.toString();
+            battery = int.tryParse(parsed['battery']?.toString() ?? '');
+            voltage = double.tryParse(parsed['voltage']?.toString() ?? '');
+            oledReady = parsed['oled'] == true || parsed['oled']?.toString() == 'true';
+            keypad = parsed['keypad']?.toString();
+          }
+        } catch (_) {}
+      }
+
+      if (cloudUrl != null && cloudUrl.trim().isNotEmpty && wifiChar != null) {
+        final cleanUrl = cloudUrl.trim();
+        await wifiChar.write(utf8.encode('URL:$cleanUrl'), withoutResponse: false);
+        await Future.delayed(const Duration(milliseconds: 350));
+        notes.add('Đã đẩy URL:$cleanUrl (FFF2)');
+      }
+
+      if (fff5Command != null && fff5Command.trim().isNotEmpty) {
+        if (diagChar == null) {
+          throw StateError('Mạch chưa bật đặc tính Diagnostics FFF5.');
+        }
+        await diagChar.write(utf8.encode(fff5Command.trim()), withoutResponse: false);
+        await Future.delayed(const Duration(milliseconds: 250));
+        notes.add('Đã gửi $fff5Command (FFF5)');
+      }
+
+      if (syncKeymap && keymapChar != null) {
+        await keymapChar.write(utf8.encode('SYNC'), withoutResponse: false);
+        await Future.delayed(const Duration(milliseconds: 250));
+        notes.add('Đã kích hoạt đồng bộ (FFF6)');
+      }
+
+      if (statusChar != null) {
+        try {
+          final st = utf8.decode(await statusChar.read(), allowMalformed: true).trim();
+          if (st.isNotEmpty) notes.add('FFF3: $st');
+        } catch (_) {}
+      }
+
+      return BleDiagnosticsResult(
+        deviceId: deviceId ?? (dev.platformName.isNotEmpty ? dev.platformName : null),
+        firmware: firmware,
+        battery: battery,
+        voltage: voltage,
+        oledReady: oledReady,
+        keypad: keypad,
+        statusMessage: notes.isEmpty ? 'Đã đọc thông số mạch FFF1 thành công.' : notes.join(' · '),
+      );
+    } finally {
+      try {
+        await dev.disconnect();
+      } catch (_) {}
     }
   }
 }

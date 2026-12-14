@@ -35,6 +35,7 @@ import 'store_button_orders_screen.dart';
 import 'store_wallet_screen.dart';
 import 'system_staff/system_staff_returns_screen.dart';
 import 'system_staff/system_staff_warranty_screen.dart';
+import 'system_staff/system_staff_diagnostics_screen.dart';
 
 typedef HomePage = HomeScreen;
 
@@ -1261,6 +1262,21 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 subtitle:
                     'Kiểm tra tình trạng vật lý nút khách trả và xác nhận nhập lại kho trung tâm.',
                 onTap: () => MainLayout.switchToTab(context, 3),
+              ),
+              const SizedBox(height: 10),
+              _buildLandingStepCard(
+                step: 'BLE',
+                accent: const Color(0xFF0E6BA8),
+                softBg: const Color(0xFFE0F2FE),
+                icon: LucideIcons.bluetooth,
+                title: 'Kiểm tra mạch & BLE (Diagnostics)',
+                subtitle:
+                    'Test BLE FFF0–FFF6, đẩy Cloud URL, test OLED/Buzzer và theo dõi nút lỗi/pin yếu.',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SystemStaffDiagnosticsScreen(),
+                  ),
+                ),
               ),
             ],
           ),

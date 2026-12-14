@@ -26,6 +26,7 @@ import 'store_operations_hub_screen.dart';
 import 'store_wallet_screen.dart';
 import 'system_staff/system_staff_returns_screen.dart';
 import 'system_staff/system_staff_warranty_screen.dart';
+import 'system_staff/system_staff_diagnostics_screen.dart';
 import 'change_password_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -721,6 +722,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         iconColor: const Color(0xFF0E6BA8),
                         title: 'Nhận nút trả',
                         onTap: () => MainLayout.switchToTab(context, 3),
+                      ),
+                      rowDivider,
+                      _menuRow(
+                        icon: LucideIcons.bluetooth,
+                        iconColor: const Color(0xFF0E6BA8),
+                        title: 'Kiểm tra mạch & BLE (Diagnostics)',
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const SystemStaffDiagnosticsScreen(),
+                          ),
+                        ),
                       ),
                     ] else if (isAdmin) ...[
                       rowDivider,
