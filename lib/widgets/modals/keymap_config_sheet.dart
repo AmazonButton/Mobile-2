@@ -425,8 +425,10 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
       return name.contains(_search.trim().toLowerCase());
     }).toList();
 
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.92,
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+      height: MediaQuery.of(context).size.height * 0.9,
       decoration: const BoxDecoration(
         color: Color(0xFFF8FAFC),
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -503,7 +505,9 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
                       Expanded(
                         child: GestureDetector(
                           onTap: () => setState(() => _isCustomMode = false),
-                          child: Container(
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            curve: Curves.easeOutCubic,
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             decoration: BoxDecoration(
                               color: !_isCustomMode
@@ -537,7 +541,9 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
                       Expanded(
                         child: GestureDetector(
                           onTap: () => setState(() => _isCustomMode = true),
-                          child: Container(
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            curve: Curves.easeOutCubic,
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             decoration: BoxDecoration(
                               color: _isCustomMode
@@ -596,13 +602,23 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
                   _buildStoreSelectorCard(),
                   const SizedBox(height: 12),
 
-                  if (!_isCustomMode) ...[
-                    // CHẾ ĐỘ MẶC ĐỊNH: Từng cửa hàng tự chia 1, 2, 3...
-                    _buildDefaultModeSection(),
-                  ] else ...[
-                    // CHẾ ĐỘ CÁ NHÂN HÓA: Lưới 3x3 + chỉnh nhanh + chọn món
-                    _buildCustomGridSection(currentSlot, filteredProducts),
-                  ],
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    child: !_isCustomMode
+                        ? KeyedSubtree(
+                            key: const ValueKey('default_mode'),
+                            child: _buildDefaultModeSection(),
+                          )
+                        : KeyedSubtree(
+                            key: const ValueKey('custom_mode'),
+                            child: _buildCustomGridSection(
+                              currentSlot,
+                              filteredProducts,
+                            ),
+                          ),
+                  ),
                 ],
               ),
             ),
@@ -659,6 +675,7 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
           ),
         ],
       ),
+    ),
     );
   }
 
@@ -799,7 +816,7 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
               crossAxisCount: 3,
               crossAxisSpacing: 8,
               mainAxisSpacing: 8,
-              childAspectRatio: 1.38,
+              childAspectRatio: 1.16,
             ),
             itemCount: 9,
             itemBuilder: (_, idx) {
