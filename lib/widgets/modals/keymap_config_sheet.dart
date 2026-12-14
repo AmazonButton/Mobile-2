@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import '../../providers/device_provider.dart';
@@ -223,6 +224,222 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
     if (inStock == false || isAvail == false) return true;
     if (stock != null && stock <= 0) return true;
     return false;
+  }
+
+  void _swapKeys(int fromKey, int toKey) {
+    if (fromKey == toKey) return;
+    HapticFeedback.mediumImpact();
+    setState(() {
+      final src = _slots[fromKey - 1];
+      final dst = _slots[toKey - 1];
+      _slots[toKey - 1] = _KeySlotDraft(
+        keyNum: toKey,
+        storeId: src.storeId,
+        storeName: src.storeName,
+        productId: src.productId,
+        productName: src.productName,
+        price: src.price,
+        qty: src.qty,
+        enabled: src.enabled,
+      );
+      _slots[fromKey - 1] = _KeySlotDraft(
+        keyNum: fromKey,
+        storeId: dst.storeId,
+        storeName: dst.storeName,
+        productId: dst.productId,
+        productName: dst.productName,
+        price: dst.price,
+        qty: dst.qty,
+        enabled: dst.enabled,
+      );
+      _selectedKey = toKey;
+    });
+  }
+
+  /// Mở bảng chọn món trực tiếp cho phím [keyNum] để khỏi phải cuộn tìm trên Mobile.
+  Future<void> _openDirectProductPickerForKey(int keyNum) async {
+    setState(() => _selectedKey = keyNum);
+    HapticFeedback.selectionClick();
+    String modalSearch = '';
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final filtered = _products.where((p) {
+            if (modalSearch.trim().isEmpty) return true;
+            final name =
+                (p['name'] ?? p['productName'] ?? '').toString().toLowerCase();
+            return name.contains(modalSearch.trim().toLowerCase());
+          }).toList();
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+            child: Container(
+              height: MediaQuery.of(ctx).size.height * 0.72,
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+              ),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0E6BA8),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            'Phím $keyNum',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text(
+                            'Chọn món gán nhanh',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(LucideIcons.x, size: 18),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(
+                    height: 36,
+                    child: ListView.separated(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _stores.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (_, idx) {
+                        final st = _stores[idx];
+                        final active = st['id'] == _selectedStoreId;
+                        return ChoiceChip(
+                          label: Text(
+                            st['name'].toString(),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: active
+                                  ? Colors.white
+                                  : const Color(0xFF334155),
+                            ),
+                          ),
+                          selected: active,
+                          selectedColor: const Color(0xFF0E6BA8),
+                          onSelected: (_) async {
+                            setState(() => _selectedStoreId = st['id'].toString());
+                            await _loadProductsForStore(st['id'].toString());
+                            if (ctx.mounted) setModalState(() {});
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: TextField(
+                      onChanged: (v) => setModalState(() => modalSearch = v),
+                      decoration: InputDecoration(
+                        hintText: 'Tìm tên món...',
+                        prefixIcon: const Icon(LucideIcons.search, size: 16),
+                        isDense: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: _loadingProducts
+                        ? const Center(child: CircularProgressIndicator())
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                            itemCount: filtered.length,
+                            separatorBuilder: (_, __) => const Divider(height: 1),
+                            itemBuilder: (_, idx) {
+                              final p = filtered[idx];
+                              final pname =
+                                  (p['name'] ?? p['productName'] ?? 'Sản phẩm')
+                                      .toString();
+                              final price =
+                                  num.tryParse((p['price'] ?? 0).toString()) ?? 0;
+                              final oos = _isOutOfStock(p);
+                              return ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                onTap: () {
+                                  _selectedKey = keyNum;
+                                  _assignProductToSelectedKey(p);
+                                  Navigator.pop(ctx);
+                                },
+                                title: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        pname,
+                                        style: const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    if (oos)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFFEE2E2),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: const Text(
+                                          'Hết hàng',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFFDC2626),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                subtitle: Text('${price.toStringAsFixed(0)} ₫'),
+                                trailing: const Icon(
+                                  LucideIcons.plusCircle,
+                                  size: 18,
+                                  color: Color(0xFF0E6BA8),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   void _assignProductToSelectedKey(Map<String, dynamic> p) {
@@ -920,12 +1137,14 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'Chạm phím (1–9) để chọn & gán',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF0F172A),
+            const Expanded(
+              child: Text(
+                'Chạm phím để gán món · Giữ kéo để đổi chỗ',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF0F172A),
+                ),
               ),
             ),
             TextButton(
@@ -933,7 +1152,7 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
                   ? null
                   : () => _fillDefaultFromCurrentStore(switchToCustom: false),
               child: const Text(
-                'Điền nhanh 1–9 theo shop',
+                'Điền 1–9',
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
               ),
             ),
@@ -946,26 +1165,27 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
             crossAxisCount: 3,
             crossAxisSpacing: 8,
             mainAxisSpacing: 8,
-            childAspectRatio: 1.38,
+            childAspectRatio: 1.16,
           ),
           itemCount: 9,
           itemBuilder: (_, idx) {
             final slot = _slots[idx];
             final isSelected = slot.keyNum == _selectedKey;
-            return GestureDetector(
-              onTap: () => setState(() => _selectedKey = slot.keyNum),
-              child: Container(
+            Widget buildTile({bool isHover = false}) {
+              return Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: isSelected ? const Color(0xFFE0F2FE) : Colors.white,
+                  color: isHover
+                      ? const Color(0xFFBAE6FD)
+                      : (isSelected ? const Color(0xFFE0F2FE) : Colors.white),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: isSelected
+                    color: isHover || isSelected
                         ? const Color(0xFF0E6BA8)
                         : (slot.isAssigned
                               ? const Color(0xFFBAE6FD)
                               : const Color(0xFFE2E8F0)),
-                    width: isSelected ? 2 : 1,
+                    width: (isHover || isSelected) ? 2 : 1,
                   ),
                 ),
                 child: Column(
@@ -1013,16 +1233,16 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
                     Text(
                       slot.isAssigned
                           ? (slot.productName ?? 'Đã gán')
-                          : 'Trống',
+                          : '+ Chạm gán',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight:
-                            slot.isAssigned ? FontWeight.w700 : FontWeight.w500,
+                            slot.isAssigned ? FontWeight.w700 : FontWeight.w600,
                         color: slot.isAssigned
                             ? const Color(0xFF0F172A)
-                            : const Color(0xFF94A3B8),
+                            : const Color(0xFF0E6BA8),
                       ),
                     ),
                     if (slot.isAssigned && (slot.storeName ?? '').isNotEmpty)
@@ -1037,7 +1257,38 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
                       ),
                   ],
                 ),
-              ),
+              );
+            }
+
+            return DragTarget<int>(
+              onWillAcceptWithDetails: (details) => details.data != slot.keyNum,
+              onAcceptWithDetails: (details) =>
+                  _swapKeys(details.data, slot.keyNum),
+              builder: (_, candidateData, __) {
+                final isHover = candidateData.isNotEmpty;
+                return LongPressDraggable<int>(
+                  data: slot.keyNum,
+                  feedback: Material(
+                    color: Colors.transparent,
+                    child: SizedBox(
+                      width: 105,
+                      height: 85,
+                      child: Opacity(opacity: 0.9, child: buildTile(isHover: true)),
+                    ),
+                  ),
+                  childWhenDragging: Opacity(opacity: 0.35, child: buildTile()),
+                  child: GestureDetector(
+                    onTap: () {
+                      if (!slot.isAssigned) {
+                        _openDirectProductPickerForKey(slot.keyNum);
+                      } else {
+                        setState(() => _selectedKey = slot.keyNum);
+                      }
+                    },
+                    child: buildTile(isHover: isHover),
+                  ),
+                );
+              },
             );
           },
         ),
@@ -1096,6 +1347,13 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
                       ? () => setState(() => currentSlot.qty++)
                       : null,
                   icon: const Icon(LucideIcons.plusCircle, size: 20),
+                  color: const Color(0xFF0E6BA8),
+                ),
+                IconButton(
+                  tooltip: 'Đổi món cho phím này',
+                  onPressed: () =>
+                      _openDirectProductPickerForKey(currentSlot.keyNum),
+                  icon: const Icon(LucideIcons.repeat, size: 17),
                   color: const Color(0xFF0E6BA8),
                 ),
                 IconButton(
