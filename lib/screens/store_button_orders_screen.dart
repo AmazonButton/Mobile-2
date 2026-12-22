@@ -241,7 +241,12 @@ class _StoreButtonOrdersScreenState extends State<StoreButtonOrdersScreen> {
                               ],
                             )
                           : ListView.separated(
-                              padding: const EdgeInsets.all(16),
+                              padding: EdgeInsets.fromLTRB(
+                                16,
+                                16,
+                                16,
+                                16 + MediaQuery.paddingOf(context).bottom,
+                              ),
                               itemCount: filtered.length,
                               separatorBuilder: (_, _) =>
                                   const SizedBox(height: 12),

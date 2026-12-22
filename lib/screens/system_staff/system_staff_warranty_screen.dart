@@ -151,6 +151,7 @@ class _SystemStaffWarrantyScreenState extends State<SystemStaffWarrantyScreen> {
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
                       initialValue: group,
+                      isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Nhóm lỗi'),
                       items: const [
                         DropdownMenuItem(value: 'GROUP_A', child: Text('Nhóm A · Lỗi kỹ thuật (0%)')),
@@ -339,14 +340,16 @@ class _SystemStaffWarrantyScreenState extends State<SystemStaffWarrantyScreen> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     FilledButton.icon(
                       onPressed: _showCreateTicketDialog,
                       icon: const Icon(LucideIcons.plus, size: 15),
                       label: const Text('Lập phiếu'),
                     ),
-                    const SizedBox(width: 8),
                     OutlinedButton.icon(
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -356,8 +359,8 @@ class _SystemStaffWarrantyScreenState extends State<SystemStaffWarrantyScreen> {
                       icon: const Icon(LucideIcons.rotateCcw, size: 15),
                       label: const Text('Thu hồi nút'),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
+                    SizedBox(
+                      width: 180,
                       child: DropdownButtonFormField<String>(
                         initialValue: _statusFilter,
                         isExpanded: true,

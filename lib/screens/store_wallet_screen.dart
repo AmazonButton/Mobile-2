@@ -883,14 +883,19 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Hoàn tiền đơn hủy',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF0F172A),
+                      const Expanded(
+                        child: Text(
+                          'Hoàn tiền đơn hủy',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0F172A),
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Text(
                         '${_refundObligations.length} khoản',
                         style: const TextStyle(
@@ -1014,14 +1019,19 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Lịch sử giao dịch ví',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF0F172A),
+                    const Expanded(
+                      child: Text(
+                        'Lịch sử giao dịch ví',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF0F172A),
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Text(
                       '${_transactions.length} giao dịch',
                       style: const TextStyle(

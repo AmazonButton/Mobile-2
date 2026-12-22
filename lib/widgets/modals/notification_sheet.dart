@@ -335,7 +335,7 @@ class NotificationSheet extends StatelessWidget {
   }
 
   Widget _buildEmptyState() {
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
       child: Center(
         child: Column(

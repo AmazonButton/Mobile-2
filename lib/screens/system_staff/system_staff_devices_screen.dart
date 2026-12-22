@@ -527,7 +527,12 @@ class _SystemStaffDevicesScreenState extends State<SystemStaffDevicesScreen> {
           maxChildSize: 0.92,
           builder: (_, scrollCtrl) => ListView(
             controller: scrollCtrl,
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              16,
+              20,
+              MediaQuery.viewInsetsOf(ctx).bottom + 28,
+            ),
             children: [
               Row(
                 children: [

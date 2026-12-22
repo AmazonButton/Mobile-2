@@ -989,14 +989,19 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'Bố cục mặc định · ${_currentStoreName()}',
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF0F172A),
+            Expanded(
+              child: Text(
+                'Bố cục mặc định · ${_currentStoreName()}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0F172A),
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             TextButton.icon(
               onPressed: _products.isEmpty
                   ? null
@@ -1029,11 +1034,12 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 3,
               crossAxisSpacing: 8,
               mainAxisSpacing: 8,
-              childAspectRatio: 1.16,
+              mainAxisExtent:
+                  96 + (MediaQuery.textScalerOf(context).scale(11.5) - 11.5) * 5.0,
             ),
             itemCount: 9,
             itemBuilder: (_, idx) {
@@ -1066,23 +1072,27 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: hasItem
-                                ? const Color(0xFF0E6BA8)
-                                : const Color(0xFFCBD5E1),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            'Phím ${idx + 1}',
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: hasItem
+                                  ? const Color(0xFF0E6BA8)
+                                  : const Color(0xFFCBD5E1),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'Phím ${idx + 1}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ),
@@ -1097,21 +1107,25 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
                           ),
                       ],
                     ),
-                    Text(
-                      pname,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: hasItem ? FontWeight.w700 : FontWeight.w500,
-                        color: hasItem
-                            ? const Color(0xFF0F172A)
-                            : const Color(0xFF94A3B8),
+                    Flexible(
+                      child: Text(
+                        pname,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: hasItem ? FontWeight.w700 : FontWeight.w500,
+                          color: hasItem
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFF94A3B8),
+                        ),
                       ),
                     ),
                     if (hasItem)
                       Text(
                         '${price.toStringAsFixed(0)} ₫',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
@@ -1161,11 +1175,12 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 3,
             crossAxisSpacing: 8,
             mainAxisSpacing: 8,
-            childAspectRatio: 1.16,
+            mainAxisExtent:
+                96 + (MediaQuery.textScalerOf(context).scale(11.5) - 11.5) * 5.0,
           ),
           itemCount: 9,
           itemBuilder: (_, idx) {
@@ -1195,25 +1210,29 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? const Color(0xFF0E6BA8)
-                                : const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            'Phím ${slot.keyNum}',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
                               color: isSelected
-                                  ? Colors.white
-                                  : const Color(0xFF334155),
+                                  ? const Color(0xFF0E6BA8)
+                                  : const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'Phím ${slot.keyNum}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: isSelected
+                                    ? Colors.white
+                                    : const Color(0xFF334155),
+                              ),
                             ),
                           ),
                         ),
@@ -1320,6 +1339,8 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
                       ),
                       Text(
                         currentSlot.storeName ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 11,
                           color: Color(0xFF64748B),
@@ -1329,27 +1350,33 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
                   ),
                 ),
                 IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                   onPressed: currentSlot.qty > 1
                       ? () => setState(() => currentSlot.qty--)
                       : null,
-                  icon: const Icon(LucideIcons.minusCircle, size: 20),
+                  icon: const Icon(LucideIcons.minusCircle, size: 19),
                   color: const Color(0xFF0E6BA8),
                 ),
                 Text(
                   '${currentSlot.qty}',
                   style: const TextStyle(
-                    fontSize: 14,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                   onPressed: currentSlot.qty < 99
                       ? () => setState(() => currentSlot.qty++)
                       : null,
-                  icon: const Icon(LucideIcons.plusCircle, size: 20),
+                  icon: const Icon(LucideIcons.plusCircle, size: 19),
                   color: const Color(0xFF0E6BA8),
                 ),
                 IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                   tooltip: 'Đổi món cho phím này',
                   onPressed: () =>
                       _openDirectProductPickerForKey(currentSlot.keyNum),
@@ -1357,18 +1384,22 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
                   color: const Color(0xFF0E6BA8),
                 ),
                 IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                   tooltip: currentSlot.enabled ? 'Khóa phím' : 'Mở khóa phím',
                   onPressed: () =>
                       setState(() => currentSlot.enabled = !currentSlot.enabled),
                   icon: Icon(
                     currentSlot.enabled ? LucideIcons.unlock : LucideIcons.lock,
-                    size: 18,
+                    size: 17,
                   ),
                   color: currentSlot.enabled
                       ? const Color(0xFF059669)
                       : const Color(0xFFD97706),
                 ),
                 IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                   tooltip: 'Xóa phím này',
                   onPressed: () => setState(() {
                     currentSlot.productId = null;

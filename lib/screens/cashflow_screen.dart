@@ -241,7 +241,12 @@ class _CashflowScreenState extends State<CashflowScreen> {
         color: accent,
         onRefresh: () => _load(forceRefresh: true),
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            16 + MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
             // Bộ lọc khoảng thời gian & nhóm kỳ
             SingleChildScrollView(

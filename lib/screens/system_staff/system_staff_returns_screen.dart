@@ -135,6 +135,7 @@ class _SystemStaffReturnsScreenState extends State<SystemStaffReturnsScreen> {
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
                       initialValue: gradeGroup,
+                      isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Đánh giá mức độ (Mức A / B / C / D)',
                         border: OutlineInputBorder(),

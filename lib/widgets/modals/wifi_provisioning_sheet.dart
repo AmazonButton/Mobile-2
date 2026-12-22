@@ -961,12 +961,16 @@ class _WifiProvisioningSheetState extends State<WifiProvisioningSheet> {
                                   ),
                                 ),
                                 SizedBox(width: 10),
-                                Text(
-                                  'Đang kết nối thiết bị...',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
+                                Flexible(
+                                  child: Text(
+                                    'Đang kết nối thiết bị...',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -980,13 +984,17 @@ class _WifiProvisioningSheetState extends State<WifiProvisioningSheet> {
                                   color: Colors.white,
                                 ),
                                 SizedBox(width: 8),
-                                Text(
-                                  'Kết nối thiết bị',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 0.2,
+                                Flexible(
+                                  child: Text(
+                                    'Kết nối thiết bị',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.2,
+                                    ),
                                   ),
                                 ),
                               ],

@@ -369,6 +369,7 @@ class _CustomerInsightsScreenState extends State<CustomerInsightsScreen> {
       Expanded(
         child: DropdownButtonFormField<String?>(
           initialValue: _paymentMethod,
+          isExpanded: true,
           decoration: const InputDecoration(labelText: 'Thanh toán'),
           items: const [
             DropdownMenuItem(value: null, child: Text('Tất cả')),

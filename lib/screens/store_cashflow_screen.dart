@@ -445,6 +445,7 @@ class _StoreCashflowScreenState extends State<StoreCashflowScreen>
       const FinancialSectionTitle('Sổ giao dịch'),
       DropdownButtonFormField<String?>(
         initialValue: _ledgerType,
+        isExpanded: true,
         decoration: const InputDecoration(labelText: 'Loại bút toán'),
         items: const [
           DropdownMenuItem(value: null, child: Text('Tất cả')),
@@ -491,6 +492,7 @@ class _StoreCashflowScreenState extends State<StoreCashflowScreen>
     const FinancialSectionTitle('Theo dõi rút tiền'),
     DropdownButtonFormField<String?>(
       initialValue: _withdrawalStatus,
+      isExpanded: true,
       decoration: const InputDecoration(labelText: 'Trạng thái'),
       items: const [
         DropdownMenuItem(value: null, child: Text('Tất cả')),

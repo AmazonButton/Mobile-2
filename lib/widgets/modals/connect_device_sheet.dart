@@ -1878,14 +1878,15 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: SizedBox(
-                        height: 48,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
                         child: ElevatedButton(
                           onPressed: _busy ? null : _confirmAndSaveDevice,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: _brandBlue,
                             foregroundColor: Colors.white,
                             elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
@@ -1901,6 +1902,7 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                                 )
                               : const Text(
                                   'Xác nhận & lưu thiết bị',
+                                  textAlign: TextAlign.center,
                                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                                 ),
                         ),

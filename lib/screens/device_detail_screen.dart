@@ -382,6 +382,7 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: issueType,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Tình trạng lỗi',
                     border: OutlineInputBorder(),

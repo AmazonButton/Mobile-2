@@ -1808,7 +1808,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 19,
+              fontSize: 17.5,
               height: 1.24,
               fontWeight: FontWeight.w800,
               color: Colors.white,
