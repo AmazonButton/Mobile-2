@@ -899,11 +899,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         contentPadding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
-        content: SizedBox(
-          width: 340,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
               InfoTile(
                 icon: LucideIcons.user,
                 title: 'Họ và tên',
@@ -942,6 +943,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   value: userProv!.storeName!,
                 ),
             ],
+            ),
           ),
         ),
         actions: [
