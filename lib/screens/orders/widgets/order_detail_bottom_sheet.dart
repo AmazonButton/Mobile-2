@@ -770,13 +770,6 @@ class _OrderDetailContent extends StatelessWidget {
                                 backgroundColor: const Color(0xFF0E6BA8),
                               ),
                             ),
-                                backgroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                              ),
-                            ),
                           ],
                         ),
                       ],
