@@ -11,6 +11,7 @@ import '../../../services/media_api_service.dart';
 import '../../../services/order_updates.dart';
 import '../../../services/orders_api_service.dart';
 import '../../../widgets/sample_a.dart';
+import '../../customer_bank_accounts_screen.dart';
 import 'order_card_item.dart';
 import 'order_server_timeline.dart';
 
@@ -754,6 +755,21 @@ class _OrderDetailContent extends StatelessWidget {
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: const Color(0xFF0E6BA8),
                                 side: const BorderSide(color: Color(0xFF7DD3FC)),
+                              ),
+                            ),
+                            FilledButton.icon(
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      const CustomerBankAccountsScreen(),
+                                ),
+                              ),
+                              icon: const Icon(LucideIcons.landmark, size: 14),
+                              label: const Text('Cập nhật TK ngân hàng'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF0E6BA8),
+                              ),
+                            ),
                                 backgroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,

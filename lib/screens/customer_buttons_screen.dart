@@ -12,6 +12,7 @@ import '../utils/formatters.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/resident_ui.dart';
 import '../widgets/smart_order_tour.dart';
+import 'device_detail_screen.dart';
 
 num _parseNum(dynamic value, {num fallback = 0}) {
   if (value == null) return fallback;
@@ -1485,16 +1486,40 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                               )
                                             : null,
                                       ),
-                                      if (contract.canRequestReturn)
-                                        OutlinedButton(
-                                          onPressed: _busy || isPendingReturn
-                                              ? null
-                                              : () => _requestReturn(
-                                                  contract,
-                                                  button,
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        children: [
+                                          if (contract.status == 'ACTIVE')
+                                            FilledButton.icon(
+                                              onPressed: () =>
+                                                  Navigator.of(context).push(
+                                                MaterialPageRoute<void>(
+                                                  builder: (_) =>
+                                                      DeviceDetailScreen(
+                                                    deviceId: button.id,
+                                                    deviceName: button.name,
+                                                  ),
                                                 ),
-                                          child: const Text('Yêu cầu trả nút'),
-                                        ),
+                                              ),
+                                              icon: const Icon(
+                                                LucideIcons.grid3x3,
+                                                size: 15,
+                                              ),
+                                              label: const Text('Cấu hình 9 phím'),
+                                            ),
+                                          if (contract.canRequestReturn)
+                                            OutlinedButton(
+                                              onPressed: _busy || isPendingReturn
+                                                  ? null
+                                                  : () => _requestReturn(
+                                                      contract,
+                                                      button,
+                                                    ),
+                                              child: const Text('Yêu cầu trả nút'),
+                                            ),
+                                        ],
+                                      ),
                                     ],
                                   );
                                 },

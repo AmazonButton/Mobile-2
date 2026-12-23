@@ -22,7 +22,7 @@ class OrderCardItem extends StatelessWidget {
   const OrderCardItem({
     super.key,
     required this.order,
-    this.cancelCountdown = 60,
+    this.cancelCountdown = 120,
     this.isReordering = false,
     this.isStoreOwner = false,
     this.isAdmin = false,
@@ -38,7 +38,7 @@ class OrderCardItem extends StatelessWidget {
   });
   int get _seconds => order.createdAt != null
       ? order.remainingSafetySeconds
-      : cancelCountdown.clamp(0, 60);
+      : cancelCountdown.clamp(0, 120);
   @override
   Widget build(BuildContext context) {
     final isCustomer = !isStoreOwner && !isAdmin;

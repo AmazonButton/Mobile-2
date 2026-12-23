@@ -171,16 +171,16 @@ class OrderModel {
   bool get isUnpaid => paymentStatus.toUpperCase() == 'UNPAID';
   bool get isPayos => paymentMethod.toUpperCase() == 'PAYOS';
 
-  /// Số giây còn lại trong cửa sổ an toàn 60 giây
+  /// Số giây còn lại trong cửa sổ an toàn 120 giây
   int get remainingSafetySeconds {
     if (!isPending) return 0;
-    if (createdAt == null) return 60;
+    if (createdAt == null) return 120;
     final elapsed = DateTime.now().difference(createdAt!).inSeconds;
-    final remain = 60 - elapsed;
+    final remain = 120 - elapsed;
     return remain > 0 ? remain : 0;
   }
 
-  /// Kiểm tra xem đơn hàng còn trong cửa sổ hủy khẩn cấp 60 giây hay không
+  /// Kiểm tra xem đơn hàng còn trong cửa sổ hủy khẩn cấp 120 giây hay không
   bool get isWithinSafetyWindow {
     if (!isPending) return false;
     if (createdAt == null) return true;

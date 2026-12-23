@@ -34,7 +34,7 @@ class OrdersScreen extends StatefulWidget {
 class _OrdersScreenState extends State<OrdersScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  int _cancelCountdown = 60;
+  int _cancelCountdown = 120;
   Timer? _countdownTimer;
 
   final Set<String> _reordering = {};
