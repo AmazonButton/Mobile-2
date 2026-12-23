@@ -11,6 +11,7 @@ class BleDiagnosticsResult {
   final double? voltage;
   final bool? oledReady;
   final String? keypad;
+  final String? healthSummary;
   final String statusMessage;
 
   const BleDiagnosticsResult({
@@ -20,6 +21,7 @@ class BleDiagnosticsResult {
     this.voltage,
     this.oledReady,
     this.keypad,
+    this.healthSummary,
     required this.statusMessage,
   });
 }
@@ -407,13 +409,36 @@ class BleGattWifiHelper {
         notes.add('Đã đẩy URL:$cleanUrl (FFF2)');
       }
 
+      String? healthSummary;
       if (fff5Command != null && fff5Command.trim().isNotEmpty) {
         if (diagChar == null) {
           throw StateError('Mạch chưa bật đặc tính Diagnostics FFF5.');
         }
-        await diagChar.write(utf8.encode(fff5Command.trim()), withoutResponse: false);
-        await Future.delayed(const Duration(milliseconds: 250));
-        notes.add('Đã gửi $fff5Command (FFF5)');
+        final cmd = fff5Command.trim();
+        if (cmd == 'PING_HEALTH') {
+          final completer = Completer<String?>();
+          StreamSubscription<List<int>>? sub;
+          try {
+            await diagChar.setNotifyValue(true);
+            sub = diagChar.lastValueStream.listen((bytes) {
+              final text = utf8.decode(bytes, allowMalformed: true).trim();
+              if (text.startsWith('HEALTH:') && !completer.isCompleted) {
+                completer.complete(text);
+              }
+            });
+          } catch (_) {}
+          await diagChar.write(utf8.encode(cmd), withoutResponse: false);
+          healthSummary = await completer.future.timeout(
+            const Duration(seconds: 5),
+            onTimeout: () => null,
+          );
+          await sub?.cancel();
+          notes.add(healthSummary != null ? healthSummary : 'Đã gửi PING_HEALTH (FFF5)');
+        } else {
+          await diagChar.write(utf8.encode(cmd), withoutResponse: false);
+          await Future.delayed(const Duration(milliseconds: 250));
+          notes.add('Đã gửi $cmd (FFF5)');
+        }
       }
 
       if (syncKeymap && keymapChar != null) {
@@ -436,6 +461,7 @@ class BleGattWifiHelper {
         voltage: voltage,
         oledReady: oledReady,
         keypad: keypad,
+        healthSummary: healthSummary,
         statusMessage: notes.isEmpty ? 'Đã đọc thông số mạch FFF1 thành công.' : notes.join(' · '),
       );
     } finally {

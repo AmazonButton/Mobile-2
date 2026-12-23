@@ -201,15 +201,19 @@ class OrdersApiService {
     return response;
   }
 
-  /// Cập nhật trạng thái đơn hàng (khớp UpdateOrderStatusDto: chỉ gửi status)
+  /// Cập nhật trạng thái đơn hàng (khớp UpdateOrderStatusDto: status + optional reason)
   Future<Map<String, dynamic>> updateOrderStatus(
     String id, {
     required String status,
     String? note,
   }) async {
+    final trimmedNote = note?.trim();
     final response = await _client.patch(
       ApiConfig.orderStatus(id),
-      body: {'status': status},
+      body: {
+        'status': status,
+        if (trimmedNote != null && trimmedNote.isNotEmpty) 'reason': trimmedNote,
+      },
     );
     return response['data'] is Map<String, dynamic>
         ? response['data'] as Map<String, dynamic>

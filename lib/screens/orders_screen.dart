@@ -44,16 +44,16 @@ class _OrdersScreenState extends State<OrdersScreen>
   (String, String)? _nextStoreAction(OrderModel order) {
     switch (order.rawStatus.toUpperCase()) {
       case 'PENDING':
-        return ('CONFIRMED', 'Xác nhận đơn');
+        return ('CONFIRMED', 'Tiếp nhận');
       case 'CONFIRMED':
-        return ('PREPARING', 'Bắt đầu chuẩn bị');
       case 'PREPARING':
       case 'PROCESSING':
-        return ('READY_FOR_DELIVERY', 'Sẵn sàng giao');
       case 'READY_FOR_DELIVERY':
-        return ('SHIPPING', 'Xuất giao hàng');
+        return ('SHIPPING', 'Bắt đầu giao');
       case 'SHIPPING':
         return ('DELIVERED', 'Xác nhận đã giao');
+      case 'DELIVERED':
+        return ('COMPLETED', 'Hoàn tất đơn');
       default:
         return null;
     }
@@ -73,7 +73,7 @@ class _OrdersScreenState extends State<OrdersScreen>
     try {
       final provider = _ordersProvider();
       if (nextStatus.toUpperCase() == 'SHIPPING') {
-        await provider.claimOrder(order.id);
+        await provider.advanceToShipping(order);
       } else {
         await provider.updateOrderStatus(order.id, status: nextStatus);
       }
@@ -95,7 +95,10 @@ class _OrdersScreenState extends State<OrdersScreen>
   Future<void> _openDeliverPodSheet(OrderModel order) async {
     final hasShippingCoords =
         order.shippingLatitude != null && order.shippingLongitude != null;
-    final isCod = order.paymentMethod.toUpperCase() == 'COD';
+    final rawPayMethod = order.paymentMethod.trim().toUpperCase();
+    final normalizedPayMethod =
+        rawPayMethod == 'CASH_ON_DELIVERY' ? 'COD' : rawPayMethod;
+    final isCod = normalizedPayMethod == 'COD';
     final amountCtrl = TextEditingController(
       text: order.rawAmount > 0 ? order.rawAmount.round().toString() : '',
     );
@@ -353,7 +356,7 @@ class _OrdersScreenState extends State<OrdersScreen>
                                 );
                                 await OrdersApiService().deliverOrder(
                                   order.id,
-                                  paymentMethod: order.paymentMethod.toUpperCase(),
+                                  paymentMethod: normalizedPayMethod,
                                   collectedAmount: collected,
                                   podImageUrl: uploaded.url,
                                   podObjectKey: uploaded.objectKey,

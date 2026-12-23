@@ -1592,9 +1592,7 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                     ),
                                   ),
                                 ),
-                                if (contract.canCancelBeforeHandover &&
-                                    (contract.status == 'ACTIVE' ||
-                                        contract.status == 'EXPIRED')) ...[
+                                if (contract.canCancelBeforeHandover) ...[
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: OutlinedButton.icon(
@@ -1606,11 +1604,8 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                         size: 15,
                                         color: Color(0xFFDC2626),
                                       ),
-                                      label: Text(
-                                        (contract.status == 'ACTIVE' ||
-                                                contract.status == 'EXPIRED')
-                                            ? 'Hủy & trả nút'
-                                            : 'Hủy hợp đồng',
+                                      label: const Text(
+                                        'Hủy hợp đồng',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(color: Color(0xFFDC2626)),

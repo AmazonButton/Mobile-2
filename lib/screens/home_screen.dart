@@ -1640,7 +1640,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 badgeText: 'Freeship 5km • Giao siêu tốc',
                 title: 'Đại lý chính hãng gần nhà\nTheo dõi hành trình trực tiếp',
                 subtitle:
-                    'Cửa sổ 60s hủy đơn an toàn nếu bấm nhầm, cập nhật trạng thái đơn theo thời gian thực ngay trên app.',
+                    'Cửa sổ 120s hủy đơn an toàn nếu bấm nhầm, cập nhật trạng thái đơn theo thời gian thực ngay trên app.',
                 primaryIcon: LucideIcons.store,
                 primaryLabel: 'Chọn đại lý',
                 primaryColor: const Color(0xFF047857),

@@ -452,6 +452,27 @@ class OrderProvider extends ChangeNotifier with WidgetsBindingObserver {
     return _applyUpdatedOrder(orderId, raw);
   }
 
+  /// Rút gọn thao tác cho Store: tự động chuyển qua các bước trung gian
+  /// (PENDING -> CONFIRMED -> PREPARING -> READY_FOR_DELIVERY) rồi claim SHIPPING trong 1 lần bấm.
+  Future<OrderModel> advanceToShipping(OrderModel order) async {
+    var cur = order.rawStatus.toUpperCase();
+    if (cur == 'PENDING') {
+      await _apiService.updateOrderStatus(order.id, status: 'CONFIRMED');
+      cur = 'CONFIRMED';
+    }
+    if (cur == 'CONFIRMED') {
+      await _apiService.updateOrderStatus(order.id, status: 'PREPARING');
+      cur = 'PREPARING';
+    }
+    if (cur == 'PREPARING' || cur == 'PROCESSING') {
+      await _apiService.updateOrderStatus(
+        order.id,
+        status: 'READY_FOR_DELIVERY',
+      );
+    }
+    return claimOrder(order.id);
+  }
+
   /// Cập nhật trạng thái đơn hàng dành cho Chủ cửa hàng / Nhân viên
   Future<OrderModel> updateOrderStatus(
     String orderId, {

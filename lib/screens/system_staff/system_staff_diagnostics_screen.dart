@@ -283,6 +283,33 @@ class _SystemStaffDiagnosticsScreenState
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _bleBusy
+                  ? null
+                  : () => _runBleAction(
+                        sendUrl: false,
+                        fff5Command: 'PING_HEALTH',
+                        syncKeymap: false,
+                      ),
+              icon: const Icon(LucideIcons.heartPulse, size: 15),
+              label: const Text(
+                'Kiểm tra sống/lỗi mạch (PING_HEALTH)',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF047857),
+                side: const BorderSide(color: Color(0xFFA7F3D0)),
+                backgroundColor: const Color(0xFFECFDF5),
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ),
           if (_bleError != null) ...[
             const SizedBox(height: 10),
             Container(
@@ -328,6 +355,17 @@ class _SystemStaffDiagnosticsScreenState
                     _bleResult!.statusMessage,
                     style: const TextStyle(fontSize: 12, color: Color(0xFF166534)),
                   ),
+                  if (_bleResult!.healthSummary != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Kết quả mạch: ${_bleResult!.healthSummary}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF065F46),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

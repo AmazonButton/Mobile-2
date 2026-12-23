@@ -71,16 +71,16 @@ class _OrderDetailBottomSheetState extends State<OrderDetailBottomSheet>
   (String, String)? _nextAction(OrderModel order) {
     switch (order.rawStatus.toUpperCase()) {
       case 'PENDING':
-        return ('CONFIRMED', 'Xác nhận đơn');
+        return ('CONFIRMED', 'Tiếp nhận');
       case 'CONFIRMED':
-        return ('PREPARING', 'Bắt đầu chuẩn bị');
       case 'PREPARING':
       case 'PROCESSING':
-        return ('READY_FOR_DELIVERY', 'Sẵn sàng giao');
       case 'READY_FOR_DELIVERY':
-        return ('SHIPPING', 'Xuất giao hàng');
+        return ('SHIPPING', 'Bắt đầu giao');
       case 'SHIPPING':
         return ('DELIVERED', 'Xác nhận đã giao');
+      case 'DELIVERED':
+        return ('COMPLETED', 'Hoàn tất đơn');
       default:
         return null;
     }

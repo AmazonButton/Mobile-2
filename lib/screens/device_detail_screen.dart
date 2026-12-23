@@ -1659,7 +1659,7 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                             ),
                             const SizedBox(height: 8),
                             _buildCommitItem('Tự động tạo đơn ngay khi bạn nhấn nút vật lý'),
-                            _buildCommitItem('Cửa sổ 60s hủy an toàn trên ứng dụng nếu bấm nhầm'),
+                            _buildCommitItem('Cửa sổ 120s hủy an toàn trên ứng dụng nếu bấm nhầm'),
                             _buildCommitItem('Đối tác giao hàng chính hãng, đổi trả tận cửa'),
                           ],
                         ),

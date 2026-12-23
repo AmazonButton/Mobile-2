@@ -28,6 +28,7 @@ import 'system_staff/system_staff_returns_screen.dart';
 import 'system_staff/system_staff_warranty_screen.dart';
 import 'system_staff/system_staff_diagnostics_screen.dart';
 import 'change_password_screen.dart';
+import 'customer_bank_accounts_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   final bool showBackButton;
@@ -802,6 +803,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           context,
                           MaterialPageRoute<void>(
                             builder: (_) => const SystemStaffReturnsScreen(),
+                          ),
+                        ),
+                      ),
+                    ] else ...[
+                      rowDivider,
+                      _menuRow(
+                        icon: LucideIcons.landmark,
+                        iconColor: const Color(0xFF0E6BA8),
+                        title: 'Tài khoản ngân hàng (hoàn tiền)',
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const CustomerBankAccountsScreen(),
                           ),
                         ),
                       ),

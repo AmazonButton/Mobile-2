@@ -195,9 +195,7 @@ class CustomerButtonContract {
   bool get canRequestReturn => {'ACTIVE', 'EXPIRED'}.contains(status);
   bool get canCancelBeforeHandover =>
       status == 'PENDING_PAYMENT' ||
-      status == 'PENDING_HANDOVER' ||
-      status == 'ACTIVE' ||
-      status == 'EXPIRED';
+      status == 'PENDING_HANDOVER';
   bool get canExtend =>
       status == 'ACTIVE' ||
       status == 'EXPIRED' ||
