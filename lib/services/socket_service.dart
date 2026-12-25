@@ -392,7 +392,7 @@ class SocketService with WidgetsBindingObserver {
     if (_reconnectTimer?.isActive ?? false) return;
     _reconnectAttempts += 1;
     final exp = _reconnectAttempts > 4 ? 4 : _reconnectAttempts - 1;
-    final delaySec = (3 * (1 << exp)).clamp(3, 45);
+    final delaySec = (2 * (1 << exp)).clamp(2, 30);
     _reconnectTimer = Timer(Duration(seconds: delaySec), () {
       connectIfAuthenticated();
     });

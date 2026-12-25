@@ -507,7 +507,7 @@ class DeviceProvider extends ChangeNotifier {
       }
 
       _refreshDebounce?.cancel();
-      _refreshDebounce = Timer(const Duration(milliseconds: 300), () {
+      _refreshDebounce = Timer(const Duration(milliseconds: 120), () {
         if (!_disposed && ApiClient().isAuthenticated) {
           loadDevices();
         }
