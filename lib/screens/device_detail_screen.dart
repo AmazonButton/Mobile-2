@@ -57,7 +57,25 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
   bool _submittingReturn = false;
   bool _returnRequestedLocally = false;
 
-  Future<void> _handleRequestDeviceReturn(String targetDeviceId) async {
+  String? _minUsageLockText(DeviceModel? device) {
+    final start = device?.installedAt;
+    if (start == null) return null;
+    final diff = start.add(const Duration(days: 3)).difference(DateTime.now());
+    if (diff.isNegative || diff.inMinutes <= 0) return null;
+    final days = diff.inDays;
+    final hours = diff.inHours % 24;
+    if (days > 0) {
+      return '$days ngày${hours > 0 ? ' $hours giờ' : ''}';
+    }
+    return '${diff.inHours > 0 ? diff.inHours : 1} giờ';
+  }
+
+  Future<void> _handleRequestDeviceReturn(String targetDeviceId, {DeviceModel? device}) async {
+    final lockRemaining = _minUsageLockText(device);
+    if (lockRemaining != null) {
+      _showToast('Chính sách yêu cầu dùng tối thiểu 3 ngày kể từ khi kích hoạt (còn $lockRemaining nữa).');
+      return;
+    }
     final cleanId = targetDeviceId.trim();
     if (cleanId.isEmpty) {
       _showToast('Không xác định được mã thiết bị để gửi yêu cầu trả nút.');
@@ -1752,10 +1770,12 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                                   ? 'Đã gửi yêu cầu trả nút · Chờ nhân viên thu hồi'
                                   : _submittingReturn
                                       ? 'Đang gửi yêu cầu trả nút...'
-                                      : 'Gửi yêu cầu trả nút',
+                                      : (_minUsageLockText(device) != null
+                                          ? 'Trả nút sau ${_minUsageLockText(device)}'
+                                          : 'Gửi yêu cầu trả nút'),
                               subtitle: isReturnRequested
                                   ? 'Chạm để theo dõi hợp đồng & kiểm tra hoàn cọc'
-                                  : 'Thu hồi nút & nhận hoàn tiền cọc trực tiếp',
+                                  : 'Dùng tối thiểu 3 ngày · Bảo hành 1 năm · Hoàn cọc',
                               onTap: isReturnRequested
                                   ? () => Navigator.of(context).push(
                                         MaterialPageRoute<void>(
@@ -1766,6 +1786,7 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                                       if (!_submittingReturn) {
                                         _handleRequestDeviceReturn(
                                           device?.id ?? widget.deviceId ?? '',
+                                          device: device,
                                         );
                                       }
                                     },

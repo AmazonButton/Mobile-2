@@ -156,12 +156,39 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
     } catch (_) {}
   }
 
+  String? _minUsageLockText(CustomerButtonContract contract) {
+    final start = contract.startDate ?? contract.createdAt;
+    if (start == null) return null;
+    final unlockAt = start.add(const Duration(days: 3));
+    final diff = unlockAt.difference(DateTime.now());
+    if (diff.isNegative || diff.inMinutes <= 0) return null;
+    final days = diff.inDays;
+    final hours = diff.inHours % 24;
+    if (days > 0) {
+      return '$days ngày${hours > 0 ? ' $hours giờ' : ''}';
+    }
+    return '${diff.inHours > 0 ? diff.inHours : 1} giờ';
+  }
+
   Future<void> _requestReturn(
     CustomerButtonContract contract,
     CustomerContractButton button,
   ) async {
     final key = '${contract.id}:${button.id}';
     if (_busy || _pendingReturns.contains(key)) return;
+    final lockRemaining = _minUsageLockText(contract);
+    if (lockRemaining != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFFD97706),
+          content: Text(
+            'Chính sách yêu cầu sử dụng tối thiểu 3 ngày kể từ khi kích hoạt (còn $lockRemaining nữa mới được trả nút).',
+          ),
+        ),
+      );
+      return;
+    }
     final confirmed = await showResidentConfirmation(
       context,
       title: 'Trả lại nút?',
@@ -1508,16 +1535,40 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                               ),
                                               label: const Text('Cấu hình 9 phím'),
                                             ),
-                                          if (contract.canRequestReturn)
-                                            OutlinedButton(
-                                              onPressed: _busy || isPendingReturn
-                                                  ? null
-                                                  : () => _requestReturn(
-                                                      contract,
-                                                      button,
-                                                    ),
-                                              child: const Text('Yêu cầu trả nút'),
+                                          if (contract.canRequestReturn) ...[
+                                            Builder(
+                                              builder: (context) {
+                                                final lockRemaining =
+                                                    _minUsageLockText(contract);
+                                                return OutlinedButton(
+                                                  onPressed: _busy ||
+                                                          isPendingReturn ||
+                                                          lockRemaining != null
+                                                      ? null
+                                                      : () => _requestReturn(
+                                                          contract,
+                                                          button,
+                                                        ),
+                                                  child: Text(
+                                                    lockRemaining != null
+                                                        ? 'Trả nút sau $lockRemaining'
+                                                        : 'Yêu cầu trả nút',
+                                                  ),
+                                                );
+                                              },
                                             ),
+                                            const Padding(
+                                              padding: EdgeInsets.only(top: 4),
+                                              child: Text(
+                                                'Dùng tối thiểu 3 ngày · Bảo hành 1 năm',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: Color(0xFF0E6BA8),
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ],
                                       ),
                                     ],
