@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../services/api_client.dart';
 import '../../services/system_staff_api_service.dart';
 import '../../widgets/sample_a.dart';
+import 'system_staff_create_rental_screen.dart';
 
 /// Màn hình Kho nút bấm, Cấp phát cửa hàng & Mẫu thiết bị dành riêng cho SYSTEM_STAFF.
 class SystemStaffDevicesScreen extends StatefulWidget {
@@ -1499,6 +1500,15 @@ class _SystemStaffDevicesScreenState extends State<SystemStaffDevicesScreen> {
                 onPressed: _showLookupDialog,
                 icon: const Icon(LucideIcons.qrCode, size: 15),
                 label: const Text('Tra mã'),
+              ),
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SystemStaffCreateRentalScreen(),
+                  ),
+                ),
+                icon: const Icon(LucideIcons.fileText, size: 15),
+                label: const Text('Tạo hồ sơ thuê'),
               ),
             ],
           ),

@@ -27,6 +27,7 @@ import 'store_wallet_screen.dart';
 import 'system_staff/system_staff_returns_screen.dart';
 import 'system_staff/system_staff_warranty_screen.dart';
 import 'system_staff/system_staff_diagnostics_screen.dart';
+import 'system_staff/system_staff_create_rental_screen.dart';
 import 'change_password_screen.dart';
 import 'customer_bank_accounts_screen.dart';
 
@@ -733,6 +734,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           context,
                           MaterialPageRoute<void>(
                             builder: (_) => const SystemStaffDiagnosticsScreen(),
+                          ),
+                        ),
+                      ),
+                      rowDivider,
+                      _menuRow(
+                        icon: LucideIcons.fileText,
+                        iconColor: const Color(0xFF0E6BA8),
+                        title: 'Tạo hồ sơ thuê nút cho khách',
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const SystemStaffCreateRentalScreen(),
                           ),
                         ),
                       ),
