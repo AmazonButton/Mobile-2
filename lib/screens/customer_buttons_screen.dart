@@ -157,7 +157,7 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
   }
 
   String? _minUsageLockText(CustomerButtonContract contract) {
-    final start = contract.startDate ?? contract.createdAt;
+    final start = contract.startDate;
     if (start == null) return null;
     final unlockAt = start.add(const Duration(days: 3));
     final diff = unlockAt.difference(DateTime.now());

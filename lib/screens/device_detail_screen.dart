@@ -57,8 +57,8 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
   bool _submittingReturn = false;
   bool _returnRequestedLocally = false;
 
-  String? _minUsageLockText(DeviceModel? device) {
-    final start = device?.installedAt;
+  String? _minUsageLockText(dynamic device) {
+    final start = device?.installedAt as DateTime?;
     if (start == null) return null;
     final diff = start.add(const Duration(days: 3)).difference(DateTime.now());
     if (diff.isNegative || diff.inMinutes <= 0) return null;
@@ -70,7 +70,7 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
     return '${diff.inHours > 0 ? diff.inHours : 1} giờ';
   }
 
-  Future<void> _handleRequestDeviceReturn(String targetDeviceId, {DeviceModel? device}) async {
+  Future<void> _handleRequestDeviceReturn(String targetDeviceId, {dynamic device}) async {
     final lockRemaining = _minUsageLockText(device);
     if (lockRemaining != null) {
       _showToast('Chính sách yêu cầu dùng tối thiểu 3 ngày kể từ khi kích hoạt (còn $lockRemaining nữa).');
