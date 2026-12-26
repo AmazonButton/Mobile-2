@@ -3,7 +3,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../services/api_client.dart';
 import '../../services/merchant_api_service.dart';
 import '../../services/stores_api_service.dart';
-import '../../utils/currency_formatter.dart';
 
 /// Màn hình dành cho SYSTEM_STAFF tạo hồ sơ thuê nút cho khách hàng
 /// và gắn nút kích hoạt ngay theo cửa hàng phụ trách.
@@ -290,6 +289,16 @@ class _SystemStaffCreateRentalScreenState
     );
   }
 
+  String _formatVnd(num amount) {
+    final s = amount.round().toString();
+    final buf = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
+      buf.write(s[i]);
+    }
+    return '${buf.toString()} ₫';
+  }
+
   @override
   Widget build(BuildContext context) {
     Map<String, dynamic>? selectedPkg;
@@ -398,7 +407,7 @@ class _SystemStaffCreateRentalScreenState
                           return DropdownMenuItem(
                             value: pid,
                             child: Text(
-                              '$pname — Cọc ${CurrencyFormatter.format(dep)}',
+                              '$pname — Cọc ${_formatVnd(dep)}',
                               overflow: TextOverflow.ellipsis,
                             ),
                           );
@@ -466,7 +475,7 @@ class _SystemStaffCreateRentalScreenState
                               style: TextStyle(fontSize: 12.5),
                             ),
                             Text(
-                              CurrencyFormatter.format(totalDeposit),
+                              _formatVnd(totalDeposit),
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
