@@ -1560,7 +1560,7 @@ class _CustomerButtonsScreenState extends State<CustomerButtonsScreen>
                                             const Padding(
                                               padding: EdgeInsets.only(top: 4),
                                               child: Text(
-                                                'Dùng tối thiểu 3 ngày · Bảo hành 1 năm',
+                                                'Dùng tối thiểu 3 ngày',
                                                 style: TextStyle(
                                                   fontSize: 11,
                                                   color: Color(0xFF0E6BA8),

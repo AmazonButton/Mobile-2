@@ -1775,7 +1775,7 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                                           : 'Gửi yêu cầu trả nút'),
                               subtitle: isReturnRequested
                                   ? 'Chạm để theo dõi hợp đồng & kiểm tra hoàn cọc'
-                                  : 'Dùng tối thiểu 3 ngày · Bảo hành 1 năm · Hoàn cọc',
+                                  : 'Dùng tối thiểu 3 ngày · Hoàn cọc khi trả nút',
                               onTap: isReturnRequested
                                   ? () => Navigator.of(context).push(
                                         MaterialPageRoute<void>(
