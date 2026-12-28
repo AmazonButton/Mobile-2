@@ -93,9 +93,11 @@ class PaymentsApiService {
     required String orderId,
     required String paymentMethod,
   }) async {
+    final normalized = paymentMethod.trim().toUpperCase();
+    final apiMethod = normalized == 'CASH_ON_DELIVERY' ? 'COD' : normalized;
     final response = await _client.post(
       ApiConfig.paymentsChangeMethod(Uri.encodeComponent(orderId)),
-      body: {'paymentMethod': paymentMethod.trim().toUpperCase()},
+      body: {'paymentMethod': apiMethod},
     );
     return response is Map<String, dynamic>
         ? response

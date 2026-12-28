@@ -823,7 +823,10 @@ class _StoreWalletScreenState extends State<StoreWalletScreen> {
                         final st = (w['status'] ?? 'PENDING').toString().toUpperCase();
                         final amt = _numValue(w['amount']);
                         final when = _formatDate(w['createdAt']);
-                        final isDone = st == 'COMPLETED' || st == 'PAID';
+                        final isDone =
+                            st == 'SUCCEEDED' ||
+                            st == 'COMPLETED' ||
+                            st == 'PAID';
                         final isRejected = st == 'REJECTED' || st == 'FAILED';
                         return Container(
                           margin: const EdgeInsets.only(bottom: 10),

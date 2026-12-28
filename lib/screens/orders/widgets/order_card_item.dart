@@ -43,7 +43,11 @@ class OrderCardItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final isCustomer = !isStoreOwner && !isAdmin;
     final showPayment =
-        isCustomer && order.canPay && order.isPayos && order.isPending;
+        isCustomer &&
+        order.canPay &&
+        order.isPayos &&
+        !order.isCompleted &&
+        !order.isCancelled;
     final showReorder = isCustomer && order.isCompleted && onReorder != null;
     final showStoreAction =
         isStoreOwner && storeActionLabel != null && onAdvanceStatus != null;
@@ -257,7 +261,8 @@ class OrderCardItem extends StatelessWidget {
           if (emergency && cancel != null) ...[
             const SizedBox(height: 8),
             AButton(
-              label: 'Hủy đơn · 00:${_seconds.toString().padLeft(2, '0')}',
+              label:
+                  'Hủy đơn · ${(_seconds ~/ 60).toString().padLeft(2, '0')}:${(_seconds % 60).toString().padLeft(2, '0')}',
               onPressed: cancel,
               kind: AButtonKind.danger,
             ),

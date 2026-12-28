@@ -1256,7 +1256,7 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         fontWeight:
                             slot.isAssigned ? FontWeight.w700 : FontWeight.w600,
                         color: slot.isAssigned
@@ -1270,7 +1270,7 @@ class _KeymapConfigSheetState extends State<KeymapConfigSheet> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 9.5,
+                          fontSize: 10.5,
                           color: Color(0xFF64748B),
                         ),
                       ),
