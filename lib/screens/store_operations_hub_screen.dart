@@ -8,14 +8,11 @@ import '../services/merchant_api_service.dart';
 import '../services/stores_api_service.dart';
 import '../utils/formatters.dart';
 import '../widgets/sample_a.dart';
-import 'system_staff/system_staff_returns_screen.dart';
-import 'system_staff/system_staff_warranty_screen.dart';
 
 /// Trung tâm Vận hành Cửa hàng (STORE_OWNER):
 /// 1. Báo cáo doanh thu & cảnh báo
 /// 2. Gói duy trì gian hàng (60.000đ/tháng & dùng thử)
 /// 3. Khách hàng CRM (ACTIVE / BLOCKED)
-/// 4. Lối tắt Nhận nút trả & Phiếu bảo hành quán
 class StoreOperationsHubScreen extends StatefulWidget {
   final int initialTab;
   const StoreOperationsHubScreen({super.key, this.initialTab = 0});
@@ -196,33 +193,6 @@ class _StoreOperationsHubScreenState extends State<StoreOperationsHubScreen>
               _kpi('Khách hàng', '$customers', const Color(0xFF7C3AED)),
             ],
           ),
-          const SizedBox(height: 18),
-          const Text(
-            'Nghiệp vụ thiết bị tại quầy',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 10),
-          _shortcutTile(
-            icon: LucideIcons.rotateCcw,
-            color: const Color(0xFFD97706),
-            title: 'Tiếp nhận nút trả từ khách',
-            subtitle: 'Kiểm tra ngoại quan & xác nhận hoàn kho (STORE_OWNER)',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(builder: (_) => const SystemStaffReturnsScreen()),
-            ),
-          ),
-          const SizedBox(height: 8),
-          _shortcutTile(
-            icon: LucideIcons.shieldCheck,
-            color: const Color(0xFF0E7490),
-            title: 'Phiếu bảo hành thiết bị',
-            subtitle: 'Theo dõi phiếu bảo hành & đổi nút 1-1 cho khách',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(builder: (_) => const SystemStaffWarrantyScreen()),
-            ),
-          ),
         ],
       ),
     );
@@ -401,37 +371,6 @@ class _StoreOperationsHubScreenState extends State<StoreOperationsHubScreen>
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _shortcutTile({
-    required IconData icon,
-    required Color color,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: ListTile(
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(icon, color: color, size: 19),
-        ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-        subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
-        trailing: const Icon(LucideIcons.chevronRight, size: 16),
-        onTap: onTap,
       ),
     );
   }
