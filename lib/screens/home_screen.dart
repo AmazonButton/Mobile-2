@@ -1521,9 +1521,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 accent: const Color(0xFF0E7490),
                 softBg: const Color(0xFFECFEFF),
                 icon: LucideIcons.shieldCheck,
-                title: 'Bảo hành & Thu hồi thiết bị',
+                title: 'Kiểm định nút thu hồi',
                 subtitle:
-                    'Giám sát phiếu bảo hành đổi 1-1 và tiếp nhận thiết bị hoàn trả.',
+                    'Đánh giá ngoại quan, kiểm tra phần cứng thu hồi về kho và phân loại tình trạng A/B/C/D.',
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const SystemStaffWarrantyScreen(),

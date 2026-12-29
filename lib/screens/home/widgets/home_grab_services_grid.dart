@@ -58,7 +58,7 @@ class HomeGrabServicesGrid extends StatelessWidget {
                 Expanded(
                   child: _GrabServiceItem(
                     icon: LucideIcons.shieldCheck,
-                    label: 'Bảo hành',
+                    label: 'Kiểm định',
                     iconColor: const Color(0xFF0E7490),
                     bgColor: const Color(0xFFECFEFF),
                     onTap: () {
@@ -137,7 +137,7 @@ class HomeGrabServicesGrid extends StatelessWidget {
                 Expanded(
                   child: _GrabServiceItem(
                     icon: LucideIcons.shieldCheck,
-                    label: 'Bảo hành',
+                    label: 'Kiểm định',
                     iconColor: const Color(0xFF0E7490),
                     bgColor: const Color(0xFFECFEFF),
                     onTap: () {
