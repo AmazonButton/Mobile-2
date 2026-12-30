@@ -219,7 +219,7 @@ class SocketService with WidgetsBindingObserver {
           .disableReconnection()
           .setAuth({'token': 'Bearer $token'})
           .setExtraHeaders({'Authorization': 'Bearer $token'})
-          .setTimeout(15000)
+          .setTimeout(8000)
           .build(),
     );
 
@@ -391,9 +391,9 @@ class SocketService with WidgetsBindingObserver {
     if (_paused || !ApiClient().isAuthenticated) return;
     if (_reconnectTimer?.isActive ?? false) return;
     _reconnectAttempts += 1;
-    final exp = _reconnectAttempts > 4 ? 4 : _reconnectAttempts - 1;
-    final delaySec = (2 * (1 << exp)).clamp(2, 30);
-    _reconnectTimer = Timer(Duration(seconds: delaySec), () {
+    final exp = _reconnectAttempts > 5 ? 5 : _reconnectAttempts - 1;
+    final delayMs = (600 * (1 << exp)).clamp(600, 20000);
+    _reconnectTimer = Timer(Duration(milliseconds: delayMs), () {
       connectIfAuthenticated();
     });
   }
