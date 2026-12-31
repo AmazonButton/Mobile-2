@@ -1561,7 +1561,7 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                                 SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    'Cam kết dịch vụ Zero-Touch',
+                                    'Lưu ý khi dùng nút',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
@@ -1574,9 +1574,9 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                               ],
                             ),
                             const SizedBox(height: 8),
-                            _buildCommitItem('Tự động tạo đơn ngay khi bạn nhấn nút vật lý'),
-                            _buildCommitItem('Cửa sổ 120s hủy an toàn trên ứng dụng nếu bấm nhầm'),
-                            _buildCommitItem('Đối tác giao hàng chính hãng, đổi trả tận cửa'),
+                            _buildCommitItem('Bấm phím 1–9 trên nút để đặt nhanh món đã gán'),
+                            _buildCommitItem('Bấm nhầm có thể hủy đơn trong 2 phút ngay trên app'),
+                            _buildCommitItem('Cửa hàng giao tận nơi, cần trả nút chọn ở mục bên dưới'),
                           ],
                         ),
                       ),
