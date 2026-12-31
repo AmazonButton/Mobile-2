@@ -728,7 +728,15 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                       width: 7,
                       height: 7,
                       decoration: BoxDecoration(
-                        color: isReady ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+                        color: !isPaired
+                            ? const Color(0xFF94A3B8)
+                            : offline
+                                ? const Color(0xFFDC2626)
+                                : prolongedInactive
+                                    ? const Color(0xFFD97706)
+                                    : isReady
+                                        ? const Color(0xFF10B981)
+                                        : const Color(0xFF94A3B8),
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -1713,7 +1721,7 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                         child: Column(
                           children: [
                             _SettingsTile(
-                              icon: LucideIcons.grid3x3,
+                              icon: LucideIcons.layoutGrid,
                               iconColor: const Color(0xFF0E6BA8),
                               iconBg: const Color(0xFFE0F2FE),
                               title: 'Cấu hình 9 phím đa cửa hàng',
@@ -1733,24 +1741,6 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                                       ? 'Chưa nhận tín hiệu gần đây · Chạm để đo lại'
                                       : 'Kiểm tra nhịp tim Wi-Fi, pin & độ trễ'),
                               onTap: _checkButtonActivity,
-                            ),
-                            const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
-                            _SettingsTile(
-                              icon: LucideIcons.store,
-                              iconColor: const Color(0xFF2563EB),
-                              iconBg: const Color(0xFFEFF6FF),
-                              title: 'Đổi cửa hàng cung cấp',
-                              subtitle: store,
-                              onTap: _handleChangeStore,
-                            ),
-                            const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
-                            _SettingsTile(
-                              icon: LucideIcons.wifi,
-                              iconColor: const Color(0xFF059669),
-                              iconBg: const Color(0xFFECFDF5),
-                              title: 'Cài đặt mạng Wi-Fi cho nút',
-                              subtitle: hasWifi ? wifi : 'Chưa thiết lập Wi-Fi',
-                              onTap: () => _showPage(_DevicePage.connection),
                             ),
                             const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
                             _SettingsTile(
