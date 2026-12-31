@@ -1238,7 +1238,8 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                           children: [
                             Expanded(
                               child: _GrabServiceIcon(
-                                icon: LucideIcons.slidersHorizontal,
+                                icon: LucideIcons.activity,
+                                iconWidget: const _Keypad9GridIcon(color: Color(0xFF0E6BA8)),
                                 label: '9 phím',
                                 iconColor: const Color(0xFF0E6BA8),
                                 bgColor: const Color(0xFFE0F2FE),
@@ -1279,201 +1280,309 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                       const SizedBox(height: 14),
                       ],
 
-                      // ── 3. THẺ SẢN PHẨM CHUẨN GRAB MART / GRAB FOOD ──
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.03),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Expanded(
-                                  child: Text(
-                                    'Sản phẩm gắn với nút',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF0F172A),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFEFF6FF),
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: const Color(0xFFDBEAFE)),
-                                  ),
-                                  child: const Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(LucideIcons.sparkles, size: 12, color: Color(0xFF2563EB)),
-                                      SizedBox(width: 4),
-                                      Text(
-                                        '1-CHẠM',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w800,
-                                          color: Color(0xFF2563EB),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                      // ── 3. THẺ DANH SÁCH MÓN TRÊN 9 PHÍM ──
+                      Builder(
+                        builder: (context) {
+                          final rawKeymaps = (device?.keymaps is List)
+                              ? (device.keymaps as List)
+                              : const <dynamic>[];
+                          final assignedKeys = rawKeymaps
+                              .whereType<Map>()
+                              .where((km) =>
+                                  (km['productId'] ?? km['product']?['id']) != null &&
+                                  km['enabled'] != false)
+                              .toList()
+                            ..sort((a, b) =>
+                                (int.tryParse('${a['keyCode'] ?? a['key'] ?? 0}') ?? 0).compareTo(
+                                    int.tryParse('${b['keyCode'] ?? b['key'] ?? 0}') ?? 0));
+
+                          return Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.03),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 14),
-
-                            Row(
+                            child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                // Thumbnail sản phẩm phong cách Grab
-                                Container(
-                                  width: 72,
-                                  height: 72,
-                                  decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      colors: [Color(0xFFEFF6FF), Color(0xFFDBEAFE)],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    ),
-                                    borderRadius: BorderRadius.circular(18),
-                                    border: Border.all(color: const Color(0xFFBFDBFE)),
-                                  ),
-                                  child: const Center(
-                                    child: Icon(
-                                      LucideIcons.packageCheck,
-                                      color: Color(0xFF2563EB),
-                                      size: 34,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 14),
-
-                                // Thông tin chi tiết món
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        product,
-                                        maxLines: 2,
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Expanded(
+                                      child: Text(
+                                        'Danh sách món trên 9 phím',
+                                        maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 16,
+                                        style: TextStyle(
+                                          fontSize: 15,
                                           fontWeight: FontWeight.w800,
                                           color: Color(0xFF0F172A),
-                                          height: 1.25,
                                         ),
                                       ),
-                                      const SizedBox(height: 5),
-                                      Row(
-                                        children: [
-                                          const Icon(LucideIcons.store, size: 12, color: Color(0xFF64748B)),
-                                          const SizedBox(width: 4),
-                                          Expanded(
-                                            child: Text(
-                                              store,
-                                              maxLines: 1,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    InkWell(
+                                      onTap: _handleOpenKeymapConfig,
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFEFF6FF),
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: const Color(0xFFDBEAFE)),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const _Keypad9GridIcon(color: Color(0xFF0E6BA8), size: 12),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              assignedKeys.isNotEmpty
+                                                  ? '${assignedKeys.length}/9 PHÍM'
+                                                  : '9 PHÍM',
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w800,
+                                                color: Color(0xFF0E6BA8),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 14),
+                                if (assignedKeys.length > 1) ...[
+                                  for (int i = 0; i < assignedKeys.length; i++) ...[
+                                    Builder(
+                                      builder: (_) {
+                                        final km = assignedKeys[i];
+                                        final kNum = '${km['keyCode'] ?? km['key'] ?? (i + 1)}';
+                                        final kName = '${km['label'] ?? km['product']?['name'] ?? 'Sản phẩm'}';
+                                        final kQty = '${km['quantity'] ?? km['qty'] ?? 1}';
+                                        final kStore = '${km['storeName'] ?? km['store']?['name'] ?? store}';
+                                        return Padding(
+                                          padding: EdgeInsets.only(
+                                            bottom: i < assignedKeys.length - 1 ? 8 : 0,
+                                          ),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFF8FAFC),
+                                              borderRadius: BorderRadius.circular(14),
+                                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Container(
+                                                  width: 28,
+                                                  height: 28,
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(0xFF0E6BA8),
+                                                    borderRadius: BorderRadius.circular(8),
+                                                  ),
+                                                  alignment: Alignment.center,
+                                                  child: Text(
+                                                    kNum,
+                                                    style: const TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 13,
+                                                      fontWeight: FontWeight.w800,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 10),
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    children: [
+                                                      Text(
+                                                        kName,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: const TextStyle(
+                                                          fontSize: 14,
+                                                          fontWeight: FontWeight.w700,
+                                                          color: Color(0xFF0F172A),
+                                                        ),
+                                                      ),
+                                                      const SizedBox(height: 2),
+                                                      Text(
+                                                        kStore,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: const TextStyle(
+                                                          fontSize: 11.5,
+                                                          color: Color(0xFF64748B),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(0xFFE0F2FE),
+                                                    borderRadius: BorderRadius.circular(8),
+                                                  ),
+                                                  child: Text(
+                                                    '×$kQty',
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight: FontWeight.w800,
+                                                      color: Color(0xFF0E6BA8),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ],
+                                ] else ...[
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Container(
+                                        width: 72,
+                                        height: 72,
+                                        decoration: BoxDecoration(
+                                          gradient: const LinearGradient(
+                                            colors: [Color(0xFFEFF6FF), Color(0xFFDBEAFE)],
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                          ),
+                                          borderRadius: BorderRadius.circular(18),
+                                          border: Border.all(color: const Color(0xFFBFDBFE)),
+                                        ),
+                                        child: const Center(
+                                          child: Icon(
+                                            LucideIcons.packageCheck,
+                                            color: Color(0xFF2563EB),
+                                            size: 34,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              product,
+                                              maxLines: 2,
                                               overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w500,
-                                                color: Color(0xFF64748B),
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w800,
+                                                color: Color(0xFF0F172A),
+                                                height: 1.25,
                                               ),
                                             ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          const Icon(
-                                            LucideIcons.badgeCheck,
-                                            size: 13,
-                                            color: Color(0xFF2563EB),
-                                          ),
-                                        ],
+                                            const SizedBox(height: 5),
+                                            Row(
+                                              children: [
+                                                const Icon(LucideIcons.store, size: 12, color: Color(0xFF64748B)),
+                                                const SizedBox(width: 4),
+                                                Expanded(
+                                                  child: Text(
+                                                    store,
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight: FontWeight.w500,
+                                                      color: Color(0xFF64748B),
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                const Icon(
+                                                  LucideIcons.badgeCheck,
+                                                  size: 13,
+                                                  color: Color(0xFF2563EB),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 6),
+                                            Wrap(
+                                              spacing: 8,
+                                              runSpacing: 4,
+                                              crossAxisAlignment: WrapCrossAlignment.center,
+                                              children: [
+                                                Text(
+                                                  price,
+                                                  style: const TextStyle(
+                                                    fontSize: 18,
+                                                    fontWeight: FontWeight.w900,
+                                                    color: Color(0xFF0E6BA8),
+                                                    letterSpacing: -0.3,
+                                                  ),
+                                                ),
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(0xFFF1F5F9),
+                                                    borderRadius: BorderRadius.circular(6),
+                                                  ),
+                                                  child: const Text(
+                                                    'Giá chuẩn',
+                                                    style: TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.w600,
+                                                      color: Color(0xFF64748B),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                      const SizedBox(height: 6),
-                                      Wrap(
-                                        spacing: 8,
-                                        runSpacing: 4,
-                                        crossAxisAlignment: WrapCrossAlignment.center,
-                                        children: [
-                                          Text(
-                                            price,
-                                            style: const TextStyle(
-                                              fontSize: 18,
-                                              fontWeight: FontWeight.w900,
-                                              color: Color(0xFF0E6BA8),
-                                              letterSpacing: -0.3,
-                                            ),
+                                    ],
+                                  ),
+                                ],
+                                const SizedBox(height: 14),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF0FDF4),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: const Color(0xFFBBF7D0)),
+                                  ),
+                                  child: const Row(
+                                    children: [
+                                      Icon(LucideIcons.checkCircle2, size: 15, color: Color(0xFF16A34A)),
+                                      SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          'Miễn phí giao hàng cho mọi đơn đặt từ nút bấm',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFF15803D),
                                           ),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFFF1F5F9),
-                                              borderRadius: BorderRadius.circular(6),
-                                            ),
-                                            child: const Text(
-                                              'Giá chuẩn',
-                                              style: TextStyle(
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.w600,
-                                                color: Color(0xFF64748B),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
+                                        ),
                                       ),
                                     ],
                                   ),
                                 ),
                               ],
                             ),
-
-                            const SizedBox(height: 14),
-
-                            // Dải ưu đãi Grab Style
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF0FDF4),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFBBF7D0)),
-                              ),
-                              child: const Row(
-                                children: [
-                                  Icon(LucideIcons.checkCircle2, size: 15, color: Color(0xFF16A34A)),
-                                  SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      'Miễn phí giao hàng cho tất cả đơn bấm nút 1-chạm',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: Color(0xFF15803D),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+                          );
+                        },
                       ),
 
                       const SizedBox(height: 14),
@@ -1881,6 +1990,7 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
 
 class _GrabServiceIcon extends StatelessWidget {
   final IconData icon;
+  final Widget? iconWidget;
   final String label;
   final Color iconColor;
   final Color bgColor;
@@ -1888,6 +1998,7 @@ class _GrabServiceIcon extends StatelessWidget {
 
   const _GrabServiceIcon({
     required this.icon,
+    this.iconWidget,
     required this.label,
     required this.iconColor,
     required this.bgColor,
@@ -1912,7 +2023,7 @@ class _GrabServiceIcon extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: Center(
-                child: Icon(icon, color: iconColor, size: 22),
+                child: iconWidget ?? Icon(icon, color: iconColor, size: 22),
               ),
             ),
             const SizedBox(height: 6),
@@ -1926,6 +2037,42 @@ class _GrabServiceIcon extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _Keypad9GridIcon extends StatelessWidget {
+  final Color color;
+  final double size;
+
+  const _Keypad9GridIcon({required this.color, this.size = 20});
+
+  @override
+  Widget build(BuildContext context) {
+    final cell = (size - 4) / 3;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          for (int r = 0; r < 3; r++)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (int c = 0; c < 3; c++)
+                  Container(
+                    width: cell,
+                    height: cell,
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(cell * 0.28),
+                    ),
+                  ),
+              ],
+            ),
+        ],
       ),
     );
   }
