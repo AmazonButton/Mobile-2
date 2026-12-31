@@ -1190,99 +1190,180 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                       const SizedBox(height: 14),
                       ],
 
-                      // ── 3. THẺ TÓM TẮT CẤU HÌNH 9 PHÍM GỌN GÀNG ──
+                      // ── 3. THẺ THÔNG TIN THIẾT BỊ & HỢP ĐỒNG ──
                       Builder(
                         builder: (context) {
-                          final assignedCount = _keymaps.where((km) {
-                            final prodMap = km['product'] is Map ? km['product'] as Map : null;
-                            return (km['productId'] ?? prodMap?['id']) != null &&
-                                km['enabled'] != false;
-                          }).length;
+                          final lastSeen = device?.lastSeenAt;
+                          final String lastSeenText;
+                          if (lastSeen == null) {
+                            lastSeenText = 'Chưa ghi nhận';
+                          } else {
+                            final diff = DateTime.now().difference(lastSeen);
+                            if (diff.inMinutes < 2) {
+                              lastSeenText = 'Vừa xong';
+                            } else if (diff.inHours < 1) {
+                              lastSeenText = '${diff.inMinutes} phút trước';
+                            } else if (diff.inDays < 1) {
+                              lastSeenText = '${diff.inHours} giờ trước';
+                            } else {
+                              lastSeenText = '${diff.inDays} ngày trước';
+                            }
+                          }
 
-                          return InkWell(
-                            onTap: _handleOpenKeymapConfig,
-                            borderRadius: BorderRadius.circular(20),
-                            child: Container(
-                              padding: const EdgeInsets.all(16),
+                          final installedAt = device?.installedAt;
+                          final String usageText;
+                          if (installedAt == null) {
+                            usageText = 'Chưa kích hoạt';
+                          } else {
+                            final daysUsed = DateTime.now().difference(installedAt).inDays;
+                            usageText = daysUsed <= 0 ? 'Hôm nay' : '$daysUsed ngày';
+                          }
+
+                          final fwText = (device?.firmwareVersion ?? '').trim().isNotEmpty
+                              ? device!.firmwareVersion!.trim()
+                              : 'v1.0.0';
+                          final devIdText = (device?.id ?? widget.deviceId).trim();
+
+                          Widget infoTile({
+                            required IconData icon,
+                            required Color iconColor,
+                            required String label,
+                            required String value,
+                          }) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                               decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(20),
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(14),
                                 border: Border.all(color: const Color(0xFFE2E8F0)),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.03),
-                                    blurRadius: 12,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
                               ),
-                              child: Row(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Container(
-                                    width: 44,
-                                    height: 44,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFEFF6FF),
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(color: const Color(0xFFDBEAFE)),
-                                    ),
-                                    child: const Center(
-                                      child: _Keypad9GridIcon(color: Color(0xFF0E6BA8), size: 20),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 14),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        const Text(
-                                          'Bàn phím 9 nút',
-                                          style: TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w800,
-                                            color: Color(0xFF0F172A),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          assignedCount > 0
-                                              ? 'Đã gán $assignedCount/9 phím • Chạm để xem hoặc đổi món'
-                                              : 'Chưa gán món • Chạm để thiết lập phím 1–9',
+                                  Row(
+                                    children: [
+                                      Icon(icon, size: 13, color: iconColor),
+                                      const SizedBox(width: 5),
+                                      Expanded(
+                                        child: Text(
+                                          label,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
-                                            fontSize: 12,
-                                            color: Color(0xFF64748B),
+                                            fontSize: 11,
                                             fontWeight: FontWeight.w500,
+                                            color: Color(0xFF64748B),
                                           ),
                                         ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFEFF6FF),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      '$assignedCount/9',
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800,
-                                        color: Color(0xFF0E6BA8),
                                       ),
-                                    ),
+                                    ],
                                   ),
-                                  const SizedBox(width: 6),
-                                  const Icon(
-                                    LucideIcons.chevronRight,
-                                    size: 18,
-                                    color: Color(0xFF94A3B8),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    value,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF0F172A),
+                                    ),
                                   ),
                                 ],
                               ),
+                            );
+                          }
+
+                          return Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.03),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text(
+                                      'Thông tin thiết bị',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF1F5F9),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        devIdText,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF475569),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: infoTile(
+                                        icon: LucideIcons.radio,
+                                        iconColor: const Color(0xFF0E6BA8),
+                                        label: 'Tín hiệu gần nhất',
+                                        value: lastSeenText,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: infoTile(
+                                        icon: LucideIcons.calendarCheck,
+                                        iconColor: const Color(0xFF16A34A),
+                                        label: 'Thời gian sử dụng',
+                                        value: usageText,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: infoTile(
+                                        icon: LucideIcons.store,
+                                        iconColor: const Color(0xFF7C3AED),
+                                        label: 'Cửa hàng phụ trách',
+                                        value: store,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: infoTile(
+                                        icon: LucideIcons.cpu,
+                                        iconColor: const Color(0xFF475569),
+                                        label: 'Firmware',
+                                        value: fwText,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
                           );
                         },
