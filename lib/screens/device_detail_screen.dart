@@ -1190,329 +1190,99 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                       const SizedBox(height: 14),
                       ],
 
-                      // ── 3. THẺ DANH SÁCH MÓN TRÊN 9 PHÍM ──
+                      // ── 3. THẺ TÓM TẮT CẤU HÌNH 9 PHÍM GỌN GÀNG ──
                       Builder(
                         builder: (context) {
-                          final assignedKeys = _keymaps
-                              .where((km) {
-                                final prodMap = km['product'] is Map ? km['product'] as Map : null;
-                                return (km['productId'] ?? prodMap?['id']) != null &&
-                                    km['enabled'] != false;
-                              })
-                              .toList()
-                            ..sort((a, b) =>
-                                (int.tryParse('${a['keyCode'] ?? a['key'] ?? 0}') ?? 0).compareTo(
-                                    int.tryParse('${b['keyCode'] ?? b['key'] ?? 0}') ?? 0));
+                          final assignedCount = _keymaps.where((km) {
+                            final prodMap = km['product'] is Map ? km['product'] as Map : null;
+                            return (km['productId'] ?? prodMap?['id']) != null &&
+                                km['enabled'] != false;
+                          }).length;
 
-                          return Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: const Color(0xFFE2E8F0)),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.03),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    const Expanded(
-                                      child: Text(
-                                        'Danh sách món trên 9 phím',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w800,
-                                          color: Color(0xFF0F172A),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    InkWell(
-                                      onTap: _handleOpenKeymapConfig,
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFEFF6FF),
-                                          borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(color: const Color(0xFFDBEAFE)),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            const _Keypad9GridIcon(color: Color(0xFF0E6BA8), size: 12),
-                                            const SizedBox(width: 5),
-                                            Text(
-                                              assignedKeys.isNotEmpty
-                                                  ? '${assignedKeys.length}/9 PHÍM'
-                                                  : '9 PHÍM',
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w800,
-                                                color: Color(0xFF0E6BA8),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 12),
-                                if (assignedKeys.length > 1) ...[
-                                  for (int row = 0; row < (assignedKeys.length / 3).ceil(); row++) ...[
-                                    Padding(
-                                      padding: EdgeInsets.only(
-                                        bottom: row < (assignedKeys.length / 3).ceil() - 1 ? 8 : 0,
-                                      ),
-                                      child: Row(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          for (int col = 0; col < 3; col++) ...[
-                                            if (col > 0) const SizedBox(width: 8),
-                                            Expanded(
-                                              child: (row * 3 + col) < assignedKeys.length
-                                                  ? Builder(
-                                                      builder: (_) {
-                                                        final idx = row * 3 + col;
-                                                        final km = assignedKeys[idx];
-                                                        final prodMap = km['product'] is Map
-                                                            ? km['product'] as Map
-                                                            : null;
-                                                        final storeMap = km['store'] is Map
-                                                            ? km['store'] as Map
-                                                            : null;
-                                                        final kNum =
-                                                            '${km['keyCode'] ?? km['key'] ?? (idx + 1)}';
-                                                        final kName =
-                                                            '${km['label'] ?? prodMap?['name'] ?? 'Sản phẩm'}';
-                                                        final kQty =
-                                                            '${km['quantity'] ?? km['qty'] ?? 1}';
-                                                        final kStore =
-                                                            '${km['storeName'] ?? storeMap?['name'] ?? store}';
-                                                        return InkWell(
-                                                          onTap: _handleOpenKeymapConfig,
-                                                          borderRadius: BorderRadius.circular(12),
-                                                          child: Container(
-                                                            height: 92,
-                                                            padding: const EdgeInsets.all(9),
-                                                            decoration: BoxDecoration(
-                                                              color: const Color(0xFFF8FAFC),
-                                                              borderRadius: BorderRadius.circular(12),
-                                                              border: Border.all(
-                                                                color: const Color(0xFFE2E8F0),
-                                                              ),
-                                                            ),
-                                                            child: Column(
-                                                              crossAxisAlignment:
-                                                                  CrossAxisAlignment.start,
-                                                              mainAxisAlignment:
-                                                                  MainAxisAlignment.spaceBetween,
-                                                              children: [
-                                                                Row(
-                                                                  mainAxisAlignment:
-                                                                      MainAxisAlignment.spaceBetween,
-                                                                  children: [
-                                                                    Container(
-                                                                      width: 20,
-                                                                      height: 20,
-                                                                      decoration: BoxDecoration(
-                                                                        color: const Color(0xFF0E6BA8),
-                                                                        borderRadius:
-                                                                            BorderRadius.circular(6),
-                                                                      ),
-                                                                      alignment: Alignment.center,
-                                                                      child: Text(
-                                                                        kNum,
-                                                                        style: const TextStyle(
-                                                                          color: Colors.white,
-                                                                          fontSize: 11,
-                                                                          fontWeight: FontWeight.w800,
-                                                                        ),
-                                                                      ),
-                                                                    ),
-                                                                    Text(
-                                                                      '×$kQty',
-                                                                      style: const TextStyle(
-                                                                        fontSize: 11,
-                                                                        fontWeight: FontWeight.w800,
-                                                                        color: Color(0xFF0E6BA8),
-                                                                      ),
-                                                                    ),
-                                                                  ],
-                                                                ),
-                                                                Text(
-                                                                  kName,
-                                                                  maxLines: 2,
-                                                                  overflow: TextOverflow.ellipsis,
-                                                                  style: const TextStyle(
-                                                                    fontSize: 11.5,
-                                                                    fontWeight: FontWeight.w700,
-                                                                    color: Color(0xFF0F172A),
-                                                                    height: 1.2,
-                                                                  ),
-                                                                ),
-                                                                Text(
-                                                                  kStore,
-                                                                  maxLines: 1,
-                                                                  overflow: TextOverflow.ellipsis,
-                                                                  style: const TextStyle(
-                                                                    fontSize: 9.5,
-                                                                    color: Color(0xFF64748B),
-                                                                  ),
-                                                                ),
-                                                              ],
-                                                            ),
-                                                          ),
-                                                        );
-                                                      },
-                                                    )
-                                                  : const SizedBox.shrink(),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ] else ...[
-                                  Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Container(
-                                        width: 72,
-                                        height: 72,
-                                        decoration: BoxDecoration(
-                                          gradient: const LinearGradient(
-                                            colors: [Color(0xFFEFF6FF), Color(0xFFDBEAFE)],
-                                            begin: Alignment.topLeft,
-                                            end: Alignment.bottomRight,
-                                          ),
-                                          borderRadius: BorderRadius.circular(18),
-                                          border: Border.all(color: const Color(0xFFBFDBFE)),
-                                        ),
-                                        child: const Center(
-                                          child: Icon(
-                                            LucideIcons.packageCheck,
-                                            color: Color(0xFF2563EB),
-                                            size: 34,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 14),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              product,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w800,
-                                                color: Color(0xFF0F172A),
-                                                height: 1.25,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 5),
-                                            Row(
-                                              children: [
-                                                const Icon(LucideIcons.store, size: 12, color: Color(0xFF64748B)),
-                                                const SizedBox(width: 4),
-                                                Expanded(
-                                                  child: Text(
-                                                    store,
-                                                    maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis,
-                                                    style: const TextStyle(
-                                                      fontSize: 12,
-                                                      fontWeight: FontWeight.w500,
-                                                      color: Color(0xFF64748B),
-                                                    ),
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 4),
-                                                const Icon(
-                                                  LucideIcons.badgeCheck,
-                                                  size: 13,
-                                                  color: Color(0xFF2563EB),
-                                                ),
-                                              ],
-                                            ),
-                                            const SizedBox(height: 6),
-                                            Wrap(
-                                              spacing: 8,
-                                              runSpacing: 4,
-                                              crossAxisAlignment: WrapCrossAlignment.center,
-                                              children: [
-                                                Text(
-                                                  price,
-                                                  style: const TextStyle(
-                                                    fontSize: 18,
-                                                    fontWeight: FontWeight.w900,
-                                                    color: Color(0xFF0E6BA8),
-                                                    letterSpacing: -0.3,
-                                                  ),
-                                                ),
-                                                Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                                                  decoration: BoxDecoration(
-                                                    color: const Color(0xFFF1F5F9),
-                                                    borderRadius: BorderRadius.circular(6),
-                                                  ),
-                                                  child: const Text(
-                                                    'Giá chuẩn',
-                                                    style: TextStyle(
-                                                      fontSize: 10,
-                                                      fontWeight: FontWeight.w600,
-                                                      color: Color(0xFF64748B),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
+                          return InkWell(
+                            onTap: _handleOpenKeymapConfig,
+                            borderRadius: BorderRadius.circular(20),
+                            child: Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.03),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 4),
                                   ),
                                 ],
-                                const SizedBox(height: 14),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF0FDF4),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: const Color(0xFFBBF7D0)),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEFF6FF),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(color: const Color(0xFFDBEAFE)),
+                                    ),
+                                    child: const Center(
+                                      child: _Keypad9GridIcon(color: Color(0xFF0E6BA8), size: 20),
+                                    ),
                                   ),
-                                  child: const Row(
-                                    children: [
-                                      Icon(LucideIcons.checkCircle2, size: 15, color: Color(0xFF16A34A)),
-                                      SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          'Miễn phí giao hàng cho mọi đơn đặt từ nút bấm',
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'Bàn phím 9 nút',
                                           style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                            color: Color(0xFF15803D),
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF0F172A),
                                           ),
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          assignedCount > 0
+                                              ? 'Đã gán $assignedCount/9 phím • Chạm để xem hoặc đổi món'
+                                              : 'Chưa gán món • Chạm để thiết lập phím 1–9',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Color(0xFF64748B),
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEFF6FF),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      '$assignedCount/9',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF0E6BA8),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  const Icon(
+                                    LucideIcons.chevronRight,
+                                    size: 18,
+                                    color: Color(0xFF94A3B8),
+                                  ),
+                                ],
+                              ),
                             ),
                           );
                         },
