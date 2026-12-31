@@ -1721,7 +1721,7 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                         child: Column(
                           children: [
                             _SettingsTile(
-                              icon: LucideIcons.layoutGrid,
+                              icon: LucideIcons.slidersHorizontal,
                               iconColor: const Color(0xFF0E6BA8),
                               iconBg: const Color(0xFFE0F2FE),
                               title: 'Cấu hình 9 phím đa cửa hàng',
