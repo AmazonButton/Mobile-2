@@ -1268,97 +1268,120 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 14),
+                                const SizedBox(height: 12),
                                 if (assignedKeys.length > 1) ...[
-                                  for (int i = 0; i < assignedKeys.length; i++) ...[
-                                    Builder(
-                                      builder: (_) {
-                                        final km = assignedKeys[i];
-                                        final prodMap = km['product'] is Map ? km['product'] as Map : null;
-                                        final storeMap = km['store'] is Map ? km['store'] as Map : null;
-                                        final kNum = '${km['keyCode'] ?? km['key'] ?? (i + 1)}';
-                                        final kName = '${km['label'] ?? prodMap?['name'] ?? 'Sản phẩm'}';
-                                        final kQty = '${km['quantity'] ?? km['qty'] ?? 1}';
-                                        final kStore = '${km['storeName'] ?? storeMap?['name'] ?? store}';
-                                        return Padding(
-                                          padding: EdgeInsets.only(
-                                            bottom: i < assignedKeys.length - 1 ? 8 : 0,
-                                          ),
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFFF8FAFC),
-                                              borderRadius: BorderRadius.circular(14),
-                                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                                  for (int row = 0; row < (assignedKeys.length / 3).ceil(); row++) ...[
+                                    Padding(
+                                      padding: EdgeInsets.only(
+                                        bottom: row < (assignedKeys.length / 3).ceil() - 1 ? 8 : 0,
+                                      ),
+                                      child: Row(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          for (int col = 0; col < 3; col++) ...[
+                                            if (col > 0) const SizedBox(width: 8),
+                                            Expanded(
+                                              child: (row * 3 + col) < assignedKeys.length
+                                                  ? Builder(
+                                                      builder: (_) {
+                                                        final idx = row * 3 + col;
+                                                        final km = assignedKeys[idx];
+                                                        final prodMap = km['product'] is Map
+                                                            ? km['product'] as Map
+                                                            : null;
+                                                        final storeMap = km['store'] is Map
+                                                            ? km['store'] as Map
+                                                            : null;
+                                                        final kNum =
+                                                            '${km['keyCode'] ?? km['key'] ?? (idx + 1)}';
+                                                        final kName =
+                                                            '${km['label'] ?? prodMap?['name'] ?? 'Sản phẩm'}';
+                                                        final kQty =
+                                                            '${km['quantity'] ?? km['qty'] ?? 1}';
+                                                        final kStore =
+                                                            '${km['storeName'] ?? storeMap?['name'] ?? store}';
+                                                        return InkWell(
+                                                          onTap: _handleOpenKeymapConfig,
+                                                          borderRadius: BorderRadius.circular(12),
+                                                          child: Container(
+                                                            height: 92,
+                                                            padding: const EdgeInsets.all(9),
+                                                            decoration: BoxDecoration(
+                                                              color: const Color(0xFFF8FAFC),
+                                                              borderRadius: BorderRadius.circular(12),
+                                                              border: Border.all(
+                                                                color: const Color(0xFFE2E8F0),
+                                                              ),
+                                                            ),
+                                                            child: Column(
+                                                              crossAxisAlignment:
+                                                                  CrossAxisAlignment.start,
+                                                              mainAxisAlignment:
+                                                                  MainAxisAlignment.spaceBetween,
+                                                              children: [
+                                                                Row(
+                                                                  mainAxisAlignment:
+                                                                      MainAxisAlignment.spaceBetween,
+                                                                  children: [
+                                                                    Container(
+                                                                      width: 20,
+                                                                      height: 20,
+                                                                      decoration: BoxDecoration(
+                                                                        color: const Color(0xFF0E6BA8),
+                                                                        borderRadius:
+                                                                            BorderRadius.circular(6),
+                                                                      ),
+                                                                      alignment: Alignment.center,
+                                                                      child: Text(
+                                                                        kNum,
+                                                                        style: const TextStyle(
+                                                                          color: Colors.white,
+                                                                          fontSize: 11,
+                                                                          fontWeight: FontWeight.w800,
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                    Text(
+                                                                      '×$kQty',
+                                                                      style: const TextStyle(
+                                                                        fontSize: 11,
+                                                                        fontWeight: FontWeight.w800,
+                                                                        color: Color(0xFF0E6BA8),
+                                                                      ),
+                                                                    ),
+                                                                  ],
+                                                                ),
+                                                                Text(
+                                                                  kName,
+                                                                  maxLines: 2,
+                                                                  overflow: TextOverflow.ellipsis,
+                                                                  style: const TextStyle(
+                                                                    fontSize: 11.5,
+                                                                    fontWeight: FontWeight.w700,
+                                                                    color: Color(0xFF0F172A),
+                                                                    height: 1.2,
+                                                                  ),
+                                                                ),
+                                                                Text(
+                                                                  kStore,
+                                                                  maxLines: 1,
+                                                                  overflow: TextOverflow.ellipsis,
+                                                                  style: const TextStyle(
+                                                                    fontSize: 9.5,
+                                                                    color: Color(0xFF64748B),
+                                                                  ),
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          ),
+                                                        );
+                                                      },
+                                                    )
+                                                  : const SizedBox.shrink(),
                                             ),
-                                            child: Row(
-                                              children: [
-                                                Container(
-                                                  width: 28,
-                                                  height: 28,
-                                                  decoration: BoxDecoration(
-                                                    color: const Color(0xFF0E6BA8),
-                                                    borderRadius: BorderRadius.circular(8),
-                                                  ),
-                                                  alignment: Alignment.center,
-                                                  child: Text(
-                                                    kNum,
-                                                    style: const TextStyle(
-                                                      color: Colors.white,
-                                                      fontSize: 13,
-                                                      fontWeight: FontWeight.w800,
-                                                    ),
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 10),
-                                                Expanded(
-                                                  child: Column(
-                                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                                    children: [
-                                                      Text(
-                                                        kName,
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow.ellipsis,
-                                                        style: const TextStyle(
-                                                          fontSize: 14,
-                                                          fontWeight: FontWeight.w700,
-                                                          color: Color(0xFF0F172A),
-                                                        ),
-                                                      ),
-                                                      const SizedBox(height: 2),
-                                                      Text(
-                                                        kStore,
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow.ellipsis,
-                                                        style: const TextStyle(
-                                                          fontSize: 11.5,
-                                                          color: Color(0xFF64748B),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 8),
-                                                Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                                  decoration: BoxDecoration(
-                                                    color: const Color(0xFFE0F2FE),
-                                                    borderRadius: BorderRadius.circular(8),
-                                                  ),
-                                                  child: Text(
-                                                    '×$kQty',
-                                                    style: const TextStyle(
-                                                      fontSize: 12,
-                                                      fontWeight: FontWeight.w800,
-                                                      color: Color(0xFF0E6BA8),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        );
-                                      },
+                                          ],
+                                        ],
+                                      ),
                                     ),
                                   ],
                                 ] else ...[
