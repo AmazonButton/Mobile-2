@@ -1238,23 +1238,11 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                           children: [
                             Expanded(
                               child: _GrabServiceIcon(
-                                icon: LucideIcons.zap,
-                                label: 'Đặt ngay',
-                                iconColor: const Color(0xFF2563EB),
-                                bgColor: const Color(0xFFEFF6FF),
-                                onTap: () {
-                                  HapticFeedback.mediumImpact();
-                                  showDeviceOrderSheet(context, device);
-                                },
-                              ),
-                            ),
-                            Expanded(
-                              child: _GrabServiceIcon(
-                                icon: LucideIcons.shoppingBag,
-                                label: 'Đổi món',
-                                iconColor: const Color(0xFFEA580C),
-                                bgColor: const Color(0xFFFFF7ED),
-                                onTap: _handleChangeProduct,
+                                icon: LucideIcons.slidersHorizontal,
+                                label: '9 phím',
+                                iconColor: const Color(0xFF0E6BA8),
+                                bgColor: const Color(0xFFE0F2FE),
+                                onTap: _handleOpenKeymapConfig,
                               ),
                             ),
                             Expanded(
@@ -1264,6 +1252,15 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                                 iconColor: const Color(0xFF7C3AED),
                                 bgColor: const Color(0xFFF5F3FF),
                                 onTap: _handleChangeStore,
+                              ),
+                            ),
+                            Expanded(
+                              child: _GrabServiceIcon(
+                                icon: LucideIcons.activity,
+                                label: _checkingLiveness ? 'Đang đo...' : 'Kiểm tra',
+                                iconColor: const Color(0xFF0E7490),
+                                bgColor: const Color(0xFFECFEFF),
+                                onTap: _checkButtonActivity,
                               ),
                             ),
                             Expanded(
@@ -1721,26 +1718,12 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                         child: Column(
                           children: [
                             _SettingsTile(
-                              icon: LucideIcons.slidersHorizontal,
-                              iconColor: const Color(0xFF0E6BA8),
-                              iconBg: const Color(0xFFE0F2FE),
-                              title: 'Cấu hình 9 phím đa cửa hàng',
-                              subtitle: 'Gán món & số lượng cho từng phím 1–9 dễ thao tác',
-                              onTap: _handleOpenKeymapConfig,
-                            ),
-                            const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
-                            _SettingsTile(
-                              icon: LucideIcons.activity,
-                              iconColor: const Color(0xFF0E6BA8),
-                              iconBg: const Color(0xFFE0F2FE),
-                              title: _checkingLiveness
-                                  ? 'Đang kiểm tra tín hiệu nút...'
-                                  : 'Kiểm tra hoạt động nút ngay',
-                              subtitle: inactivityLabel ??
-                                  (offline
-                                      ? 'Chưa nhận tín hiệu gần đây · Chạm để đo lại'
-                                      : 'Kiểm tra nhịp tim Wi-Fi, pin & độ trễ'),
-                              onTap: _checkButtonActivity,
+                              icon: LucideIcons.shoppingBag,
+                              iconColor: const Color(0xFFEA580C),
+                              iconBg: const Color(0xFFFFF7ED),
+                              title: 'Đổi sản phẩm 1-chạm',
+                              subtitle: prodName.isNotEmpty ? prodName : 'Chọn món mặc định cho nút',
+                              onTap: _handleChangeProduct,
                             ),
                             const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
                             _SettingsTile(
