@@ -351,22 +351,22 @@ class _AdminCashflowScreenState extends State<AdminCashflowScreen>
         items: [
           FinancialKpi(
             'Hoa hồng 1%',
-            data.money('platformRevenueBreakdown.commissionAmount'),
+            data.money('platformRevenue.commissionTotal'),
             const Color(0xFF4338CA),
           ),
           FinancialKpi(
             'Phí gói dịch vụ',
-            data.money('platformRevenueBreakdown.subscriptionAmount'),
+            data.money('platformRevenue.subscriptionFeeTotal'),
             const Color(0xFF0E6BA8),
           ),
           FinancialKpi(
             'Thuê nút IoT',
-            data.money('platformRevenueBreakdown.rentalAmount'),
+            data.money('platformRevenue.rentalFeeCustomer'),
             const Color(0xFF059669),
           ),
           FinancialKpi(
             'Khấu trừ cọc',
-            data.money('platformRevenueBreakdown.depositDeductionAmount'),
+            data.money('platformRevenue.depositDeductions'),
             const Color(0xFFD97706),
           ),
         ],
@@ -394,7 +394,7 @@ class _AdminCashflowScreenState extends State<AdminCashflowScreen>
           ),
           FinancialKpi(
             'Ví cửa hàng đóng băng',
-            data.money('storeWalletsFrozen'),
+            data.money('pendingObligations.storeWalletsFrozen'),
             const Color(0xFFEA580C),
           ),
         ],
