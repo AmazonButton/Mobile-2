@@ -1722,7 +1722,7 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                               iconColor: const Color(0xFFEA580C),
                               iconBg: const Color(0xFFFFF7ED),
                               title: 'Đổi sản phẩm 1-chạm',
-                              subtitle: prodName.isNotEmpty ? prodName : 'Chọn món mặc định cho nút',
+                              subtitle: product.isNotEmpty ? product : 'Chọn món mặc định cho nút',
                               onTap: _handleChangeProduct,
                             ),
                             const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
