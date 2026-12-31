@@ -136,6 +136,8 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
     }
   }
 
+  List<Map<String, dynamic>> _keymaps = const [];
+
   @override
   void initState() {
     super.initState();
@@ -144,6 +146,25 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
     _productPrice = widget.productPrice;
     _battery = widget.battery;
     _wifiSsid = widget.wifiSsid;
+    _loadKeymaps();
+  }
+
+  Future<void> _loadKeymaps() async {
+    final id = widget.deviceId;
+    if (id == null || id.trim().isEmpty) return;
+    try {
+      final raw = await DevicesApiService().getDeviceById(id, includeCustomerUsage: false);
+      final list = raw['keymaps'];
+      if (mounted && list is List) {
+        final parsed = <Map<String, dynamic>>[];
+        for (final item in list) {
+          if (item is Map) {
+            parsed.add(Map<String, dynamic>.from(item));
+          }
+        }
+        setState(() => _keymaps = parsed);
+      }
+    } catch (_) {}
   }
 
   Future<void> _checkButtonActivity() async {
@@ -254,6 +275,8 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
       deviceName: _deviceName,
     );
     if (!mounted || saved != true) return;
+    await _loadKeymaps();
+    if (!mounted) return;
     final provider = context.read<DeviceProvider>();
     final device = provider.getDeviceById(deviceId);
     if (device != null) {
@@ -1283,14 +1306,12 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                       // ── 3. THẺ DANH SÁCH MÓN TRÊN 9 PHÍM ──
                       Builder(
                         builder: (context) {
-                          final rawKeymaps = (device?.keymaps is List)
-                              ? (device.keymaps as List)
-                              : const <dynamic>[];
-                          final assignedKeys = rawKeymaps
-                              .whereType<Map>()
-                              .where((km) =>
-                                  (km['productId'] ?? km['product']?['id']) != null &&
-                                  km['enabled'] != false)
+                          final assignedKeys = _keymaps
+                              .where((km) {
+                                final prodMap = km['product'] is Map ? km['product'] as Map : null;
+                                return (km['productId'] ?? prodMap?['id']) != null &&
+                                    km['enabled'] != false;
+                              })
                               .toList()
                             ..sort((a, b) =>
                                 (int.tryParse('${a['keyCode'] ?? a['key'] ?? 0}') ?? 0).compareTo(
@@ -1366,10 +1387,12 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                                     Builder(
                                       builder: (_) {
                                         final km = assignedKeys[i];
+                                        final prodMap = km['product'] is Map ? km['product'] as Map : null;
+                                        final storeMap = km['store'] is Map ? km['store'] as Map : null;
                                         final kNum = '${km['keyCode'] ?? km['key'] ?? (i + 1)}';
-                                        final kName = '${km['label'] ?? km['product']?['name'] ?? 'Sản phẩm'}';
+                                        final kName = '${km['label'] ?? prodMap?['name'] ?? 'Sản phẩm'}';
                                         final kQty = '${km['quantity'] ?? km['qty'] ?? 1}';
-                                        final kStore = '${km['storeName'] ?? km['store']?['name'] ?? store}';
+                                        final kStore = '${km['storeName'] ?? storeMap?['name'] ?? store}';
                                         return Padding(
                                           padding: EdgeInsets.only(
                                             bottom: i < assignedKeys.length - 1 ? 8 : 0,
